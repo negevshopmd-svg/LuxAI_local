@@ -201,9 +201,11 @@
       "6da4e4a59b7f66986171f0a3c5e7c8e7ff75a7f74a642154e5ad165c9aeba49c",
       "6e0f7cc086a65332d542d3b11ed6c67e09055a5a632cee14cb6684d4dcc4e1d3",
       "6e2dccdec27137f6e71389db5682310b36a0f1e67651bf80a29e1d0691748fcf",
+      "6ef727436cfaa4156e18b01197c6d5891af771d269693ceb41958ac8de3998da",
       "70e85664b386b5e04e67b144ebfe9a026c643b257850ae5e801833d628811b77",
       "72722bd51b2c29512e5d39851900228bb48ce0fe55ec04e9dccf2b082d7dcfbe",
       "7284d771b291a9216bb873a6cd8828daa405f3e9d1b820d45ea62dd571ebada5",
+      "748f4550bf1bf5631db44cde551478fd03787919efe78a1eae00eab4118f407c",
       "7642c73340b4fbd65a908c2d6e6effe01a3cb5aa44e2339da62d01fd7c01eaf7",
       "7679321c810d21531768b6b4040e8c19c12552d48af9af6fec650338bdf5c383",
       "773c47c23b49e0e9d3320e0b794bc39e8dae8d5b3ab88f8a87cc1afe6e9ff81e",
@@ -741,11 +743,25 @@
       "eaa3e4b2feb94b520ff2be5f68cd482f0a856766a8133a7f858c91c8a63162ba"
     ],
     "tests/command_bench/accuracy_bench.py": [
-      "e0484af8c967c53cae18ad45915f70a13a474a5857bdfb25c8df94ee988e65cb"
+      "5c9fec444f3f17238e1d248fff9d4e556e55eec27e0f348dd3ffdf662aa2e68d",
+      "e0484af8c967c53cae18ad45915f70a13a474a5857bdfb25c8df94ee988e65cb",
+      "f1cb6d0e6bd0d1638ede7f4340d8f944b16941dba72213ec8140b3d5e1b60d72"
     ],
     "tests/command_bench/endpoint_bench.py": [
       "bc1c4291c5060907b6e0542d99a12e93cba59f48fb98d32a0075357e57730b8c",
       "df2772b9eba61c296af04ca7d6e8514c00158402c9ef4ae233803e3eff5cb94b"
+    ],
+    "tests/command_bench/interleaved_bench.py": [
+      "7b3f34286eba928ab44e83cda7e9593e1ca041a872087d2d3a6dbd3e405acbd7",
+      "ed58333f980b381d14cbd26e178b7b4a7db7354064da8d07dcd7d86b7ad61b4d"
+    ],
+    "tests/command_bench/phrases_en.py": [
+      "57a132ad8ab196d827aad0ca9a7b5705dd905f7c9d1868e4a6c6128ab758743c",
+      "8c144a6e6a8e31e9ab43c3e30e025b795c54c69ad6bff15aceb0409ada2c6cbe"
+    ],
+    "tests/command_bench/phrases_ro.py": [
+      "9beeb994e654b3aa6c1aa38ceda415a03692b75a9ede3524c474ed6d271479a7",
+      "bdef34cb7e14b22ed1bc2077e02a9a7d46ff99bfeb43d2535e66615fafa4a1f1"
     ],
     "tests/command_bench/phrases_ru.py": [
       "eb8635724d6e2f9c0d673925483a880eefc9744a9ab53792d577476b0236955b",
@@ -879,6 +895,7 @@
       "34cdfb7ce892164c466c26d3f654b9d1dae1cc3b86b228aa0f1d377114c2e01f",
       "3c788ff0e04badade715aedf9ed0fae8b55dc487365acd60ea7eb1716702d4bd",
       "528add494a437db6a78018525653839a1742c21b22308ff66225e3505fb32d9e",
+      "8f863b822ec587357056e4d96868057b8c0c439ba7e7bdb762efc94521154a94",
       "d74ba27a85f63e74cafcbe9da551749ae3b94c0f7699424c45531e1e1606a37b"
     ],
     "tests/test_attachment_chat_039.py": [
@@ -1126,6 +1143,7 @@
       "95e602693499f47cc04cc4cf0777656fe56ea4db94a4c1c42e49a1e9bacf997c"
     ],
     "tests/test_command_speed_044c.py": [
+      "773e30f58431db5a1ab6c7db53bac22cb7de81798957868362c3640bcf4f32d9",
       "9271ba76ed36823c843a26ca85f4211a6313b171967ec3105548a4180187c041",
       "d4a253743cfd87a3ee12075cdf599214100cfa05b34268e6e00a9d7500e2e7eb"
     ],
@@ -1510,6 +1528,7 @@
       "ad8cf67617d0294e4a355561ede82abdcaadf252b99c4d6f9cfd6cd3d800d370"
     ],
     "tests/test_model_library_and_voice_stability.py": [
+      "2c22b961002d9ca83057e442ff3c94da81dd4b59217b2320c22ff0f40c3a5523",
       "4351577e8b68bc9d2aa38b1af74620c61d6774336734fc002fe57b2cfe7f5976",
       "af3153af1eb3f5d92e6ec23d9e15db0eac3f9233b242b0281d4c603b18cb8f6b",
       "ebe2cf3e113a2201a43dc8bc5ee10708fbe11eea5b7151c0655645493b61a3f9",
@@ -1517,6 +1536,7 @@
     ],
     "tests/test_multilingual_command_parity.py": [
       "07a94fcd885e9f9a8edd4b85caa0ce2284e154a51e9747df70beb54ac6789652",
+      "2a1e30159e69f028c4f599ed5640923fe22d68acbc170781bcac2cbec620f240",
       "dd95cd0e986df437a6afeaca247e8eeb6032b102d2c79f3af5605418353969cf"
     ],
     "tests/test_multilingual_discord_contacts.py": [
@@ -1656,6 +1676,9 @@
     "tests/test_recheck_043s.py": [
       "5c4dda0ed56f38d1bd04f2b74acb1b8897017510d9ba2632595581fcd0c9b221",
       "8bc25e2f7fe9669effce55da48e27c3f8bb9eb5ac2a4148b29a46eea34b161db"
+    ],
+    "tests/test_recognition_044e.py": [
+      "baff810ca154b55fdc01bc910e43affaa3e503a4558fc9383b87cd35ff6dd7e0"
     ],
     "tests/test_recognition_preferences_039g.py": [
       "a944a310d23d3f51bc6ddfa442616e3439f02b330374fd51c0eae9479484b61a",

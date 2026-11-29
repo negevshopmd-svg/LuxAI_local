@@ -30,7 +30,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("Открой", voice_rules.RUSSIAN_PROMPT)
         self.assertEqual(options["beam_size"], 1)  # beam 3 was not better and is slower (measured)
         self.assertEqual(voice_rules.recognition_options("ro", 1)["initial_prompt"], voice_rules.ROMANIAN_PROMPT)
-        self.assertIsNone(voice_rules.recognition_options("en", 1)["initial_prompt"])
+        self.assertEqual(voice_rules.recognition_options("en", 1)["initial_prompt"], voice_rules.ENGLISH_PROMPT)
 
 
 class QuickParseTests(unittest.TestCase):

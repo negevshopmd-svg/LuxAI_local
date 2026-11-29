@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4d — UPDATE 2026-11-28
+LUXAI LOCAL (JARVIS) 0.4.4e — UPDATE 2026-11-29
+
+0.4.4e: Romanian and English commands are understood better at the same speed. Tested on 118 commands per
+language: Romanian — errors 46% → 38%, wrong first word 31% → 24%; English — errors 9% → 4%.
 
 0.4.4d: Fewer recognition errors at the same speed. Tested on 149 commands (Steam, Discord, apps, music, windows,
 timers…) read by three different voices: wrong first word 19% → 12%, word errors 19% → 16%. Jarvis now repairs a

@@ -1,3 +1,33 @@
+## 0.4.4e — Romanian and English commands measured and improved (2026-11-29)
+
+The benchmark of 0.4.4d now covers all three languages: `tests/command_bench/phrases_ro.py` (110 Romanian commands;
+the only Romanian voice is Piper «mihai», also resampled lower / higher to sound like other speakers) and
+`phrases_en.py` (110 English commands; Piper «lessac», Windows «David», «Zira», «Mark»), each with varied pace,
+microphone level, noise and room echo, plus the 8 commands per language of 0.4.4c. New
+`tests/command_bench/interleaved_bench.py`: every phrase is recognised by all compared setups in turn, so a
+background job cannot make one of them look slower. Results pass the listener's own loop / outro guards.
+
+Found:
+- Romanian: 46.5 % word errors. Whisper copied phrases of the prompt into unclear audio («Cât e ceasul» → «Vă
+  mulțumesc», «Pune muzică» → «Pornește programul», «Fii bine, Jarvis») and turned «Oprește» into «Pornește».
+  Without any prompt it is much worse (65 %), with beam 1 too (48 %).
+- English: 8.6 % (no prompt); a long prompt once started a loop («Same nd the nd the…»).
+
+Changed:
+- `ROMANIAN_PROMPT`: a command vocabulary with both verbs of each pair (deschide / închide, pornește / oprește,
+  arată / ascunde) and no polite phrase. Auto mode keeps its old prompt (not re-measured).
+- `ENGLISH_PROMPT`: a short command prompt (fewer tokens to read on every pass).
+- `VoiceListener._recognize`: a result that loops is tried once more without the prompt (one extra pass, only then).
+
+Result (Whisper medium, 118 commands per language, interleaved):
+- Romanian (beam 3): word errors 46.5 % → 38.0 %, wrong first word 30.5 % → 23.7 %, a pass 4.88 → 4.78 s.
+- English (beam 1): 8.6 % → 4.4 %, wrong first word 6.8 % → 3.4 %, a pass 4.32 → 4.38 s (within the noise).
+Measured and rejected: Romanian «commands» prompt (no better on new phrases), the old prompt without its polite
+phrases (53.8 %), English beam 3 (9.3 %, slower), a longer English prompt (6.6 %, +0.2 s).
+Not measured: a real human voice; Romanian is still the weakest (one synthetic voice; Whisper medium is weaker in
+Romanian than in Russian or English).
+Tests: `tests/test_recognition_044e.py` (6); older prompt tests updated.
+
 ## 0.4.4d — Fewer recognition errors, same speed (2026-11-28)
 
 New dev benchmark `tests/command_bench/accuracy_bench.py` + `phrases_ru.py`: 129 NEW Russian commands (Steam,

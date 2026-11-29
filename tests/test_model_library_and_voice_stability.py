@@ -81,7 +81,7 @@ class PortableModelTests(unittest.TestCase):
         self.assertGreaterEqual(ro["beam_size"], 3)
         self.assertEqual(en["beam_size"], 1)
         self.assertIn("română", ro["initial_prompt"])
-        self.assertIsNone(en["initial_prompt"])
+        self.assertLess(len(en["initial_prompt"]), 120)  # 0.4.4e: a short English prompt (measured)
         self.assertFalse(ro["vad_filter"])
 
     def test_no_unsafe_qthread_termination(self):

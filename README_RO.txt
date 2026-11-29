@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4d — ACTUALIZARE 2026-11-28
+LUXAI LOCAL 0.4.4e — ACTUALIZARE 2026-11-29
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4e: Comenzile în română și engleză sunt înțelese mai bine, la aceeași viteză. Testat pe câte 118 comenzi:
+română — greșeli 46% → 38%, primul cuvânt greșit 31% → 24% (Jarvis nu mai aude „Vă mulțumesc” în loc de
+comandă și nu mai confundă „Oprește” cu „Pornește” atât de des); engleză — greșeli 9% → 4%.
 
 0.4.4d: Mai puține greșeli de recunoaștere, aceeași viteză. Testat pe 149 de comenzi (Steam, Discord, aplicații,
 muzică, ferestre, timere…) citite de trei voci diferite: primul cuvânt greșit 19% → 12%, greșeli de cuvinte

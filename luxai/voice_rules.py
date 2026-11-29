@@ -1,10 +1,20 @@
 """Language-specific ASR settings independent of audio drivers."""
-ROMANIAN_PROMPT = (
+# Up to 0.4.4d. Still the base of AUTO_PROMPT (auto mode was not re-measured).
+_ROMANIAN_PROMPT_043 = (
     "Conversație în limba română cu asistentul vocal Jarvis. "
     "Deschide YouTube, Telegram, Discord, Steam, Dota, Google Chrome, War Thunder. "
     "Apasă Enter, Escape, Control, Shift, tasta Q; creează un fișier sau un dosar. "
     "Salut, Jarvis. Pornește programul. Închide War Thunder. "
     "Setează volumul la 50 de procente. Citește ecranul. Mulțumesc."
+)
+# 0.4.4e: Whisper copied phrases of the old prompt into unclear audio («Cât e ceasul» → «Vă mulțumesc», «Pune
+# muzică» → «Pornește programul») and favoured «Pornește» over «Oprește». Both verbs of each pair are given now,
+# and no polite phrase. Measured (tests/command_bench/interleaved_bench.py, medium, beam 3, 118 Romanian
+# commands): word errors 46.5 % → 38.0 %, wrong first word 30.5 % → 23.7 %, a pass 4.88 → 4.78 s.
+ROMANIAN_PROMPT = (
+    "Comenzi vocale în limba română pentru Jarvis. Deschide YouTube. Închide fereastra. "
+    "Pornește Steam. Oprește sunetul. Dă mai tare, dă mai încet. Arată, ascunde. "
+    "Pune un cronometru. Fă o captură de ecran. Caută pe internet."
 )
 # Auto still detects the language acoustically. Context helps short commands
 # containing English app/key names without forcing the result into one language.
@@ -15,6 +25,11 @@ RUSSIAN_PROMPT = (
     "Разговор с голосовым помощником Джарвис. Открой YouTube, Discord, Steam, Telegram, калькулятор. "
     "Сделай громче, сделай тише. Поставь таймер. Сделай скриншот. Закрой окно."
 )
+
+# 0.4.4e: English had no prompt. A SHORT one (fewer tokens to read on every pass) measured on 118 English commands
+# (tests/command_bench/interleaved_bench.py, medium, beam 1, four voices): word errors 8.6 % → 4.4 %, wrong first
+# word 6.8 % → 3.4 %, a pass 4.32 → 4.38 s (within the noise). A longer one was slower and started a loop once.
+ENGLISH_PROMPT = "Jarvis voice commands. Open YouTube, Discord, Steam. Turn it up. Close the window. Next track."
 
 
 # 0.4.4d: Whisper sometimes drops or garbles the first sound of a short Russian command (measured with
@@ -46,7 +61,7 @@ def fix_command_words(text: str) -> str:
     return value
 
 
-AUTO_PROMPT = ROMANIAN_PROMPT + (
+AUTO_PROMPT = _ROMANIAN_PROMPT_043 + (
     " Русский: открой Discord, нажми клавишу Q, запусти War Thunder."
     " English: open Discord, press the Q key, open War Thunder. Jarvis."
 )
@@ -59,8 +74,8 @@ def recognition_options(language: str | None, beam_size: int) -> dict:
         "best_of": 1,
         "vad_filter": False,
         "condition_on_previous_text": False,
-        "initial_prompt": ROMANIAN_PROMPT if language == "ro" else RUSSIAN_PROMPT if language == "ru"
-        else AUTO_PROMPT if language is None else None,
+        "initial_prompt": {"ro": ROMANIAN_PROMPT, "ru": RUSSIAN_PROMPT, "en": ENGLISH_PROMPT,
+                           None: AUTO_PROMPT}.get(language),
         "temperature": 0.0,
         "no_speech_threshold": 0.65,
     }

@@ -257,8 +257,10 @@ class MultilingualCommandParityTests(unittest.TestCase):
             self.assertGreaterEqual(options["beam_size"], 3)
         romanian = recognition_options("ro", 1)
         self.assertGreaterEqual(romanian["beam_size"], 3)
-        self.assertIn("War Thunder", romanian["initial_prompt"])
-        self.assertIn("Închide", romanian["initial_prompt"])
+        # 0.4.4e: the Romanian prompt is a measured command vocabulary (both verbs of each pair); game names
+        # stay in the auto prompt below.
+        for word in ("Deschide", "Închide", "Pornește", "Oprește"):
+            self.assertIn(word, romanian["initial_prompt"])
         automatic = recognition_options(None, 1)
         self.assertGreaterEqual(automatic["beam_size"], 3)
         for vocabulary in ("Apasă", "нажми", "press", "War Thunder"):

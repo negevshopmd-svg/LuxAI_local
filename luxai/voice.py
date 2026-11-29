@@ -246,9 +246,15 @@ class VoiceListener:
 
     def _recognize(self, audio) -> str:
         """One phrase → text ("" for noise, Whisper inventions or repetitions). Raises like model.transcribe."""
-        segments, _info = self.model.transcribe(
-            self._normalize_audio(audio), **recognition_options(self.language, self.beam_size))
+        audio = self._normalize_audio(audio)
+        options = recognition_options(self.language, self.beam_size)
+        segments, _info = self.model.transcribe(audio, **options)
         utterance = " ".join(segment.text.strip() for segment in segments).strip()
+        if options.get("initial_prompt") and is_repetitive_transcript(utterance):
+            # 0.4.4e: on unclear audio the prompt can start a loop («Same nd the nd the…», seen in
+            # tests/command_bench); one more pass without it, only in that rare case.
+            segments, _info = self.model.transcribe(audio, **dict(options, initial_prompt=None))
+            utterance = " ".join(segment.text.strip() for segment in segments).strip()
         if is_hallucinated_outro(utterance) or is_repetitive_transcript(utterance):
             return ""
         return fix_command_words(utterance)  # 0.4.4d: «Окрой калькулятор» → «Открой калькулятор»

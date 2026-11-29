@@ -27,7 +27,8 @@ class AutomaticRecognitionRulesTests(unittest.TestCase):
             options = recognition_options(language, 1)
             self.assertEqual(options["language"], language)
             self.assertEqual(options["beam_size"], 1)
-        self.assertIsNone(recognition_options("en", 1)["initial_prompt"])
+        from luxai.voice_rules import ENGLISH_PROMPT  # 0.4.4e: 8.6 % → 4.4 % word errors (tests/command_bench)
+        self.assertEqual(recognition_options("en", 1)["initial_prompt"], ENGLISH_PROMPT)
         # 0.4.4c: Russian got a command prompt (word errors on commands 37.8 % → 23.3 %, tests/command_bench).
         from luxai.voice_rules import RUSSIAN_PROMPT
         self.assertEqual(recognition_options("ru", 1)["initial_prompt"], RUSSIAN_PROMPT)
@@ -68,7 +69,8 @@ class CaptureRecognitionGuardTests(unittest.TestCase):
                                        np.tile(frame, 12), np.zeros(480 * 96, dtype=np.float32)))
         audio = np.tile(phrase_audio, 4)
         model = mock.Mock()
-        texts = ("B" + "e" * 1000, "Ṣe " * 18, "වි" * 40, "Apasă tasta Q.")
+        # 0.4.4e: a looping result is tried once more without the prompt (it loops again here: noise).
+        texts = ("B" + "e" * 1000, "B" + "e" * 1000, "Ṣe " * 18, "Ṣe " * 18, "වි" * 40, "වි" * 40, "Apasă tasta Q.")
         model.transcribe.side_effect = [([types.SimpleNamespace(text=text)], None) for text in texts]
         fake_whisper = types.SimpleNamespace(WhisperModel=mock.Mock(return_value=model))
         events = []
@@ -111,13 +113,13 @@ class CaptureRecognitionGuardTests(unittest.TestCase):
                 self.assertEqual(next(generator), "Apasă tasta Q.")
             finally:
                 generator.close()
-        self.assertEqual(model.transcribe.call_count, 4)
+        self.assertEqual(model.transcribe.call_count, 7)
         self.assertEqual(events.count("ignored_hallucination"), 3)
         self.assertEqual(closed, [True])
-        for call in model.transcribe.call_args_list:
+        for index, call in enumerate(model.transcribe.call_args_list):
             self.assertIsInstance(call.args[0], np.ndarray)
             self.assertIsNone(call.kwargs["language"])
-            self.assertEqual(call.kwargs["initial_prompt"], AUTO_PROMPT)
+            self.assertEqual(call.kwargs["initial_prompt"], None if index % 2 else AUTO_PROMPT)
             self.assertEqual(call.kwargs["beam_size"], 3)
 
 
