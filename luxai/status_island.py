@@ -661,7 +661,9 @@ def steam_activity(download: dict | None, language: str) -> Activity | None:
     progress = min(1.0, float(download.get("downloaded") or 0) / total) if total > 0 else None
     phase = str(download.get("phase", "downloading"))
     parts = [word(f"steam_{phase}", language) if f"steam_{phase}" in WORDS else word("steam_downloading", language)]
-    if total > 0:
+    if total > 0 and download.get("complete"):
+        parts.append(human_bytes(total, language))  # downloaded; Steam is writing the files now
+    elif total > 0:
         parts.append(f"≈{human_bytes(float(download.get('downloaded') or 0), language)} / {human_bytes(total, language)}")
     if phase == "downloading" and download.get("rate"):
         parts.append(human_rate(float(download["rate"]), language))

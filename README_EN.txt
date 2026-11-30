@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4e — UPDATE 2026-11-29
+LUXAI LOCAL (JARVIS) 0.4.4f — UPDATE 2026-11-30
+
+0.4.4f: Steam downloads in the island now match Steam: once the download is done, the island shows
+the full size and 100% (before, an estimate such as «≈201 / 470 MB» stayed), and sizes use the same
+units as Steam (448.6 MB).
 
 0.4.4e: Romanian and English commands are understood better at the same speed. Tested on 118 commands per
 language: Romanian — errors 46% → 38%, wrong first word 31% → 24%; English — errors 9% → 4%.

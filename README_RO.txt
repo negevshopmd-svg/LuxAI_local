@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4e — ACTUALIZARE 2026-11-29
+LUXAI LOCAL 0.4.4f — ACTUALIZARE 2026-11-30
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4f: Descărcările Steam din insulă arată acum la fel ca Steam: când descărcarea s-a terminat,
+insula arată mărimea completă și 100% (înainte rămânea la o estimare, de ex. „≈201 / 470 MB”),
+iar mărimile sunt în aceleași unități ca în Steam (448,6 MB).
 
 0.4.4e: Comenzile în română și engleză sunt înțelese mai bine, la aceeași viteză. Testat pe câte 118 comenzi:
 română — greșeli 46% → 38%, primul cuvânt greșit 31% → 24% (Jarvis nu mai aude „Vă mulțumesc” în loc de

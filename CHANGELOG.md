@@ -1,3 +1,20 @@
+## 0.4.4f — Steam downloads in the island match Steam (2026-11-30)
+
+Reported: the island showed «Foxhole · Installing · ≈201 MB / 470 MB, 43 %» while Steam already said
+«Download complete 448.6 MB / 448.6 MB» and was writing the files. Cause: Steam logs its download rate only once a
+minute, so the island estimated the bytes from the last rate; this update took 17 s, and the estimate stopped
+at 201 MB when Steam moved on to staging.
+
+Changed (`luxai/steam_activity.py`):
+- When Steam drops the «Downloading» flag and goes on to staging / verifying / committing, the download is complete:
+  the island shows the full size and 100 % («Installing · 448.6 MB»). A pause («None») is still a pause; if Steam
+  starts downloading again, the estimate comes back.
+- Sizes are shown as Steam shows them (1 MB = 1024² bytes, one decimal), so both windows give the same number
+  (470 395 536 bytes = 448.6 MB, not 470 MB).
+Checked by replaying the real Steam log of that Foxhole update. Not shown: Steam's own «file changes 32 %» of the
+install step — Steam does not write it to its log.
+Tests: `SteamSyncTests` in `tests/test_status_island_043x.py` (4), units test updated.
+
 ## 0.4.4e — Romanian and English commands measured and improved (2026-11-29)
 
 The benchmark of 0.4.4d now covers all three languages: `tests/command_bench/phrases_ro.py` (110 Romanian commands;

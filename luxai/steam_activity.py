@@ -130,8 +130,15 @@ class SteamDownloads:
             phase = phase_of(changed.group(2))
             if phase == "stopped":
                 app["phase"], app["rate"] = ("paused" if app["phase"] != "finished" else "finished"), 0.0
-            else:
-                app["phase"] = phase
+                return
+            if app["phase"] == "downloading" and phase in ("installing", "verifying", "preparing"):
+                # Steam drops «Downloading» only when every chunk is here: the download is complete, whatever the
+                # once-a-minute rate let us estimate (0.4.4f: the island stayed at «≈201 / 470 MB» while Steam said done)
+                app["estimate"], app["downloaded"], app["rate"] = app["downloaded"], app["total"], 0.0
+                app["complete"] = True
+            elif phase == "downloading" and app.pop("complete", False):
+                app["downloaded"] = app.pop("estimate", app["downloaded"])  # it went on downloading after all
+            app["phase"] = phase
 
     def _advance(self, when: float):
         """Bytes downloaded since the last line, at the last known rate."""
@@ -155,7 +162,8 @@ class SteamDownloads:
         eta = left / app["rate"] if app["rate"] > 0 and app["phase"] == "downloading" else None
         stale = app["phase"] == "downloading" and now - app["at"] > 600  # Steam closed or the log stopped
         return {"appid": app["appid"], "phase": "paused" if stale else app["phase"], "downloaded": downloaded,
-                "total": app["total"], "rate": 0.0 if stale else app["rate"], "eta": None if stale else eta}
+                "total": app["total"], "rate": 0.0 if stale else app["rate"], "eta": None if stale else eta,
+                "complete": bool(app.get("complete"))}
 
     def take_done(self) -> list[dict]:
         done, self.done = self.done, []
@@ -163,10 +171,11 @@ class SteamDownloads:
 
 
 def human_bytes(value: float, language: str) -> str:
+    """Sizes as Steam itself shows them (1 MB = 1024² bytes, one decimal), so both windows give the same number."""
     units = {"ru": ("МБ", "ГБ"), "en": ("MB", "GB"), "ro": ("MB", "GB")}.get(language, ("MB", "GB"))
-    if value >= 1e9:
-        return f"{value / 1e9:.1f} {units[1]}".replace(".", "," if language != "en" else ".")
-    return f"{value / 1e6:.0f} {units[0]}"
+    mega = value / 1024 ** 2
+    text = f"{mega / 1024:.1f} {units[1]}" if mega >= 1000 else f"{mega:.1f} {units[0]}"
+    return text.replace(".", ",") if language != "en" else text
 
 
 def human_rate(value: float, language: str) -> str:

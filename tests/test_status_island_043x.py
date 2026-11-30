@@ -669,8 +669,9 @@ class SteamDownloadTests(unittest.TestCase):
 
     def test_words_and_units(self):
         from luxai.steam_activity import human_bytes, human_eta, human_rate
-        self.assertEqual(human_bytes(21.8e9, "ro"), "21,8 GB")
-        self.assertEqual(human_bytes(21.8e9, "en"), "21.8 GB")
+        self.assertEqual(human_bytes(21.8 * 1024 ** 3, "ro"), "21,8 GB")
+        self.assertEqual(human_bytes(21.8 * 1024 ** 3, "en"), "21.8 GB")
+        self.assertEqual(human_bytes(470395536, "ru"), "448,6 МБ")  # as Steam shows the same download
         self.assertEqual(human_rate(33e6, "ru"), "33 МБ/с")
         self.assertEqual(human_eta(997, "ro"), "16 min")
         self.assertEqual(human_eta(3900, "en"), "1 h 05 min")
@@ -679,6 +680,51 @@ class SteamDownloadTests(unittest.TestCase):
         self.assertEqual(activity.title, "Detroit: Become Human")
         self.assertIn("Se descarcă", activity.subtitle)
         self.assertEqual(activity.data["percent"], "40%")
+
+
+FOXHOLE_LOG = """[2026-11-30 22:57:00] AppID 505460 update started : download 0/470395536, store 0/0, reuse 0/23856202388, delta 0/3622764101, stage 0/26058658592
+[2026-11-30 22:57:00] AppID 505460 App update changed : Running Update,Downloading,Staging,
+[2026-11-30 22:57:09] Current download rate: 201.034 Mbps
+[2026-11-30 22:57:17] AppID 505460 App update changed : Running Update,Staging,
+"""
+
+
+class SteamSyncTests(unittest.TestCase):
+    """0.4.4f: the island showed «Installing · ≈201 MB / 470 MB, 43%» while Steam said «Download complete 448.6 MB»."""
+
+    def feed(self, text):
+        from luxai.steam_activity import SteamDownloads
+        downloads = SteamDownloads()
+        for line in text.splitlines():
+            downloads.feed(line)
+        return downloads
+
+    def test_the_download_is_complete_when_steam_stops_downloading(self):
+        state = self.feed(FOXHOLE_LOG).state()
+        self.assertEqual((state["phase"], state["downloaded"], state["total"]), ("installing", 470395536, 470395536))
+        self.assertTrue(state["complete"])
+        activity = si.steam_activity(dict(state, name="Foxhole"), "ru")
+        self.assertEqual(activity.subtitle, "Установка · 448,6 МБ")
+        self.assertEqual((activity.progress, activity.data["percent"]), (1.0, "100%"))
+
+    def test_verifying_and_finishing_keep_it_complete(self):
+        downloads = self.feed(FOXHOLE_LOG + "[2026-11-30 22:57:46] AppID 505460 App update changed : Running Update,\n"
+                              "[2026-11-30 22:57:46] AppID 505460 App update changed : Running Update,Verifying Staged,\n")
+        self.assertEqual(downloads.state()["phase"], "verifying")
+        self.assertEqual(downloads.state()["downloaded"], 470395536)
+        downloads.feed("[2026-11-30 22:57:51] AppID 505460 finished update, 1 mounted depots (BuildID 26986104)")
+        self.assertIsNone(downloads.state())
+
+    def test_downloading_again_goes_back_to_the_estimate(self):
+        downloads = self.feed(FOXHOLE_LOG + "[2026-11-30 22:57:20] AppID 505460 App update changed : Running Update,Downloading,\n")
+        state = downloads.state(downloads.app["at"])
+        self.assertFalse(state["complete"])
+        self.assertLess(state["downloaded"], 470395536)
+
+    def test_a_pause_is_not_a_finished_download(self):
+        downloads = self.feed(FOXHOLE_LOG.replace("Running Update,Staging,", "None"))
+        self.assertEqual(downloads.state()["phase"], "paused")
+        self.assertFalse(downloads.state()["complete"])
 
 
 class DiscordCallTests(unittest.TestCase):
