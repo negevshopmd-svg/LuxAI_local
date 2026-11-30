@@ -5,8 +5,10 @@ Security model
   "telegram"), never in config.json or logs.
 - Only the configured owner Telegram ID can run anything. Before an owner
   is set, the bot only tells a sender their own ID; it executes nothing.
-- Only *saved, enabled* commands from the command editor can run; free text
-  is matched against their phrases/titles, never sent to an AI agent.
+- Buttons run only *saved, enabled* commands from the command editor. Free text
+  is first matched against their phrases/titles; since 0.4.4g other text from
+  the owner goes to Jarvis as if typed in its chat (setting "free_text", on by
+  default): fast commands, then the AI. Its ⚠ steps still ask on the PC.
 - Updates queued before the bot started are skipped, so old messages never
   replay commands. Commands marked "ask before run" are confirmed with
   buttons in Telegram; risky (⚠) steps still ask on the PC as usual.

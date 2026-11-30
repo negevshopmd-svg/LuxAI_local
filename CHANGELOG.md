@@ -1,3 +1,20 @@
+## 0.4.4g — PC Control: talk to Jarvis from Telegram in your own words (2026-11-30)
+
+Reported: «звук 10%» sent to the Telegram bot got «Command not found»; the user wants to ask Jarvis anything from the
+phone (create a file, talk to the AI), not only press saved commands.
+
+Changed:
+- `ExtensionsRuntime._on_pc_update`: text from the owner that is not a saved command / folder goes to
+  `MainWindow.run_remote_text` (new setting «Talk to Jarvis in your own words», `free_text`, on by default).
+  Saved commands still win; strangers still get nothing; with the setting off the old «not found» menu returns.
+- `MainWindow.run_remote_text`: runs the text exactly as typed in Jarvis's chat (`run_command`: fast commands,
+  chains, then the AI). Every command group it queues carries the Telegram origin, so the result is sent back
+  when it ends; an immediate answer (timer, a question Jarvis asks back) is sent back at once. Text is cut to
+  1000 characters; a full queue answers «busy».
+- Safety: `remote_confirmed` is never set for free text, so ⚠ steps still ask on the PC — a phone message is not
+  that confirmation.
+Tests: `tests/test_pc_control_free_text_044g.py` (9). Not tested live: a real message through the user's bot.
+
 ## 0.4.4f — Steam downloads in the island match Steam (2026-11-30)
 
 Reported: the island showed «Foxhole · Installing · ≈201 MB / 470 MB, 43 %» while Steam already said

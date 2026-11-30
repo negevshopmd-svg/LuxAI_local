@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4f — UPDATE 2026-11-30
+LUXAI LOCAL (JARVIS) 0.4.4g — UPDATE 2026-11-30
+
+0.4.4g: The Telegram bot (PC Control) now understands messages in your own words: “volume 10%”,
+“create a file…”, a question to the AI. Jarvis runs them like a command typed in its chat and sends
+the answer to Telegram. ⚠ steps still ask on the PC. Turn it off in Extensions → PC Control →
+“Talk to Jarvis in your own words”.
 
 0.4.4f: Steam downloads in the island now match Steam: once the download is done, the island shows
 the full size and 100% (before, an estimate such as «≈201 / 470 MB» stayed), and sizes use the same

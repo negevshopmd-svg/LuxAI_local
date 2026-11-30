@@ -2697,10 +2697,32 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
             if found and found.get("enabled", True) and not found.get("agent"):
                 entry = found
         if entry is None:
+            if settings.get("free_text", True) and self._ask_jarvis(chat, text_value):
+                return
             if not settings.get("ignore_unknown"):
                 self._send_menu(chat, text_message=tg.t("not_found", language))
             return
         self._request_run(chat, entry["id"])
+
+    def _ask_jarvis(self, chat, text) -> bool:
+        """0.4.4g: the owner's own words go to Jarvis exactly as if typed in its chat (fast commands, then the AI).
+
+        Only the owner gets here. Steps that Jarvis asks about before running (⚠) still ask on the PC: a message
+        from the phone does not count as that confirmation."""
+        from luxai import telegram_control as tg
+        runner = getattr(self.host, "run_remote_text", None)
+        if runner is None:
+            return False
+        settings = self.settings("pc_control")
+        title = text if len(text) <= 60 else text[:59] + "…"
+        origin = {"telegram_chat": chat, "title": title, "speak": bool(settings.get("voice_replies", True)),
+                  "confirmed": False, "free_text": True}
+        accepted = runner(text[:1000], origin=origin)
+        if accepted is False:
+            self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("busy", self.language)})
+        elif settings.get("notify", True):
+            self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("started", self.language, title=title)})
+        return True
 
     def _find_entry(self, identifier):
         return next((item for item in self._registry_entries()

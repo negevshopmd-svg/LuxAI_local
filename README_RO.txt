@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4f — ACTUALIZARE 2026-11-30
+LUXAI LOCAL 0.4.4g — ACTUALIZARE 2026-11-30
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4g: Botul Telegram (PC Control) înțelege acum mesaje cu cuvintele tale: „volum 10%”,
+„creează un fișier…”, o întrebare pentru AI. Jarvis le rulează ca pe o comandă scrisă în chatul lui
+și îți trimite răspunsul în Telegram. Pașii cu ⚠ tot întreabă pe PC. Se poate opri din
+Extensii → PC Control → „Scrie-i lui Jarvis cu cuvintele tale”.
 
 0.4.4f: Descărcările Steam din insulă arată acum la fel ca Steam: când descărcarea s-a terminat,
 insula arată mărimea completă și 100% (înainte rămânea la o estimare, de ex. „≈201 / 470 MB”),

@@ -772,6 +772,33 @@ class MainWindow(QMainWindow):
         self._dispatch_command()
         return True
 
+    def run_remote_text(self, text, *, origin):
+        """0.4.4g PC Control: the owner's Telegram text, run as if typed in Jarvis's chat; the answer goes back.
+
+        Every command group this text queues carries ``origin`` (its result is reported to Telegram when it ends).
+        A reply given at once (timers, small talk, a question Jarvis asks) is collected and sent back right away.
+        ``remote_confirmed`` is never set here: ⚠ steps still ask on the PC.
+        """
+        text = str(text or "").strip()
+        if self._closed or not text:
+            return False
+        if len(self._command_queue) >= 8:
+            return False
+        before = list(self._command_queue)
+        replies = []
+        self.append_message("Telegram", text, "#79a6ff")  # the user's own message: not an answer to send back
+        self._remote_text_replies = replies
+        try:
+            self.run_command(text)
+        finally:
+            self._remote_text_replies = None
+        queued = [group for group in self._command_queue if not any(group is old for old in before)]
+        for group in queued:
+            group["origin"] = dict(origin)
+        if not queued and getattr(self, "extensions_runtime", None) is not None:
+            self.extensions_runtime.remote_command_finished(dict(origin), "\n".join(replies).strip(), ok=True)
+        return True
+
     def _setup_command_triggers(self):
         from luxai.command_triggers import CommandTriggerEngine, WindowsHotkeyListener
         self._trigger_engine = CommandTriggerEngine(
@@ -2526,6 +2553,9 @@ class MainWindow(QMainWindow):
             f'<span style="color:{color_line};font-weight:600;">{html.escape(display_author)}</span>  {safe}</p>'
         )
         self.history.append((who, str(text)))
+        collected = getattr(self, "_remote_text_replies", None)
+        if collected is not None and not user:
+            collected.append(str(text))  # an immediate answer to a Telegram message goes back to Telegram
         # Audit 2 #28: a long session keeps the last CHAT_HISTORY_LIMIT messages in all three places
         # (the list and both views), so memory and a theme/language change stay bounded.
         if len(self.history) > CHAT_HISTORY_LIMIT:
