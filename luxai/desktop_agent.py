@@ -78,6 +78,10 @@ verified must be a JSON boolean; reason must briefly explain the observations.
 """
 
 
+POWER_GOALS = {"sleep": "put the computer to sleep", "shutdown": "shut down the computer",
+               "restart": "restart the computer", "lock": "lock the computer", "cancel_shutdown": "cancel the shutdown"}
+
+
 def _yes(text):
     return bool(re.fullmatch(r"\s*(?:da|yes|ok|okay|да|разрешаю|confirm|confirmă|confirma|permit)\s*[.!]?\s*", str(text), re.I))
 
@@ -183,6 +187,16 @@ class DesktopRuntime:
         from luxai.response_language import reply_language
         return {"ru": ru, "en": en, "ro": ro}[reply_language(self.config, self.goal)]
 
+    def _power_question(self, action):
+        ru, en, ro = {
+            "sleep": ("перевести компьютер в спящий режим", "put the computer to sleep", "pun calculatorul în repaus"),
+            "shutdown": ("выключить компьютер", "shut down the computer", "opresc calculatorul"),
+            "restart": ("перезагрузить компьютер", "restart the computer", "repornesc calculatorul"),
+            "lock": ("заблокировать компьютер", "lock the computer", "blochez calculatorul"),
+            "cancel_shutdown": ("отменить выключение", "cancel the shutdown", "anulez oprirea"),
+        }[action]
+        return self._text(f"Точно {ru}? Ответьте «да».", f"Should I {en}? Answer “yes”.", f"Sigur {ro}? Răspunde „da”.")
+
     def apply_answer(self, answer):
         self.user_clarifications.append(str(answer)[:500])
         pending = self.pending_authorization
@@ -198,6 +212,12 @@ class DesktopRuntime:
                     self.clarified_native_goal = "enable dark theme" if dark else "disable dark theme"
                     self.native_request = args
                     self.resume_tool = {"action": "tool", "tool": "desktop_action", "arguments": args}
+            elif args.get("action") in POWER_GOALS and _yes(answer):
+                # 0.4.4h: the user answered «yes» to «put Windows to sleep?»: that exact action is now explicit.
+                # Before, the policy re-read the original wording and asked the same question again and again.
+                self.clarified_native_goal = POWER_GOALS[args["action"]]
+                self.native_request = args
+                self.resume_tool = {"action": "tool", "tool": "desktop_action", "arguments": args}
             # Other action questions go back to the planner with the actual
             # answer. They do not silently authorize a different operation.
         elif pending and _yes(answer):
@@ -465,6 +485,8 @@ class DesktopRuntime:
             data = dict(result.details)
             if result.question:
                 self.pending_authorization = {"kind": "native_action", "arguments": dict(args)}
+                if action in POWER_GOALS:
+                    result.question = self._power_question(action)
                 data.update(executed=False, pending_tool={"tool": "desktop_action", "arguments": dict(args), "question_key": "native_action"})
             return self._result(result.success, result.verified, result.summary,
                                 kind="native_state" if result.verified else "native_request", data=data,

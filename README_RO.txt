@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.4g — ACTUALIZARE 2026-11-30
+LUXAI LOCAL 0.4.4h — ACTUALIZARE 2026-11-30
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4h: „Da” răspunde acum la întrebarea „Sigur pun calculatorul în repaus?” (înainte Jarvis
+întreba la nesfârșit), iar „Поставь виндовс в спящий режим” e înțeles direct. Întrebarea e în limba ta.
 
 0.4.4g: Botul Telegram (PC Control) înțelege acum mesaje cu cuvintele tale: „volum 10%”,
 „creează un fișier…”, o întrebare pentru AI. Jarvis le rulează ca pe o comandă scrisă în chatul lui

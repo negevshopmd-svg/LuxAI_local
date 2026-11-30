@@ -1,3 +1,20 @@
+## 0.4.4h — «Yes» answers the sleep / shutdown question (2026-11-30)
+
+Reported (through the new Telegram free text): «Поставь виндовс в спящий режим» → «Do you want Windows to sleep?» →
+«Да» → the same question again, and again for «Yes». It happened on the PC too, not only from Telegram.
+
+Causes and fixes:
+- The phrase was not a direct system command: `task_intents.system_request` did not know the verb «поставь» /
+  «введи» or the words «виндовс / винду / винда». Added; «что такое спящий режим виндовс» is still not a command.
+- The power policy (`local_shell._power_intent`) did not read «виндовс» / «Windows» as the computer. It does now;
+  negations («не переводи…») and questions still never become a power action.
+- `DesktopRuntime.apply_answer`: a «yes» to a power question was passed back to the planner, the policy re-read
+  the original wording and asked again — forever. Now «да / yes / da» authorizes exactly the action asked about
+  (only that one: a «yes» to «sleep» does not allow a shutdown); any other answer still does not.
+- The question is in the user's language («Точно перевести компьютер в спящий режим? Ответьте «да».»), it was
+  always English.
+Tests: `tests/test_power_answer_044h.py` (6, Windows fully mocked). Not tested live: really putting the PC to sleep.
+
 ## 0.4.4g — PC Control: talk to Jarvis from Telegram in your own words (2026-11-30)
 
 Reported: «звук 10%» sent to the Telegram bot got «Command not found»; the user wants to ask Jarvis anything from the

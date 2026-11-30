@@ -570,6 +570,9 @@ def capabilities() -> dict:
 
 def _power_intent(goal: str, action: str) -> bool:
     text = goal.casefold()
+    # 0.4.4h: «поставь виндовс в спящий режим» / «put Windows to sleep» name the computer as well
+    text = re.sub(r"(?<![\w-])(?:виндовс|винд(?:у|а|ы|ой))(?![\w-])", "компьютер", text)
+    text = re.sub(r"\bwindows\b", "computer", text)
     if re.search(r"\b(?:don['’]t|do\s+not|never|no\s+(?:shutdown|restart|reboot|sleep|lock)|nu|what|explain|how|cum|ce înseamnă|ce inseamna|не|как|что)\b", text):
         return False
     patterns = {

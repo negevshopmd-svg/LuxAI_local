@@ -237,12 +237,12 @@ def direct_action_request(text: str) -> dict | None:
 def system_request(text: str) -> dict | None:
     """Describe explicit system intent; explanations never become power calls."""
     value = _text(text)
-    pc = r"(?:(?:(?:мой|этот)\s+)?(?:компьютер(?:а)?|комп(?:а)?|пк|ноутбук(?:а)?)|windows|(?:(?:the|my|this)\s+)?(?:computer|pc|laptop)|calculator(?:ul)?|laptopul)"
+    pc = r"(?:(?:(?:мой|этот)\s+)?(?:компьютер(?:а)?|комп(?:а)?|пк|ноутбук(?:а)?)|windows|виндовс|винд(?:у|а|ы)|(?:(?:the|my|this)\s+)?(?:computer|pc|laptop)|calculator(?:ul)?|laptopul)"
     patterns = (
         ("cancel_shutdown", r"(?:отмени|отменить)\s+(?:выключение|отключение)(?:\s+" + pc + r")?|cancel\s+(?:the\s+)?shutdown|(?:anulează|anuleaza)\s+oprirea(?:\s+calculatorului)?"),
         ("shutdown", r"(?:выключи|выключить|отключи)\s+" + pc + r"|(?:shut\s+down|shutdown|turn\s+off)\s+" + pc + r"|(?:oprește|opreste|închide|inchide)\s+" + pc),
         ("restart", r"(?:перезагрузи|перезагрузить|перезапусти)\s+" + pc + r"|(?:restart|reboot)\s+" + pc + r"|(?:repornește|reporneste|restartează|restarteaza)\s+" + pc),
-        ("sleep", r"(?:переведи|отправь)\s+" + pc + r"\s+(?:в\s+)?(?:спящий\s+режим|сон)|(?:включи|активируй)\s+спящий\s+режим|put\s+" + pc + r"\s+to\s+sleep|sleep\s+" + pc + r"|(?:pune|treci)\s+" + pc + r"\s+(?:în|in)\s+(?:repaus|modul\s+(?:de\s+)?repaus)"),
+        ("sleep", r"(?:переведи|отправь|поставь|введи)\s+" + pc + r"\s+(?:в\s+)?(?:спящий\s+режим|сон)|(?:включи|активируй)\s+спящий\s+режим|put\s+" + pc + r"\s+to\s+sleep|sleep\s+" + pc + r"|(?:pune|treci)\s+" + pc + r"\s+(?:în|in)\s+(?:repaus|modul\s+(?:de\s+)?repaus)"),
         ("lock", r"(?:заблокируй|заблокировать)\s+(?:экран|сеанс|сессию|" + pc + r")|lock\s+(?:(?:the|my)\s+)?(?:screen|session|computer|pc)|(?:blochează|blocheaza)\s+(?:ecranul|sesiunea|calculatorul)"),
     )
     for action, pattern in patterns:

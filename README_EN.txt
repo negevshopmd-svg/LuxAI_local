@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4g — UPDATE 2026-11-30
+LUXAI LOCAL (JARVIS) 0.4.4h — UPDATE 2026-11-30
+
+0.4.4h: “Yes” now answers “Should I put the computer to sleep?” (before, Jarvis asked again and
+again), and “put Windows to sleep” is understood directly. The question is in your language.
 
 0.4.4g: The Telegram bot (PC Control) now understands messages in your own words: “volume 10%”,
 “create a file…”, a question to the AI. Jarvis runs them like a command typed in its chat and sends
