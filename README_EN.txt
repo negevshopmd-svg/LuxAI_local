@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4i — UPDATE 2026-12-01
+LUXAI LOCAL (JARVIS) 0.4.4j — UPDATE 2026-12-01
+
+0.4.4j: New “Desktop pet” plugin (Extensions → Desktop): a pixel friend on the screen — Glow the
+jellyfish, Nika, Purr the cat, Bolt the robot or Puff the ghost. It walks, sits on windows and the
+taskbar, dances to music, sleeps while you are away and answers when you talk to Jarvis. Drag it with
+the mouse, click it for a somersault. By voice: “show the pet” / “hide the pet”.
 
 0.4.4i: Jarvis understands short names: “ds” = Discord, “tg” = Telegram, “yt” = YouTube, “mic” =
 microphone. For example, “mute my mic in ds” mutes the microphone in Discord.

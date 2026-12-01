@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4i — ACTUALIZARE 2026-12-01
+LUXAI LOCAL 0.4.4j — ACTUALIZARE 2026-12-01
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4j: Plugin nou „Animăluț” (Extensii → Desktop): un prieten pixelat pe ecran — meduza Glow,
+Nika, motanul Mițu, robotul Bolț sau fantoma Puf. Se plimbă, stă pe ferestre și pe bară, dansează pe
+muzică, doarme când nu faci nimic și reacționează când vorbești cu Jarvis. Îl tragi cu mouse-ul, un
+clic — face o tumbă. Cu vocea: „arată animăluțul” / „ascunde animăluțul”.
 
 0.4.4i: Jarvis înțelege prescurtările: „ds” = Discord, „tg” = Telegram, „yt” = YouTube,
 „микро / мик / mic” = microfon. De ex. „Включи микро в дс” pornește microfonul în Discord.

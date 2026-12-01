@@ -5085,8 +5085,11 @@ class MainWindow(QMainWindow):
         group["answers"].append(str(answer or ""))
         try:
             from luxai.avatar import looks_failed
-            if looks_failed(answer) and hasattr(self, "extensions_runtime"):
+            failed = looks_failed(answer)
+            if failed and hasattr(self, "extensions_runtime"):
                 self.extensions_runtime.avatar_event("error")
+            if hasattr(self, "extensions_runtime") and str(answer or "").strip():
+                self.extensions_runtime.pet_event("error" if failed else "done")
         except Exception:
             pass
         group["routes"].append(self._current_route or "локально")

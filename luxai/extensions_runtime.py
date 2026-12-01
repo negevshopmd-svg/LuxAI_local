@@ -667,9 +667,10 @@ class AsyncReply(str):
 
 from luxai.runtime_island import IslandMixin  # noqa: E402
 from luxai.runtime_meeting import MeetingMixin  # noqa: E402
+from luxai.runtime_pet import PetMixin  # noqa: E402
 
 
-class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
+class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     """Starts/stops ready plugins. ``host`` is the MainWindow-like object.
 
     The host may provide: ``cfg`` (dict), ``tray_icon``, ``_queue_speech(text, lang)``,
@@ -897,6 +898,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
         self._break_card_test = False
         self._island_init()
         self._meeting_init()
+        self._pet_init()
 
     # -- helpers --
     @property
@@ -973,6 +975,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
         self._apply_timers()
         self._apply_notifications()
         self._apply_island()
+        self._apply_pet()
         if self.enabled("meeting_notes"):
             QTimer.singleShot(8000, self._recover_meetings)
         elif self.meeting_recording:
@@ -2098,6 +2101,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
             self._finish_clip_saves_at_exit(None)  # a save that already started finishes first (audit 2 #15)
         self._close_avatar()
         self._close_island()
+        self._close_pet()
         self._meeting_on_exit()
         self.hide_captions()
         self._notif_timer.stop()
@@ -3053,7 +3057,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
         return (self.handle_notification_request(text) or self.handle_timer_request(text)
                 or self.handle_clipboard_request(text) or self.handle_captions_request(text)
                 or self.handle_avatar_request(text) or self.handle_translate_request(text)
-                or self.handle_meeting_request(text))
+                or self.handle_meeting_request(text) or self.handle_pet_request(text))
 
     def handle_translate_request(self, text: str) -> str | None:
         """«Переведи …» / «Tradu …» / «Translate …» in the chat: the offline translator answers (≈0.5 s).

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from luxai.extensions_catalog import (
-    BASIC_ACTION_ROWS, BASIC_ACTIONS, BASIC_KEYS, NAV_TITLES, ROW_GROUPS, SECTION_NOTES, BASIC_LAST, BASIC_NOTE, BASIC_TEXT, HIDDEN_SETTINGS, VOICE_HELP, ENABLED_IF, L, Plugin, how_it_works, sections_for, text, ui, validate_value,
+    BASIC_ACTION_ROWS, BASIC_ACTIONS, BASIC_KEYS, NAV_TITLES, ROW_GROUPS, SECTION_NOTES, BASIC_LAST, BASIC_NOTE, BASIC_TEXT, HIDDEN_SETTINGS, VOICE_HELP, ENABLED_IF, SEGMENTED, L, Plugin, how_it_works, sections_for, text, ui, validate_value,
 )
 from luxai.icons import set_button_icon, set_label_icon
 from luxai.ui_home import ToggleSwitch
@@ -179,6 +179,14 @@ W = {
                       "Nesalvat — config.json nu a putut fi scris. Valorile anterioare au revenit."),
     "timer_save_failed": L("Не удалось сохранить таймеры на диск.", "Could not save the timers to disk.",
                            "Cronometrele nu au putut fi salvate pe disc."),
+    "pet_preview": L("Предпросмотр", "Preview", "Previzualizare"),
+    "pet_show": L("Показать", "Show", "Arată"),
+    "pet_on_screen": L("На экране: проиграть у настоящего питомца", "On screen: play it on the real pet",
+                       "Pe ecran: joac-o la animăluțul adevărat"),
+    "pet_on_screen_off": L("Включите питомца — тогда анимацию можно показать на экране.",
+                           "Turn the pet on — then the animation can be played on the screen.",
+                           "Pornește animăluțul — apoi animația se poate juca pe ecran."),
+    "pet_color": L("Основной цвет", "Main colour", "Culoarea principală"),
 }
 
 
@@ -729,80 +737,15 @@ class PluginSettingsView(QWidget):
             field.hide()
             field.textChanged.connect(self._refresh)
             self.fields[key] = field
+        custom_rows = {  # «@name» in a section: a row drawn by the page itself
+            "@clip_now": self._add_clip_now_row, "@source": self._add_source_row,
+            "@tr_status": self._add_translate_status_row, "@position": self._add_position_row,
+            "@browser_extension": self._add_browser_extension_row, "@position_grid": self._add_avatar_position_row,
+            "@monitor": self._add_monitor_row, "@ai_status": self._add_ai_status_row,
+            "@characters": self._add_pet_characters, "@colors": self._add_pet_colors, "@anims": self._add_pet_anims,
+        }
         for section in sections_for(plugin):
-            card = SectionCard(section.id, section.icon, text(section.title, language), text(section.subtitle, language))
-            card.reset_requested.connect(self.reset_section)
-            if section.groups:
-                self._add_switch_grid(card, section)
-            if self.plugin.id in VOICE_HELP and section.id == "voice":
-                help_note = QLabel(text(VOICE_HELP[self.plugin.id], language))
-                help_note.setObjectName("ExtNote")
-                help_note.setWordWrap(True)
-                card.add_row(help_note)
-            groups = ROW_GROUPS.get(plugin.id, {})
-            grouped = {other for others in groups.values() for other in others}
-            noted = False
-            for key in (() if section.groups else section.keys):
-                if key in grouped:
-                    continue  # drawn in the row of its lead setting
-                if key in groups:
-                    setting = next(item for item in plugin.settings if item.key == key)
-                    extra = [next(item for item in plugin.settings if item.key == other) for other in groups[key]]
-                    self._add_setting(card, setting, extra)
-                    continue
-                if key == "@status":
-                    self._add_status_row(card)
-                    has_status_row = True
-                    continue
-                if key == "@note":
-                    note = QLabel(text(SECTION_NOTES[(plugin.id, section.id)], language))
-                    note.setObjectName("ExtNote")
-                    note.setWordWrap(True)
-                    card.add_row(note)
-                    noted = True
-                    continue
-                if key == "@clip_now":
-                    self._add_clip_now_row(card)
-                    continue
-                if key == "@source":
-                    self._add_source_row(card)
-                    continue
-                if key == "@tr_status":
-                    self._add_translate_status_row(card)
-                    continue
-                if key == "@position":
-                    self._add_position_row(card)
-                    continue
-                if key == "@browser_extension":
-                    self._add_browser_extension_row(card)
-                    continue
-                if key == "@position_grid":
-                    self._add_avatar_position_row(card)
-                    continue
-                if key == "@monitor":
-                    self._add_monitor_row(card)
-                    continue
-                if key == "@ai_status":
-                    self._add_ai_status_row(card)
-                    continue
-                setting = next(item for item in plugin.settings if item.key == key)
-                if setting.kind == "tags":
-                    field, _ = self._build_field(setting)
-                    card.add_row(field)
-                    self.fields[setting.key] = field
-                    self.rows[setting.key] = field
-                    continue
-                setting = next(item for item in plugin.settings if item.key == key)
-                self._add_setting(card, setting)
-            if (plugin.id, section.id) in SECTION_NOTES and not noted:
-                note = QLabel(text(SECTION_NOTES[(plugin.id, section.id)], language))
-                note.setObjectName("ExtNote")
-                note.setWordWrap(True)
-                card.add_row(note)
-            self.cards[section.id] = card
-            self.column.addWidget(card)
-            if plugin.id == "converter" and section.id == "sectors":
-                self._build_video_card()
+            has_status_row = self._build_section(section, custom_rows) or has_status_row
         if plugin.id == "smart_dictation":
             self._build_dictation_check()
         elif (plugin.actions and plugin.ready and runtime is not None and not has_status_row
@@ -813,7 +756,82 @@ class PluginSettingsView(QWidget):
             self._build_basic()
         self.column.addStretch()
 
-        # Right panel
+        self._build_side(body)
+
+        for key, value in self.saved_settings.items():
+            if key in self.fields:
+                self._set_value(key, value)
+        self.enable_switch.setChecked(self.saved_enabled)
+        if hasattr(self, "apps_holder"):
+            self._render_apps()
+        self._active_nav = ""
+        self._set_active_nav(next(iter(self.cards)))
+        self._refresh()
+        self._loading = False
+        for widget in self.findChildren(QWidget):
+            widget.setProperty("i18n_skip", True)
+
+    def _build_section(self, section, custom_rows) -> bool:
+        """One settings card; True when it holds the connection status row."""
+        plugin, language = self.plugin, self.language
+        status_row = False
+        card = SectionCard(section.id, section.icon, text(section.title, language), text(section.subtitle, language))
+        card.reset_requested.connect(self.reset_section)
+        if section.groups:
+            self._add_switch_grid(card, section)
+        if self.plugin.id in VOICE_HELP and section.id == "voice":
+            help_note = QLabel(text(VOICE_HELP[self.plugin.id], language))
+            help_note.setObjectName("ExtNote")
+            help_note.setWordWrap(True)
+            card.add_row(help_note)
+        groups = ROW_GROUPS.get(plugin.id, {})
+        grouped = {other for others in groups.values() for other in others}
+        noted = False
+        for key in (() if section.groups else section.keys):
+            if key in grouped or key in HIDDEN_SETTINGS.get(plugin.id, ()):
+                continue  # drawn in the row of its lead setting / kept in a hidden field
+            if key in groups:
+                setting = next(item for item in plugin.settings if item.key == key)
+                extra = [next(item for item in plugin.settings if item.key == other) for other in groups[key]]
+                self._add_setting(card, setting, extra)
+                continue
+            if key == "@status":
+                self._add_status_row(card)
+                status_row = True
+                continue
+            if key == "@note":
+                note = QLabel(text(SECTION_NOTES[(plugin.id, section.id)], language))
+                note.setObjectName("ExtNote")
+                note.setWordWrap(True)
+                card.add_row(note)
+                noted = True
+                continue
+            if key in custom_rows:
+                custom_rows[key](card)
+                continue
+            setting = next(item for item in plugin.settings if item.key == key)
+            if setting.kind == "tags":
+                field, _ = self._build_field(setting)
+                card.add_row(field)
+                self.fields[setting.key] = field
+                self.rows[setting.key] = field
+                continue
+            setting = next(item for item in plugin.settings if item.key == key)
+            self._add_setting(card, setting)
+        if (plugin.id, section.id) in SECTION_NOTES and not noted:
+            note = QLabel(text(SECTION_NOTES[(plugin.id, section.id)], language))
+            note.setObjectName("ExtNote")
+            note.setWordWrap(True)
+            card.add_row(note)
+        self.cards[section.id] = card
+        self.column.addWidget(card)
+        if plugin.id == "converter" and section.id == "sectors":
+            self._build_video_card()
+        return status_row
+
+    def _build_side(self, body):
+        """The right panel: «How it works» (or a preview), section navigation, reset, save state."""
+        plugin, language = self.plugin, self.language
         side = QFrame()
         side.setObjectName("ExtSide")
         side.setFixedWidth(240)
@@ -840,6 +858,8 @@ class PluginSettingsView(QWidget):
         how_layout.addWidget(self.how_text)
         if plugin.id == "visual_avatar":
             self._build_avatar_preview(how, how_layout)
+        if plugin.id == "desktop_pet":
+            self._build_pet_preview(how, how_layout)
         if plugin.id == "pc_control":
             caption.hide()
             self.how_chip.hide()
@@ -905,19 +925,6 @@ class PluginSettingsView(QWidget):
                 # A key/token is saved when you finish typing it, never half-typed.
                 field.line.editingFinished.connect(self._save_secrets_now)
         body.addWidget(side)
-
-        for key, value in self.saved_settings.items():
-            if key in self.fields:
-                self._set_value(key, value)
-        self.enable_switch.setChecked(self.saved_enabled)
-        if hasattr(self, "apps_holder"):
-            self._render_apps()
-        self._active_nav = ""
-        self._set_active_nav(next(iter(self.cards)))
-        self._refresh()
-        self._loading = False
-        for widget in self.findChildren(QWidget):
-            widget.setProperty("i18n_skip", True)
 
     # -- building --
     def _build_basic(self):
@@ -1041,7 +1048,8 @@ class PluginSettingsView(QWidget):
             field.set_theme(*self.theme_args)
             field.toggled.connect(self._refresh)
         elif kind == "choice":
-            short = len(setting.options) <= 3 and sum(len(text(label, language)) for _, label in setting.options) <= 48
+            short = (len(setting.options) <= 3 and sum(len(text(label, language)) for _, label in setting.options) <= 48) \
+                or (self.plugin.id, setting.key) in SEGMENTED
             if short:
                 field = Segmented(setting.options, language)
                 field.changed.connect(self._refresh)
@@ -1772,6 +1780,182 @@ class PluginSettingsView(QWidget):
             self.runtime.copy_last_dictation()
 
     # -- values --
+    # -- desktop pet --
+    def _pet_value(self, key, default):
+        return (self._raw(key) if key in self.fields else "") or default
+
+    def _pet_set(self, key, value):
+        self.fields[key].setPlainText(value)  # a hidden field: textChanged → _refresh → autosave
+        self._render_pet_page()
+
+    def _add_pet_characters(self, card):
+        from luxai.pet import PetView
+        from luxai.pet_sprites import CHARACTER_INFO, CHARACTERS
+        holder = QWidget()
+        holder.setObjectName("ExtContent")
+        flow = FlowLayout(holder, spacing=10)
+        self.pet_cards = {}
+        for character in CHARACTERS:
+            name, about = CHARACTER_INFO[character]
+            box = QPushButton()
+            box.setObjectName("ExtHowBox")
+            box.setCursor(Qt.CursorShape.PointingHandCursor)
+            box.setFixedSize(136, 200)
+            column = QVBoxLayout(box)
+            column.setContentsMargins(8, 8, 8, 8)
+            column.setSpacing(2)
+            view = PetView(character, scale=3)
+            view.setFixedSize(120, 120)
+            view.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            column.addWidget(view, 0, Qt.AlignmentFlag.AlignHCenter)
+            title = QLabel(text(name, self.language))
+            title.setObjectName("ExtRowTitle")
+            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            column.addWidget(title)
+            hint = QLabel(text(about, self.language))
+            hint.setObjectName("ExtRowHint")
+            hint.setWordWrap(True)
+            hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            column.addWidget(hint, 1)
+            box.clicked.connect(lambda checked=False, c=character: self._pet_set("character", c))
+            flow.addWidget(box)
+            self.pet_cards[character] = (box, view)
+        card.add_row(holder)
+
+    def _add_pet_colors(self, card):
+        from luxai.pet import COLORS
+        holder = QWidget()
+        holder.setObjectName("ExtContent")
+        line = QHBoxLayout(holder)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(8)
+        self.pet_swatches = {}
+        index = {"ru": 1, "en": 2, "ro": 3}.get(self.language, 1)
+        for entry in COLORS:
+            button = QPushButton()
+            button.setFixedSize(30, 30)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setToolTip(entry[index])
+            button.clicked.connect(lambda checked=False, value=entry[0]: self._pet_set("color", value))
+            line.addWidget(button)
+            self.pet_swatches[entry[0]] = (button, entry[index])
+        self.pet_color_row = _row(w("pet_color", self.language), " ", holder)
+        card.add_row(self.pet_color_row)
+
+    def _add_pet_anims(self, card):
+        self.pet_anim_holder = QWidget()
+        self.pet_anim_holder.setObjectName("ExtContent")
+        self.pet_anim_list = QVBoxLayout(self.pet_anim_holder)
+        self.pet_anim_list.setContentsMargins(0, 0, 0, 0)
+        self.pet_anim_list.setSpacing(0)
+        self.pet_anim_switches = {}
+        self.pet_anim_character = None
+        card.add_row(self.pet_anim_holder)
+
+    def _fill_pet_anims(self, character):
+        from luxai.pet_sprites import animation_label, animations_for
+        while self.pet_anim_list.count():
+            item = self.pet_anim_list.takeAt(0)
+            if item.widget() is not None:
+                item.widget().deleteLater()
+        self.pet_anim_switches = {}
+        live = bool(self.runtime is not None and getattr(self.runtime, "pet_visible", False))
+        for anim in animations_for(character):
+            title, hint = animation_label(character, anim, self.language)
+            switch = ToggleSwitch(False)
+            switch.set_theme(*self.theme_args)
+            switch.toggled.connect(lambda checked, a=anim: self._pet_toggle_anim(a, checked))
+            show = QPushButton(w("pet_show", self.language))
+            show.setObjectName("ExtConfigure")
+            show.clicked.connect(lambda checked=False, a=anim: self.pet_preview.play(a))
+            screen = QPushButton()
+            screen.setObjectName("ExtIconButton")
+            screen.setFixedSize(32, 32)
+            screen.setCursor(Qt.CursorShape.PointingHandCursor)
+            set_button_icon(screen, "monitor", size=16, role="muted")
+            screen.setToolTip(w("pet_on_screen" if live else "pet_on_screen_off", self.language))
+            screen.setEnabled(live)
+            screen.clicked.connect(lambda checked=False, a=anim: self.runtime.pet_play(a))
+            controls = QWidget()
+            controls.setObjectName("ExtContent")
+            line = QHBoxLayout(controls)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.setSpacing(8)
+            line.addWidget(show)
+            line.addWidget(screen)
+            row = _row(title, hint, controls)
+            row.layout().insertWidget(0, switch, 0, Qt.AlignmentFlag.AlignVCenter)
+            self.pet_anim_list.addWidget(row)
+            self.pet_anim_switches[anim] = switch
+        self.pet_anim_character = character
+
+    def _pet_toggle_anim(self, anim, checked):
+        off = [name for name in self._pet_value("off_anims", "").split(",") if name and name != anim]
+        if not checked:
+            off.append(anim)
+        self.fields["off_anims"].setPlainText(",".join(sorted(set(off))))
+
+    def _render_pet_page(self):
+        if not hasattr(self, "pet_cards"):
+            return
+        character = self._pet_value("character", "jelly")
+        color = self._pet_value("color", "#6366f1").lower()
+        accent = self.theme_args[1] if len(self.theme_args) > 1 else "#3978f6"
+        for name, (box, view) in self.pet_cards.items():
+            view.set_look(name, color)
+            box.setStyleSheet(f"QPushButton#ExtHowBox {{ border: 2px solid {accent}; border-radius: 14px; }}"
+                              if name == character else "")
+        for value, (button, label) in getattr(self, "pet_swatches", {}).items():
+            ring = "#ffffff" if value == color else "transparent"
+            button.setStyleSheet(f"QPushButton {{ background: {value}; border-radius: 15px; border: 3px solid {ring}; }}")
+        if hasattr(self, "pet_color_row") and self.pet_color_row.hint_label is not None:
+            name = next((label for value, (_b, label) in getattr(self, "pet_swatches", {}).items() if value == color), color)
+            self.pet_color_row.hint_label.setText(name)
+        if hasattr(self, "pet_anim_list"):
+            if self.pet_anim_character != character:
+                self._fill_pet_anims(character)
+            off = set(self._pet_value("off_anims", "").split(","))
+            for anim, switch in self.pet_anim_switches.items():
+                switch.blockSignals(True)
+                switch.setChecked(anim not in off)
+                switch.blockSignals(False)
+
+    def _build_pet_preview(self, frame, layout):
+        from luxai.pet import PetView
+        caption = frame.findChildren(QLabel)[0]
+        caption.setText(w("pet_preview", self.language))
+        self.how_chip.hide()
+        self.how_text.hide()
+        self.pet_preview = PetView(scale=4)
+        self.pet_preview.setMinimumHeight(164)
+        layout.addWidget(self.pet_preview, 1)
+        self.pet_preview_label = QLabel()
+        self.pet_preview_label.setObjectName("ExtRowTitle")
+        self.pet_preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(self.pet_preview_label)
+        self._pet_label_timer = QTimer(self)
+        self._pet_label_timer.timeout.connect(self._render_pet_label)
+        self._pet_label_timer.start(250)
+
+    def _render_pet_label(self):
+        from luxai.pet_sprites import animation_label
+        try:
+            self.pet_preview_label.setText(animation_label(self.pet_preview.character, self.pet_preview.current(),
+                                                           self.language)[0])
+        except RuntimeError:
+            pass
+
+    def _render_pet_preview(self, draft):
+        if not hasattr(self, "pet_preview"):
+            return
+        from luxai.pet import season_now
+        speed = max(0.5, min(2.0, float(draft.get("anim_speed") or 100) / 100))
+        self.pet_preview.set_look(draft.get("character") or "jelly", draft.get("color") or "#6366f1", speed,
+                                  season_now(draft))
+        self._render_pet_page()
+
     def _raw(self, key):
         field = self.fields[key]
         if isinstance(field, (ToggleSwitch,)):
@@ -1815,6 +1999,8 @@ class PluginSettingsView(QWidget):
             self._fill_sources()
         elif key == "position" and hasattr(self, "position_grid"):
             self._render_position_hint()
+        elif key in ("character", "color", "off_anims") and hasattr(self, "pet_cards"):
+            self._render_pet_page()
         elif key == "monitor" and hasattr(self, "monitor_combo"):
             self.monitor_combo.blockSignals(True)
             self.monitor_combo.setCurrentIndex(max(0, self.monitor_combo.findData(self._raw("monitor"))))
@@ -1892,6 +2078,7 @@ class PluginSettingsView(QWidget):
         self.status_dot.set_color(color)
         self._render_translate_status(draft)
         self._render_avatar_preview(draft)
+        self._render_pet_preview(draft)
         if hasattr(self, "captions_button") and self.plugin.ready:
             visible = bool(self.runtime is not None and self.runtime.captions_visible)
             if visible:

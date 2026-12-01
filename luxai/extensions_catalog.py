@@ -582,20 +582,94 @@ PLUGINS: tuple[Plugin, ...] = (
     Plugin(
         "desktop_pet", "desktop", "ghost", "#a24ee8",
         L("Питомец", "Desktop pet", "Animăluț"),
-        L("Маленький пиксельный друг на рабочем столе: гуляет, сидит на окнах и панели задач, "
-          "радуется, когда вы говорите с ассистентом.",
-          "A small pixel buddy on the desktop: walks around, sits on windows and the taskbar, "
-          "cheers up when you talk to the assistant.",
-          "Un mic prieten pixelat pe desktop: se plimbă, stă pe ferestre și pe bara de activități, "
-          "se bucură când vorbești cu asistentul."),
-        False,
-        (Setting("character", "choice", L("Кто это", "Character", "Personaj"), "robot",
-                 options=(("robot", L("Робот", "Robot", "Robot")), ("cat", L("Кот", "Cat", "Pisică")),
-                          ("ghost", L("Привидение", "Ghost", "Fantomă")), ("jelly", L("Медуза", "Jellyfish", "Meduză")))),
-         Setting("behaviour", "choice", L("Поведение", "Behaviour", "Comportament"), "walk",
-                 options=(("walk", L("Гуляет", "Walks", "Se plimbă")), ("float", L("Парит", "Floats", "Plutește")),
-                          ("sit", L("Сидит на месте", "Stays put", "Stă pe loc")))),
-         Setting("hide_fullscreen", "bool", L("Прятать в играх и полноэкранных окнах", "Hide in games and fullscreen", "Ascunde în jocuri și ecran complet"), True)),
+        L("Маленький пиксельный друг на рабочем столе: медуза Глоу, девочка Ника, кот Мурчик, робот Болт или "
+          "привидение Пуф. Гуляет или парит, садится на окна и панель задач, танцует под музыку и отвечает на голос Jarvis.",
+          "A small pixel friend on the desktop: Glow the jellyfish, Nika, Purr the cat, Bolt the robot or Puff the "
+          "ghost. Walks or floats, sits on windows and the taskbar, dances to music and answers Jarvis's voice.",
+          "Un mic prieten pixelat pe desktop: meduza Glow, Nika, motanul Mițu, robotul Bolț sau fantoma Puf. "
+          "Se plimbă sau plutește, stă pe ferestre și pe bară, dansează pe muzică și răspunde vocii lui Jarvis."),
+        True,
+        (Setting("character", "choice", L("Кто это", "Character", "Personaj"), "jelly",
+                 options=(("jelly", L("Медуза", "Jellyfish", "Meduză")), ("girl", L("Девочка", "Girl", "Fată")),
+                          ("cat", L("Кот", "Cat", "Pisică")), ("robot", L("Робот", "Robot", "Robot")),
+                          ("ghost", L("Привидение", "Ghost", "Fantomă")))),
+         Setting("color", "color", L("Основной цвет", "Main colour", "Culoarea principală"), "#6366f1"),
+         Setting("size", "choice", L("Размер", "Size", "Mărime"), "s",
+                 hint=L("Во сколько раз увеличен пиксельный рисунок: от маленького (XS) до крупного (L).",
+                        "How many times the pixel art is enlarged: from small (XS) to large (L).",
+                        "De câte ori e mărit desenul pixelat: de la mic (XS) la mare (L)."),
+                 options=(("xs", L("XS", "XS", "XS")), ("s", L("S", "S", "S")), ("m", L("M", "M", "M")), ("l", L("L", "L", "L")))),
+         Setting("layer", "choice", L("Где показывать", "Where to show", "Unde apare"), "top",
+                 hint=L("«Только на рабочем столе» — окна закрывают питомца и на окна он не садится; панель задач и "
+                        "Корзина остаются его.",
+                        "“Desktop only” — windows cover the pet and it does not sit on them; the taskbar and the "
+                        "Recycle Bin stay its own.",
+                        "„Doar pe desktop” — ferestrele îl acoperă și nu se așază pe ele; bara și Coșul rămân ale lui."),
+                 options=(("top", L("Поверх окон", "Above windows", "Peste ferestre")),
+                          ("desktop", L("Только на рабочем столе", "Desktop only", "Doar pe desktop")))),
+         Setting("activity", "choice", L("Активность", "Activity", "Activitate"), "normal",
+                 hint=L("Как часто он двигается, садится и шалит.", "How often it moves, sits down and plays tricks.",
+                        "Cât de des se mișcă, se așază și face șotii."),
+                 options=(("calm", L("Спокойная", "Calm", "Calmă")), ("normal", L("Обычная", "Normal", "Normală")),
+                          ("playful", L("Игривая", "Playful", "Jucăușă")))),
+         Setting("anim_speed", "int", L("Скорость анимации", "Animation speed", "Viteza animației"), 100, minimum=50,
+                 maximum=200, suffix=L(" %", " %", " %"),
+                 hint=L("Кадры меняются быстрее или медленнее, и питомец ходит быстрее или медленнее.",
+                        "Frames change faster or slower, and the pet moves faster or slower.",
+                        "Cadrele se schimbă mai repede sau mai încet, iar animăluțul se mișcă la fel.")),
+         Setting("smooth", "choice", L("Плавность движения", "Smooth movement", "Mișcare lină"), "normal",
+                 hint=L("Больше кадров — плавнее движение, но чуть больше нагрузка на компьютер.",
+                        "More frames — smoother movement, but a little more load on the PC.",
+                        "Mai multe cadre — mișcare mai lină, dar puțin mai multă încărcare."),
+                 options=(("eco", L("Экономная", "Economy", "Economică")), ("normal", L("Обычная", "Normal", "Normală")),
+                          ("smooth", L("Плавная", "Smooth", "Lină")))),
+         Setting("wander", "bool", L("Бродить по экрану", "Roam the screen", "Se plimbă pe ecran"), True,
+                 hint=L("Выключите — питомец не гуляет, а только перебирается между местами, где можно сесть.",
+                        "Off — the pet does not stroll, it only moves between places where it can sit.",
+                        "Oprit — nu se plimbă, doar trece dintr-un loc de stat în altul.")),
+         Setting("leave", "bool", L("Сам уходит с места, куда его посадили", "Leaves the place you put it", "Pleacă singur de unde l-ai pus"),
+                 True, hint=L("Выключите — перетащенный питомец остаётся там, где его отпустили: живёт, реагирует и спит, "
+                              "но сам не уходит. Окно, на котором он сидит, увозит его с собой.",
+                              "Off — a pet you dragged stays where you dropped it: it lives, reacts and sleeps but does "
+                              "not wander off. The window it sits on carries it along.",
+                              "Oprit — rămâne unde l-ai lăsat: trăiește, reacționează și doarme, dar nu pleacă. "
+                              "Fereastra pe care stă îl duce cu ea.")),
+         Setting("sit_windows", "bool", L("Садиться на окна и панель задач", "Sit on windows and the taskbar",
+                                          "Stă pe ferestre și pe bară"), True,
+                 hint=L("Сидит на верхнем краю окон; окно сдвинули — едет вместе с ним, закрыли — спрыгивает.",
+                        "Sits on the top edge of windows; move the window and it rides along, close it and it jumps off.",
+                        "Stă pe marginea de sus a ferestrelor; muți fereastra — merge cu ea, o închizi — sare jos.")),
+         Setting("pranks", "bool", L("Шалости", "Tricks", "Șotii"), True,
+                 hint=L("Пузыри, жвачка, сальто, перекус из Корзины, взгляд из-за окна — у каждого свои.",
+                        "Bubbles, bubble gum, a snack from the Recycle Bin, peeking over a window — each has its own.",
+                        "Bule, gumă, o gustare din Coș, privit peste fereastră — fiecare are ale lui.")),
+         Setting("react", "bool", L("Отвечать на голос Jarvis", "Answer Jarvis's voice", "Răspunde vocii lui Jarvis"), True,
+                 hint=L("Слушает, думает, говорит, удивляется ошибке, радуется выполненной команде и надевает каску, "
+                        "пока работает агент.",
+                        "Listens, thinks, talks, is surprised by an error, cheers a finished command and puts on a hard "
+                        "hat while the agent works.",
+                        "Ascultă, se gândește, vorbește, se miră de o eroare, se bucură de o comandă reușită și pune "
+                        "casca cât lucrează agentul.")),
+         Setting("dance", "bool", L("Танцевать под музыку", "Dance to music", "Dansează pe muzică"), True,
+                 hint=L("Танцует в такт, пока на компьютере играет музыка. Звук не записывается — "
+                        "считывается только громкость.",
+                        "Dances to the beat while music plays on the PC. Nothing is recorded — only the loudness is read.",
+                        "Dansează în ritm cât cântă muzica pe PC. Nu se înregistrează nimic — se citește doar volumul.")),
+         Setting("seasonal", "bool", L("Сезонные аксессуары", "Seasonal accessories", "Accesorii de sezon"), True,
+                 hint=L("Шарф зимой, колпак в декабре.", "A scarf in winter, a Santa hat in December.",
+                        "Fular iarna, căciulă de Moș Crăciun în decembrie.")),
+         Setting("hide_fullscreen", "bool", L("Прятать в играх и полноэкранных окнах", "Hide in games and full screen",
+                                              "Ascunde în jocuri și pe tot ecranul"), True),
+         Setting("sleep_after", "choice", L("Засыпать после бездействия", "Fall asleep when idle", "Adoarme când nu faci nimic"),
+                 "10", hint=L("Если вы не трогаете мышь и клавиатуру, питомец засыпает и просыпается при первом движении.",
+                              "If you do not touch the mouse and keyboard, the pet falls asleep and wakes at the first move.",
+                              "Dacă nu atingi mouse-ul și tastatura, adoarme și se trezește la prima mișcare."),
+                 options=(("5", L("5 мин", "5 min", "5 min")), ("10", L("10 мин", "10 min", "10 min")),
+                          ("15", L("15 мин", "15 min", "15 min")), ("30", L("30 мин", "30 min", "30 min")),
+                          ("never", L("Не засыпать", "Never", "Niciodată")))),
+         Setting("off_anims", "text", L("Выключенные анимации", "Animations turned off", "Animații oprite"), "",
+                 max_length=600, pattern=r"[a-z_]+(?:,[a-z_]+)*"),
+         Setting("spot", "text", L("Место", "Place", "Loc"), "", max_length=24, pattern=r"-?\d{1,6},-?\d{1,6}")),
     ),
     Plugin(
         "status_island", "desktop", "panels-top-left", "#2a3f9e",
@@ -1261,6 +1335,7 @@ ENABLED_IF = {
                            "apps": ("source", ("apps",)), "drag": ("lock", (False,))},
                           **{f"s_{state}": ("state_colors", (True,)) for state in ("exec", "speak", "error", "mic_off", "quiet", "prefix")}),
     "timers": {"ring_seconds": ("sound", (True,))},
+    "desktop_pet": {"sit_windows": ("layer", ("top",))},
     "smart_dictation": {
         "hotkey": ("trigger", ("hotkey",)),
         "silence_pause": ("mode", ("toggle",)),
@@ -1270,6 +1345,31 @@ ENABLED_IF = {
 
 # The on/off card goes last for these plugins (as in Luxify) and can hold
 # extra settings.
+SECTIONS["desktop_pet"] = (
+    Section("pet", "user-round", L("Питомец", "Pet", "Animăluț"),
+            L("Кто живёт на экране: у каждого свой характер, наряды и анимации.",
+              "Who lives on the screen: each one has its own character, outfits and animations.",
+              "Cine trăiește pe ecran: fiecare are caracterul, hainele și animațiile lui."),
+            ("@characters", "@colors", "character", "color")),
+    Section("place", "maximize-2", L("Размер и место", "Size and place", "Mărime și loc"),
+            L("Насколько крупно рисовать питомца и где его показывать.", "How big to draw the pet and where to show it.",
+              "Cât de mare e desenat animăluțul și unde apare."),
+            ("size", "layer")),
+    Section("behaviour", "sliders-horizontal", L("Поведение", "Behaviour", "Comportament"),
+            L("Как питомец ведёт себя, пока вы работаете.", "How the pet behaves while you work.",
+              "Cum se poartă animăluțul cât lucrezi."),
+            ("activity", "anim_speed", "smooth", "wander", "leave", "sit_windows", "pranks", "react", "dance", "seasonal",
+             "hide_fullscreen", "sleep_after")),
+    Section("anims", "play", L("Анимации", "Animations", "Animații"),
+            L("У каждого свой набор. Любую можно выключить; «Показать» проигрывает её справа, а кнопка с экраном — "
+              "у настоящего питомца.",
+              "Each one has its own set. Any can be turned off; “Show” plays it on the right, the screen button — on "
+              "the real pet.",
+              "Fiecare are setul lui. Oricare se poate opri; „Arată” o joacă în dreapta, butonul cu ecran — la "
+              "animăluțul adevărat."),
+            ("@anims", "off_anims")),
+)
+
 BASIC_LAST = {"pc_control", "visual_avatar"}
 BASIC_KEYS = {"pc_control": ("autostart",), "live_captions": ("show_on_start",), "visual_avatar": ("autostart", "fps")}
 
@@ -1344,6 +1444,17 @@ BASIC_NOTE = {
                    "OGG se salvează cu codecul Opus."),
 }
 
+BASIC_NOTE["desktop_pet"] = L(
+    "Перетащите питомца мышью, щёлкните — сделает сальто, потрясите — закружится голова; правая кнопка — спрятать. "
+    "Он видит только где окна и значок Корзины, а музыку «слышит» по громкости — ничего не записывается и не "
+    "отправляется.",
+    "Drag the pet with the mouse, click it for a somersault, shake it and it gets dizzy; the right button hides it. "
+    "It only sees where the windows and the Recycle Bin icon are, and “hears” music by its loudness — nothing is "
+    "recorded or sent.",
+    "Trage animăluțul cu mouse-ul, un clic — face o tumbă, îl scuturi — amețește; clic dreapta — îl ascunzi. "
+    "Vede doar unde sunt ferestrele și iconița Coșului, iar muzica o „aude” după volum — nu se înregistrează și nu "
+    "se trimite nimic.")
+
 BASIC_ACTIONS = {"notification_reader": ("test",)}
 # Short names in the right-hand navigation (the card keeps its full title).
 NAV_TITLES = {
@@ -1397,7 +1508,10 @@ SECTION_NOTES = {
 }
 BASIC_KEYS["notification_reader"] = ("read_now",)
 # Settings edited by a custom card instead of a form row.
-HIDDEN_SETTINGS = {"notification_reader": ("app_rules",), "live_captions": ("source",), "visual_avatar": ("position", "monitor")}
+HIDDEN_SETTINGS = {"notification_reader": ("app_rules",), "live_captions": ("source",), "visual_avatar": ("position", "monitor"),
+                   "desktop_pet": ("character", "color", "off_anims", "spot")}
+# Choices drawn as segmented buttons even with more than three options.
+SEGMENTED = {("desktop_pet", "size"), ("desktop_pet", "sleep_after"), ("desktop_pet", "layer")}
 VOICE_HELP = {
     "notification_reader": L("Скажите: «что пришло» — пропущенные уведомления; «прочитай последнее сообщение»; "
                              "«не читай уведомления» / «читай уведомления»; «не беспокой» — помолчать час. "
@@ -1415,6 +1529,13 @@ BASIC_TEXT = {
                       L("Шар поверх всех окон. Голосом: «покажи аватар» / «скрой аватар».",
                         "An orb above all windows. By voice: “show the avatar” / “hide the avatar”.",
                         "O sferă deasupra ferestrelor. Cu vocea: „arată avatarul” / „ascunde avatarul”.")),
+    "desktop_pet": (L("Питомец", "Pet", "Animăluț"),
+                    L("Живёт в прозрачном окне над рабочим столом: щелчок рядом с ним попадает в окно под ним. "
+                      "Голосом: «покажи питомца» / «спрячь питомца».",
+                      "Lives in a see-through window above the desktop: a click next to it reaches the window below. "
+                      "By voice: “show the pet” / “hide the pet”.",
+                      "Trăiește într-o fereastră transparentă peste desktop: un clic lângă el ajunge la fereastra de "
+                      "dedesubt. Cu vocea: „arată animăluțul” / „ascunde animăluțul”.")),
     "live_captions": (L("Субтитры", "Captions", "Subtitrări"),
                       L("Показать или скрыть плашку с текстом поверх всех окон.", "Show or hide the text bar above all windows.",
                         "Arată sau ascunde banda cu text deasupra ferestrelor.")),

@@ -1,3 +1,34 @@
+## 0.4.4j — Desktop pet plugin (2026-12-01)
+
+The «Питомец» / «Desktop pet» plugin was a locked placeholder; it now works.
+
+Five original pixel characters, drawn from code (no image files): Glow the jellyfish, Nika (a girl with hair
+buns), Purr the ginger cat, Bolt the robot and Puff the ghost. The jellyfish and the ghost float; the others
+walk on the taskbar and on the top edges of windows.
+- `luxai/pet_sprites.py` — shapes, shading, outline, faces, accessories (Santa hat in December, scarf in
+  winter, hard hat, headphones, earmuffs) and effects (Zz, notes, sparkles, bubbles, crumbs…), 22 animations
+  (`pose_for` is a table of small pose functions).
+- `luxai/pet_brain.py` — behaviour, pure logic: walking, floating, jumping to a window (walking closer first
+  when it is far), falling when the window under it closes, riding along when the window moves, sitting on
+  the taskbar, tricks, a snack on the Recycle Bin icon, peeking over an edge; Jarvis's state (listens /
+  thinks / talks / agent at work with a hard hat), «done» and «error» after a command, earmuffs while the
+  microphone is off, sleep after 5–30 min idle, dancing to music on the beat; drag, click = somersault,
+  shake = dizzy; «may leave the place» off keeps a dropped pet where it is (its place is saved).
+- `luxai/pet_senses.py` — one background thread: visible windows in z-order (edges cut by windows above,
+  maximised windows skipped), the Recycle Bin icon via UI Automation (its localised name from the shell) and
+  whether a window covers it, a playing Windows media session and the speakers' peak value (Core Audio) for
+  the beat. Nothing is recorded. Physical → Qt logical pixels per monitor.
+- `luxai/pet.py` — the window: frameless, translucent, mask = the sprite's own pixels (clicks next to it
+  reach the window below, checked with WindowFromPoint), 15/30/60 fps, sizes XS–L, «above windows» or
+  «desktop only» (kept right above the desktop window), hidden in full-screen games/videos.
+- `luxai/runtime_pet.py` — `PetMixin` of `ExtensionsRuntime`: open/close, signals, `pet_event`, `pet_play`,
+  voice «покажи / спрячь питомца» (ru/en/ro). `main._resolved_command` sends «done» / «error».
+- Settings page: animated character cards, six colours, size/place, behaviour, and the animation list with
+  on/off, «Показать» (the preview on the right) and «on screen» (the real pet). `PluginSettingsView.__init__`
+  was split (`_build_section`, `_build_side`, a table of custom rows): complexity ≈60 → 44 (the rule is 40; still to split further).
+Live: about 0.05–0.1 % CPU at 30 fps; landing on windows and click-through checked on a 3440×1440 screen.
+Tests: `tests/test_desktop_pet_044j.py` (24).
+
 ## 0.4.4i — Short names: «дс» = Discord, «тг» = Telegram, «микро» = microphone (2026-12-01)
 
 Reported (Telegram): «Включи микро в дс» → «Did not find an installed program «микро в дс»».
