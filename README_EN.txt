@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4h — UPDATE 2026-11-30
+LUXAI LOCAL (JARVIS) 0.4.4i — UPDATE 2026-12-01
+
+0.4.4i: Jarvis understands short names: “ds” = Discord, “tg” = Telegram, “yt” = YouTube, “mic” =
+microphone. For example, “mute my mic in ds” mutes the microphone in Discord.
 
 0.4.4h: “Yes” now answers “Should I put the computer to sleep?” (before, Jarvis asked again and
 again), and “put Windows to sleep” is understood directly. The question is in your language.

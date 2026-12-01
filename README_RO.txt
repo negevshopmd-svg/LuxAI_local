@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.4h — ACTUALIZARE 2026-11-30
+LUXAI LOCAL 0.4.4i — ACTUALIZARE 2026-12-01
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4i: Jarvis înțelege prescurtările: „ds” = Discord, „tg” = Telegram, „yt” = YouTube,
+„микро / мик / mic” = microfon. De ex. „Включи микро в дс” pornește microfonul în Discord.
 
 0.4.4h: „Da” răspunde acum la întrebarea „Sigur pun calculatorul în repaus?” (înainte Jarvis
 întreba la nesfârșit), iar „Поставь виндовс в спящий режим” e înțeles direct. Întrebarea e în limba ta.

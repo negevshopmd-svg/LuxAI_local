@@ -2690,8 +2690,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, QObject):
         entry = next((item for _, items in folders for item in items if item["title"].casefold() == lowered), None)
         if entry is None:
             registry = getattr(self.host, "command_registry", None)
+            from luxai.short_names import expand_short_names
             try:
-                found = registry.match(text_value, source="text") if registry is not None else None
+                found = registry.match(expand_short_names(text_value), source="text") if registry is not None else None
             except Exception:
                 found = None
             if found and found.get("enabled", True) and not found.get("agent"):

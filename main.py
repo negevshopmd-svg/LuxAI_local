@@ -2657,6 +2657,10 @@ class MainWindow(QMainWindow):
             })
             self._dispatch_command()
             return
+        # 0.4.4i: «микро в дс» = «микрофон в дискорде». Only here, after dictation, a Discord message being
+        # composed and answers to Jarvis's questions, so text that is sent or typed as it is stays untouched.
+        from luxai.short_names import expand_short_names
+        text = expand_short_names(text)
         # Timers and alarms (extension). Saved commands with the same phrase win.
         runtime = getattr(self, "extensions_runtime", None)
         if runtime is not None and not self._saved_command_matches(text):

@@ -1,3 +1,17 @@
+## 0.4.4i — Short names: «дс» = Discord, «тг» = Telegram, «микро» = microphone (2026-12-01)
+
+Reported (Telegram): «Включи микро в дс» → «Did not find an installed program «микро в дс»».
+
+New `luxai/short_names.py` — `expand_short_names` rewrites whole words only, before Jarvis looks for a command:
+- дс / дис / ds / dc → дискорд (after «в» → «в дискорде», after «în» → «în discord»);
+- тг / тгм / tg → телеграм («в телеграме»); ют / yt → ютуб / youtube («на ютубе»);
+- микро / микру / мик → микрофон; mic → microphone.
+«Включи микро в дс» becomes «Включи микрофон в дискорде», the built-in Discord command. Parts of other words
+(«дсп», «тгк», «микроволновка», «диск D») are never touched.
+Applied in `MainWindow.run_command` after dictation, a Discord message being composed and answers to Jarvis's
+questions (so text that is sent or typed as it is stays as written), and in the Telegram bot's saved-command match.
+Tests: `tests/test_short_names_044i.py` (5, with the real command registry).
+
 ## 0.4.4h — «Yes» answers the sleep / shutdown question (2026-11-30)
 
 Reported (through the new Telegram free text): «Поставь виндовс в спящий режим» → «Do you want Windows to sleep?» →
