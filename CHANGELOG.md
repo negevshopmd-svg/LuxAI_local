@@ -1,3 +1,18 @@
+## 0.4.4k — «settings» never starts another program's shortcut; «спящий режим» alone is sleep (2026-12-02)
+
+Reported (Telegram): «Виндовс спящий режим» → «Запрос на запуск «settings» отправлен…», and Cheat Engine showed
+«Successfully reset the settings of Cheat Engine».
+- The phrase had no verb, so no local rule knew it; the AI chose «open Windows Settings». `task_intents.system_request`
+  now also takes just the words: «(виндовс/компьютер) (в) спящий режим», «sleep mode», «windows sleep»,
+  «calculatorul în repaus». The power question («Точно перевести компьютер в спящий режим?») still comes first.
+  «что такое спящий режим», «настрой спящий режим» stay questions/settings.
+- `windows_apps._match_name` took a Start-menu shortcut when the app name was any word of it: «settings» matched
+  «Cheat Engine\Reset settings.lnk» and ran it. Now the name must start or end the shortcut's name («Telegram
+  Desktop», «Microsoft Teams» still match), shortcuts that change or remove a program (reset, uninstall, repair,
+  setup, update, удалить, сброс…) never match, and Windows Settings («settings») is never looked up in the Start
+  menu — it opens through «ms-settings:».
+Tests: `tests/test_app_shortcuts_044k.py` (6).
+
 ## 0.4.4j — Desktop pet plugin (2026-12-01)
 
 The «Питомец» / «Desktop pet» plugin was a locked placeholder; it now works.

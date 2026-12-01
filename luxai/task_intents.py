@@ -242,7 +242,10 @@ def system_request(text: str) -> dict | None:
         ("cancel_shutdown", r"(?:отмени|отменить)\s+(?:выключение|отключение)(?:\s+" + pc + r")?|cancel\s+(?:the\s+)?shutdown|(?:anulează|anuleaza)\s+oprirea(?:\s+calculatorului)?"),
         ("shutdown", r"(?:выключи|выключить|отключи)\s+" + pc + r"|(?:shut\s+down|shutdown|turn\s+off)\s+" + pc + r"|(?:oprește|opreste|închide|inchide)\s+" + pc),
         ("restart", r"(?:перезагрузи|перезагрузить|перезапусти)\s+" + pc + r"|(?:restart|reboot)\s+" + pc + r"|(?:repornește|reporneste|restartează|restarteaza)\s+" + pc),
-        ("sleep", r"(?:переведи|отправь|поставь|введи)\s+" + pc + r"\s+(?:в\s+)?(?:спящий\s+режим|сон)|(?:включи|активируй)\s+спящий\s+режим|put\s+" + pc + r"\s+to\s+sleep|sleep\s+" + pc + r"|(?:pune|treci)\s+" + pc + r"\s+(?:în|in)\s+(?:repaus|modul\s+(?:de\s+)?repaus)"),
+        ("sleep", r"(?:переведи|отправь|поставь|введи)\s+" + pc + r"\s+(?:в\s+)?(?:спящий\s+режим|сон)|(?:включи|активируй)\s+спящий\s+режим|put\s+" + pc + r"\s+to\s+sleep|sleep\s+" + pc + r"|(?:pune|treci)\s+" + pc + r"\s+(?:în|in)\s+(?:repaus|modul\s+(?:de\s+)?repaus)"
+                  # 0.4.4k: just the words, as typed in Telegram: «Виндовс спящий режим», «sleep mode», «calculatorul în repaus»
+                  r"|(?:" + pc + r"\s+)?(?:в\s+)?спящий\s+режим(?:\s+" + pc + r")?|(?:" + pc + r"\s+)?sleep\s+mode"
+                  r"|(?:windows|computer|pc|laptop)\s+sleep|(?:" + pc + r"\s+)?(?:în|in)\s+(?:modul\s+(?:de\s+)?)?repaus"),
         ("lock", r"(?:заблокируй|заблокировать)\s+(?:экран|сеанс|сессию|" + pc + r")|lock\s+(?:(?:the|my)\s+)?(?:screen|session|computer|pc)|(?:blochează|blocheaza)\s+(?:ecranul|sesiunea|calculatorul)"),
     )
     for action, pattern in patterns:

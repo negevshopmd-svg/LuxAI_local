@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4j — ACTUALIZARE 2026-12-01
+LUXAI LOCAL 0.4.4k — ACTUALIZARE 2026-12-02
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4k: „Виндовс спящий режим” (și „sleep mode”) adorm acum calculatorul, după întrebarea obișnuită.
+Jarvis nu mai pornește scurtături străine care conțin doar cuvântul cerut (înainte „settings” a
+pornit „Reset settings” din Cheat Engine) și nu pornește niciodată „Uninstall / Reset / Update …”.
 
 0.4.4j: Plugin nou „Animăluț” (Extensii → Desktop): un prieten pixelat pe ecran — meduza Glow,
 Nika, motanul Mițu, robotul Bolț sau fantoma Puf. Se plimbă, stă pe ferestre și pe bară, dansează pe

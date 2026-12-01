@@ -115,14 +115,29 @@ def normalized_name(name: str) -> str:
     return value
 
 
+# Start-menu shortcuts that change or remove a program are never «the program» (0.4.4k: «settings» started
+# Cheat Engine's «Reset settings», which wiped its settings).
+RISKY_SHORTCUT = re.compile(
+    r"\b(?:uninstall\w*|unins\d*|remove|reset|repair|restore|setup|install\w*|update\w*|updater|delete|clean\w*|"
+    r"recovery|wipe|deinstall\w*|удал\w*|деинстал\w*|сброс\w*|восстанов\w*|установ\w*|обнов\w*|"
+    r"dezinstal\w*|reseteaz\w*|șterge|sterge|reparare)\b", re.I)
+# Words that are a part of Windows, never looked up as a shortcut name.
+SYSTEM_ONLY = {"settings"}
+
+
 def _match_name(query: str, candidate: str) -> bool:
     candidate = candidate.casefold()
     # Exact or app-name with normal vendor suffix; no fuzzy substring "cmd".
     stem = Path(candidate).stem if candidate.endswith(".exe") or candidate.endswith(".lnk") else candidate
+    if RISKY_SHORTCUT.search(stem):
+        return False
     if query == "vscode" and ("visual studio code" in stem or stem == "code"):
         return True
+    # «telegram» finds «Telegram Desktop», «teams» finds «Microsoft Teams»: the name starts or ends the
+    # shortcut's name, it is not just a word somewhere in it.
+    words, wanted = stem.split(), query.split()
     return query == stem or query == candidate or (
-        query in stem.split() and len(query) >= 4
+        len(query) >= 4 and (words[: len(wanted)] == wanted or words[-len(wanted):] == wanted)
     )
 
 
@@ -163,6 +178,8 @@ def app_path_candidates(name: str):
         for rel in COMMON_DIRS.get(query, ()):
             yield Path(base) / Path(rel)
 
+    if query in SYSTEM_ONLY:
+        return  # Windows Settings opens through «ms-settings:», never through somebody's shortcut
     menu_roots = [
         Path(os.environ.get("APPDATA", "")) / "Microsoft/Windows/Start Menu/Programs",
         Path(os.environ.get("PROGRAMDATA", "")) / "Microsoft/Windows/Start Menu/Programs",

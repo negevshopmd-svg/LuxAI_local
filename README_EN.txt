@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4j — UPDATE 2026-12-01
+LUXAI LOCAL (JARVIS) 0.4.4k — UPDATE 2026-12-02
+
+0.4.4k: “Windows sleep mode” (or just “sleep mode”) now puts the PC to sleep — after the usual question.
+Jarvis no longer starts other programs' shortcuts that merely contain the word (before, “settings”
+started Cheat Engine's “Reset settings”) and never starts “Uninstall / Reset / Update …” shortcuts.
 
 0.4.4j: New “Desktop pet” plugin (Extensions → Desktop): a pixel friend on the screen — Glow the
 jellyfish, Nika, Purr the cat, Bolt the robot or Puff the ghost. It walks, sits on windows and the
