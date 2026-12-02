@@ -405,7 +405,7 @@ class RuntimeTests(unittest.TestCase):
         engine, _host, _probe = self.make()
         engine._on_hotkey("status_island.hotkey")
         self.assertTrue(engine._island.pinned and engine._island.expanded)
-        self.assertIn({"id": "status_island.hotkey", "enabled": True, "hotkey": "ctrl+alt+i"}, engine.hotkey_entries())
+        self.assertIn({"id": "status_island.hotkey", "enabled": True, "hotkey": "ctrl+alt+j"}, engine.hotkey_entries())
 
     def test_volume_change_flashes(self):
         engine, _host, _probe = self.make()

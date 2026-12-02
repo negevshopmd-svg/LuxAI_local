@@ -730,7 +730,7 @@ PLUGINS: tuple[Plugin, ...] = (
                  hint=L("Когда идут два дела сразу (например, музыка и таймер), второе — кружком рядом.",
                         "When two things run at once (say music and a timer), the second is a circle beside it.",
                         "Când merg două lucruri deodată (de exemplu muzică și cronometru), al doilea e un cerc alături.")),
-         _hotkey("ctrl+alt+i", L("Открыть / закрепить", "Open / pin", "Deschide / fixează")),
+         _hotkey("ctrl+alt+j", L("Открыть / закрепить", "Open / pin", "Deschide / fixează")),
          Setting("p_jarvis", "choice", L("Jarvis: выполняет, говорит, отвечает", "Jarvis: working, speaking, answering", "Jarvis: lucrează, vorbește, răspunde"), "normal",
                  options=(("off", L("Выключено", "Off", "Oprit")), ("low", L("Низкий", "Low", "Scăzut")),
                           ("normal", L("Обычный", "Normal", "Normal")), ("high", L("Высокий", "High", "Ridicat")),
@@ -957,7 +957,7 @@ PLUGINS: tuple[Plugin, ...] = (
           "funcționează în orice player și browser."),
         True,
         (Setting("play_pause", "hotkey", L("Пауза / продолжить", "Play / pause", "Redare / pauză"), "ctrl+alt+p"),
-         Setting("next", "hotkey", L("Следующий трек", "Next track", "Piesa următoare"), "ctrl+alt+n"),
+         Setting("next", "hotkey", L("Следующий трек", "Next track", "Piesa următoare"), "ctrl+alt+m"),
          Setting("previous", "hotkey", L("Предыдущий трек", "Previous track", "Piesa anterioară"), "ctrl+alt+b"),
          Setting("volume_up", "hotkey", L("Громче", "Volume up", "Volum mai tare"), ""),
          Setting("volume_down", "hotkey", L("Тише", "Volume down", "Volum mai încet"), ""),
@@ -1395,13 +1395,13 @@ BASIC_NOTE = {
                              "PC-ul e blocat, nu se citește nimic."),
     "status_island": L("Наведите мышь на островок — откроется карточка с кнопками. Щелчок по плашке — главное действие "
                        "(пауза музыки, «Сделал» для перерыва, стоп будильника), правый щелчок — закрыть, двойной — открыть "
-                       "Jarvis. Ctrl+Alt+I — открыть и закрепить. Названия песен и уведомления не сохраняются никуда.",
+                       "Jarvis. Ctrl+Alt+J — открыть и закрепить. Названия песен и уведомления не сохраняются никуда.",
                        "Hover the island — a card with buttons opens. A click on the pill does the main thing (pause the "
                        "music, “Done” for a break, stop an alarm), a right click closes, a double click opens Jarvis. "
-                       "Ctrl+Alt+I opens and pins it. Song titles and notifications are never saved anywhere.",
+                       "Ctrl+Alt+J opens and pins it. Song titles and notifications are never saved anywhere.",
                        "Treci cu mouse-ul peste insulă — se deschide un card cu butoane. Un clic pe bandă face acțiunea "
                        "principală (pauză la muzică, „Gata” pentru pauză, oprește alarma), clic dreapta închide, dublu clic "
-                       "deschide Jarvis. Ctrl+Alt+I o deschide și o fixează. Titlurile pieselor și notificările nu se salvează "
+                       "deschide Jarvis. Ctrl+Alt+J o deschide și o fixează. Titlurile pieselor și notificările nu se salvează "
                        "nicăieri."),
     "meeting_notes": L("Нажмите Ctrl+Alt+N или скажите «начни конспект» — появится плашка «● REC» с паузой и стопом. "
                        "Расшифровка идёт во время записи, после «Стоп» конспект сохраняется в Markdown и открывается. "
@@ -1783,7 +1783,26 @@ def normalize_state(raw) -> dict:
                         pass
         enabled = entry.get("enabled") is True and plugin.ready
         state[plugin.id] = {"enabled": enabled, "settings": settings}
+    _move_clashing_defaults(state)
     return state
+
+
+# Shortcuts that two plugins once had by default (0.4.4l): the island and quick inserts both came with
+# Ctrl+Alt+I, media «next» and call notes both with Ctrl+Alt+N. A saved OLD default that clashes with
+# another plugin is moved to the new default, if nobody uses that one either.
+MOVED_DEFAULTS = (("status_island", "hotkey", "ctrl+alt+i", "ctrl+alt+j"),
+                  ("media_keys", "next", "ctrl+alt+n", "ctrl+alt+m"))
+
+
+def _move_clashing_defaults(state: dict):
+    for plugin_id, key, old, new in MOVED_DEFAULTS:
+        settings = state.get(plugin_id, {}).get("settings", {})
+        if settings.get(key) != old:
+            continue
+        used = {value for other_id, entry in state.items() for other_key, value in entry["settings"].items()
+                if (other_id, other_key) != (plugin_id, key) and isinstance(value, str) and value}
+        if old in used and new not in used:
+            settings[key] = new
 
 
 def enabled_count(state: dict) -> int:

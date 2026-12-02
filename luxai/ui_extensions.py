@@ -488,10 +488,15 @@ class ExtensionsPage(QWidget):
                 card = PluginCard(plugin, compact=self.view == "list")
                 card.toggled.connect(self._on_toggled)
                 card.configure.connect(self.open_settings)
+                if columns > 1:
+                    # 0.4.4l: the width comes only from the column stretch, never from how long the text is
+                    # (a long description made its column wider: «Desktop» was split 60/40).
+                    card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                 grid.addWidget(card, index // columns, index % columns)
                 self.cards[plugin.id] = card
             for column in range(columns):
                 grid.setColumnStretch(column, 1)
+                grid.setColumnMinimumWidth(column, 0)
             self.content_layout.addWidget(holder)
             self.sections[identifier] = (heading, holder)
         if not visible:

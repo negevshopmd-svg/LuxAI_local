@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4k — UPDATE 2026-12-02
+LUXAI LOCAL (JARVIS) 0.4.4l — UPDATE 2026-12-02
+
+0.4.4l: Extension cards are always split in half. The status island now opens with Ctrl+Alt+J
+(Ctrl+Alt+I stays with Quick inserts — both had it before), Media keys “next track” is Ctrl+Alt+M.
 
 0.4.4k: “Windows sleep mode” (or just “sleep mode”) now puts the PC to sleep — after the usual question.
 Jarvis no longer starts other programs' shortcuts that merely contain the word (before, “settings”

@@ -1,3 +1,17 @@
+## 0.4.4l — Extension cards split in half; the island and quick inserts no longer share Ctrl+Alt+I (2026-12-02)
+
+Reported (screenshot of Extensions → Desktop): the cards were split about 60/40, not in half as elsewhere, and
+the island card said «Это сочетание уже назначено другой команде».
+- `ExtensionsPage`: a tile card's width came from its text too (QGridLayout honours size hints before the
+  stretch), so a long description (the pet's) made its column narrower/wider. Tiles now have an `Ignored`
+  horizontal size policy and column minimum 0: both columns are always equal. Offscreen at 1100 px «Voice» was
+  434/387 px before, 411/410 now.
+- Two plugins had the same default shortcut: the status island and quick inserts (Ctrl+Alt+I), media keys
+  «next» and call notes (Ctrl+Alt+N). With both on, Windows gives the key to one of them only. New defaults:
+  island Ctrl+Alt+J, media «next» Ctrl+Alt+M; `normalize_state` moves a SAVED old default to the new one when
+  another plugin uses the old key and nobody uses the new one (a shortcut chosen on purpose stays).
+Tests: `tests/test_extension_grid_044l.py` (4), including «no two plugins share a default shortcut».
+
 ## 0.4.4k — «settings» never starts another program's shortcut; «спящий режим» alone is sleep (2026-12-02)
 
 Reported (Telegram): «Виндовс спящий режим» → «Запрос на запуск «settings» отправлен…», and Cheat Engine showed

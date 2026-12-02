@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4k — ACTUALIZARE 2026-12-02
+LUXAI LOCAL 0.4.4l — ACTUALIZARE 2026-12-02
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4l: Cardurile din Extensii sunt mereu împărțite pe jumătate. Insula de stare se deschide acum cu
+Ctrl+Alt+J (Ctrl+Alt+I rămâne la Inserții rapide — înainte o aveau amândouă), „piesa următoare” din
+Taste media — Ctrl+Alt+M.
 
 0.4.4k: „Виндовс спящий режим” (și „sleep mode”) adorm acum calculatorul, după întrebarea obișnuită.
 Jarvis nu mai pornește scurtături străine care conțin doar cuvântul cerut (înainte „settings” a
