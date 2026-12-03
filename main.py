@@ -5336,6 +5336,17 @@ def load_project_font():
     """Register the bundled assets/fonts faces before building the UI."""
     return register_project_fonts()
 
+def _offscreen_font_dir():
+    """Audit 8 #25: the «offscreen» platform (tests, screenshots) looks for fonts in PySide6's own folder, which
+    the wheel does not ship, and warns «Cannot find font directory». It is pointed at the Windows fonts. The
+    normal Windows platform reads the system fonts itself and is not touched."""
+    import os
+    if os.environ.get("QT_QPA_PLATFORM", "").startswith("offscreen") and not os.environ.get("QT_QPA_FONTDIR"):
+        fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+        if fonts.is_dir():
+            os.environ["QT_QPA_FONTDIR"] = str(fonts)
+
+
 def main():
     # Older Windows autostart entries can still invoke main.py directly.
     # The helper schedules once per process, including the normal launcher.
@@ -5351,6 +5362,7 @@ def main():
             identify("LuxAI.Jarvis.Desktop")
         except (AttributeError, OSError):
             pass
+    _offscreen_font_dir()
     app = QApplication(sys.argv)
     load_project_font()
     app.setWindowIcon(icon("jarvis"))

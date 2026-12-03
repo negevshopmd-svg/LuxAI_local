@@ -664,20 +664,37 @@ class AsyncReply(str):
     """Returned by a chat handler that answers later through ``ExtensionsRuntime.chat_reply``."""
 
 
-def _merge_saved_history(snapshot, path, keep: int):
-    """Add the items saved on disk that the snapshot does not have yet (audit 8 #19). An unreadable file is
-    an error: the caller then does not overwrite it."""
+def _merge_saved_history(snapshot, path, keep: int, wanted):
+    """Read the history saved on disk while the start-up load has not reached the UI yet (audit 8 #19).
+
+    ``wanted`` says which saved items still belong to the history: "all", "pinned" (the history was cleared
+    during the load — pinned items survive a clear) or None (only check the file can be read). Saved items the
+    snapshot does not have are added behind it. Raises ``DamagedHistory`` for a file that exists but cannot be
+    read (the caller copies it aside first) and OSError for one that cannot be opened (it is not replaced)."""
     from luxai.clipboard_store import ClipboardHistory
     saved = ClipboardHistory()
-    try:
-        saved.load(path)
-    except ValueError as error:
-        raise OSError(f"the saved history could not be read: {error}") from error
-    known = {item.get("key") for item in snapshot.items}
+    saved.load_checked(path)
+    if wanted is None:
+        return
+    known = {item.get("key"): item for item in snapshot.items}
     for item in saved.items:
-        if item.get("key") not in known:
-            snapshot.items.append(item)
+        if wanted == "pinned" and not item.get("pinned"):
+            continue
+        current = known.get(item.get("key"))
+        if current is not None:
+            if item.get("pinned"):
+                current["pinned"] = True
+            continue
+        snapshot.items.append(item)
     snapshot.trim(keep)
+
+
+def _damaged_still_there(path) -> bool:
+    """After ``keep_damaged_copy`` returned None: is there still an unreadable file that must not be replaced?"""
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return True
 
 
 from luxai.runtime_island import IslandMixin  # noqa: E402
@@ -774,7 +791,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._clip_images = LatestWorker("JarvisClipboardImage")
         self._clip_saver = LatestWorker("JarvisClipboardSave")
         self._clip_load_generation = 0
-        self._clip_loading = None  # the load generation still reading the saved history (audit 8 #19)
+        self._clip_loading = None  # the load generation not merged into memory yet (audit 8 #19)
+        self._clip_load_keep = None  # which saved items it may still bring back: "all" / "pinned"
         self._clip_clear_generation = 0  # audit 7 #16: pictures encoded before «clear» are dropped
         self._clip_persist_seen = None  # audit 7 #17: «keep after restart» turned off deletes the file
         self._stopping = False
@@ -1006,18 +1024,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._sync_hotkeys()
 
     def hotkey_entries(self) -> list[dict]:
-        entries = []
-        for plugin_id, entry in self.state.items():
-            plugin = PLUGIN_BY_ID.get(plugin_id)
-            if plugin is None or not plugin.ready or not entry.get("enabled"):
-                continue
-            for setting in plugin.settings:
-                if plugin_id == "smart_dictation" and entry["settings"].get("trigger") != "hotkey":
-                    continue
-                if setting.kind == "hotkey" and entry["settings"].get(setting.key):
-                    entries.append({"id": f"{plugin_id}.{setting.key}", "enabled": True,
-                                    "hotkey": entry["settings"][setting.key]})
-        return entries
+        from luxai.extensions_catalog import active_hotkeys
+        return [{"id": f"{plugin_id}.{key}", "enabled": True, "hotkey": value}
+                for plugin_id, key, value in active_hotkeys(self.state)]
 
     def _sync_hotkeys(self):
         # the plugin's name goes with each shortcut: a saved command that wants the same keys says whose they are
@@ -2112,7 +2121,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 pass
             self._clipboard_connected = False
         self._clip_read_timer.stop()
-        self._clip_load_generation += 1  # a history still loading is not merged any more
+        # audit 8 re-check #19a: the generation is NOT moved on close — the last save must still merge a history
+        # that is loading (``_stopping`` already keeps the late load out of memory).
         if self._clip_save_timer.isActive():
             self._clip_save_timer.stop()
             self._save_clip_history(wait=True)  # the last copies are not lost on close (audit #14)
@@ -3969,24 +3979,29 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         persist = self.settings("clipboard_history").get("persist", True) and self.enabled("clipboard_history")
         snapshot = ClipboardHistory()
         snapshot.items = [dict(item) for item in self.clip_history.items]
-        # audit 8 #19: while the saved history is still loading, memory holds only this session's copies — the
-        # file is merged in first, so saving (or closing) then never replaces the old history with them alone.
-        # A clear during the load makes the load stale (a new generation): then nothing old is merged back.
-        merge = self._clip_loading is not None and self._clip_loading == self._clip_load_generation
+        # audit 8 #19: until the start-up load has been merged INTO MEMORY (on the UI thread), memory holds only
+        # this session's copies — the file is read again here first, so a save (or the save on close) never
+        # replaces the old history with them alone. ``wanted`` follows a clear made during the load.
+        check = self._clip_loading is not None
+        wanted = self._clip_saved_wanted()
         try:
             keep = int(self.settings("clipboard_history").get("keep", "100"))
         except (TypeError, ValueError):
             keep = 100
 
         def work():
+            from luxai.clipboard_store import DamagedHistory
             with self._clip_save_lock:
                 try:
                     if persist:
-                        if merge:
-                            _merge_saved_history(snapshot, path, keep)
+                        if check:
+                            try:
+                                _merge_saved_history(snapshot, path, keep, wanted)
+                            except (DamagedHistory, MemoryError):
+                                self._clip_damaged = True
                         if getattr(self, "_clip_damaged", False):
                             from luxai.atomic_io import keep_damaged_copy
-                            self._clip_damaged = keep_damaged_copy(path) is None and path.exists()
+                            self._clip_damaged = keep_damaged_copy(path) is None and _damaged_still_there(path)
                             if self._clip_damaged:
                                 raise OSError("the unreadable history could not be copied aside")
                         snapshot.save(path)
@@ -4036,33 +4051,52 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     def _load_clip_history_async(self):
         """Read, decrypt and decode the saved history on a worker (audit 2 #17)."""
         from luxai.clipboard_store import ClipboardHistory, history_file
+        from luxai.clipboard_store import DamagedHistory
         self._clip_load_generation += 1
         generation = self._clip_load_generation
         self._clip_loading = generation
+        self._clip_load_keep = "all"
         path = history_file()
 
         def work():
             loaded = ClipboardHistory()
             try:
-                loaded.load(path)
+                loaded.load_checked(path)
             except (OSError, ValueError, MemoryError) as error:
-                if isinstance(error, ValueError):
+                if isinstance(error, (DamagedHistory, MemoryError)):
                     self._clip_damaged = True  # copied aside by the next save, before it replaces the file
+                    loaded = None
+                else:
+                    loaded = False  # could not be OPENED (locked): every save keeps reading it first
                 self._clip_error(error)
-                return
-            finally:
-                if self._clip_loading == generation:
-                    self._clip_loading = None
+            # Always handed to the UI thread: «loading» ends only once the result is IN MEMORY (audit 8 re-check
+            # #19b — it used to end here, and a save in between wrote this session's copies alone).
             self._clip_history_loaded.emit(loaded, generation)
 
         threading.Thread(target=work, daemon=True, name="JarvisClipboardLoad").start()
 
+    def _clip_saved_wanted(self):
+        """Which saved items still belong to the history while the start-up load is not merged yet: "all",
+        "pinned" (cleared meanwhile) or None (cleared completely, «keep after restart» turned off, no load)."""
+        if self._clip_loading is None or self._clip_loading != self._clip_load_generation:
+            return None
+        return getattr(self, "_clip_load_keep", "all")
+
     def _on_clip_history_loaded(self, loaded, generation: int):
-        if generation != self._clip_load_generation or getattr(self, "_stopping", False):
-            return
+        if loaded is False:
+            return  # the file could not be opened: «loading» stays, so each save merges the file before writing
+        wanted = None
+        if generation == self._clip_load_generation:  # not made stale by «clear all» / «keep after restart» off
+            wanted = getattr(self, "_clip_load_keep", None) or "all"
+        if self._clip_loading == generation:
+            self._clip_loading = None
+        if loaded is None or wanted is None or getattr(self, "_stopping", False):
+            return  # a stale load; on close the last save has already merged the file itself
         # Copies made while the file was loading stay on top; saved items follow (same content once).
         known = {item.get("key"): item for item in self.clip_history.items}
         for item in loaded.items:
+            if wanted == "pinned" and not item.get("pinned"):
+                continue  # cleared during the load (audit 3 #4); pinned items survive a clear
             current = known.get(item.get("key"))
             if current is not None:
                 if item.get("pinned"):
@@ -4074,7 +4108,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self.clipboard_changed.emit()
 
     def clear_clipboard(self):
-        self._clip_load_generation += 1  # a history still loading never brings items back (audit 3 #4)
+        if getattr(self, "_clip_load_keep", None) == "all":
+            self._clip_load_keep = "pinned"  # a history still loading brings back only its pinned items
         self._clip_clear_generation += 1
         self.clip_history.clear()
         self._clip_changed()

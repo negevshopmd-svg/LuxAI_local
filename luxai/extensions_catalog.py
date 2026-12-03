@@ -1794,9 +1794,26 @@ MOVED_DEFAULTS = (("status_island", "hotkey", "ctrl+alt+i", "ctrl+alt+j"),
                   ("media_keys", "next", "ctrl+alt+n", "ctrl+alt+m"))
 
 
-def _is_hotkey(plugin_id: str, key: str) -> bool:
-    plugin = PLUGIN_BY_ID.get(plugin_id)
-    return plugin is not None and any(s.key == key and s.kind == "hotkey" for s in plugin.settings)
+def active_hotkeys(state: dict) -> list[tuple[str, str, str]]:
+    """(plugin id, setting key, shortcut) of every shortcut Jarvis really registers: the plugin is ready and on,
+    and the setting is in use — dictation's shortcut only when it is started by a shortcut (``ENABLED_IF``).
+    One list for the runtime, the conflict check and the migration (audit 8 re-check #15)."""
+    found = []
+    for plugin in PLUGINS:
+        entry = state.get(plugin.id, {})
+        if not plugin.ready or not entry.get("enabled"):
+            continue
+        settings = entry.get("settings", {})
+        conditions = ENABLED_IF.get(plugin.id, {})
+        for setting in plugin.settings:
+            value = settings.get(setting.key)
+            if setting.kind != "hotkey" or not isinstance(value, str) or not value:
+                continue
+            condition = conditions.get(setting.key)
+            if condition is not None and settings.get(condition[0]) not in condition[1]:
+                continue
+            found.append((plugin.id, setting.key, value))
+    return found
 
 
 def _move_clashing_defaults(state: dict):
@@ -1804,11 +1821,8 @@ def _move_clashing_defaults(state: dict):
         settings = state.get(plugin_id, {}).get("settings", {})
         if settings.get(key) != old:
             continue
-        # audit 8 #15: only shortcuts that are really in use — of plugins that are on (as hotkey_conflicts)
-        used = {value for other_id, entry in state.items() if entry.get("enabled")
-                for other_key, value in entry["settings"].items()
-                if (other_id, other_key) != (plugin_id, key) and isinstance(value, str) and value
-                and _is_hotkey(other_id, other_key)}
+        # audit 8 #15: only shortcuts that are really registered (the same list as the runtime uses)
+        used = {value for other_id, other_key, value in active_hotkeys(state) if (other_id, other_key) != (plugin_id, key)}
         if old in used and new not in used:
             settings[key] = new
 
@@ -1833,21 +1847,12 @@ def hotkey_conflicts(state: dict) -> dict[str, str]:
     """Map 'plugin.key' to the first other enabled owner of the same shortcut."""
     owners: dict[str, str] = {}
     conflicts: dict[str, str] = {}
-    for plugin in PLUGINS:
-        entry = state.get(plugin.id, {})
-        if not entry.get("enabled"):
-            continue
-        for setting in plugin.settings:
-            if setting.kind != "hotkey":
-                continue
-            value = entry["settings"].get(setting.key) or ""
-            if not value:
-                continue
-            name = f"{plugin.id}.{setting.key}"
-            if value in owners:
-                conflicts[name] = owners[value]
-            else:
-                owners[value] = name
+    for plugin_id, key, value in active_hotkeys(state):
+        name = f"{plugin_id}.{key}"
+        if value in owners:
+            conflicts[name] = owners[value]
+        else:
+            owners[value] = name
     return conflicts
 
 

@@ -1,3 +1,32 @@
+## 0.4.4n — Re-check of the eighth audit (2026-12-03)
+
+The re-check of 0.4.4m found 7 of the 25 fixes incomplete and 2 still open. Fixed:
+- **19 (high)** clipboard history:
+  (a) closing during the start-up load no longer moves the load generation, so the last save still merges the
+  saved history; (b) «loading» ends only when the UI thread has merged the result (it used to end on the worker,
+  and a save in between wrote this session's copies alone); (c) `ClipboardHistory.load_checked` tells «no file»
+  (False) from «a file that cannot be read» (`DamagedHistory`: bad header, cannot be decrypted, bad data, too
+  big) — such a file is copied aside before it is replaced, and kept as it is when the copy fails. A clear during
+  the load keeps the saved pinned items (they survive a clear), «clear all» keeps none.
+- **18** `commands.json` / `timers.json` that parse but have invalid records (`commands` an object, a timer
+  with a bad `due`, over the limit): the file is copied aside before the first save replaces it
+  (`atomic_io.copy_before_replacing`); no copy → no overwrite.
+- **09** meeting notes: a piece that failed three times while recording is kept in `Transcriber.deferred` and
+  read again at the end before anything is declared missing (a model that started late lost it).
+- **23** the «● REC» pill shows «Connecting» until a track has really delivered sound, then the state of each
+  track (PC / MIC: recording, connecting, refused; also in the tooltip). Stopping before a track delivered
+  anything says which one was not recorded.
+- **13** Fish Audio: stopping / aborting / closing the audio device runs on a helper thread and is waited for at
+  most 3 s — a driver whose abort() never returns no longer holds the speech worker.
+- **14** global shortcuts: a listener that gives a shortcut back to Windows makes the other listeners try again
+  (a saved command that asked for the keys before the plugin released them stayed unregistered).
+- **15** `extensions_catalog.active_hotkeys`: one list of the shortcuts really registered (plugin ready and on,
+  dictation's own key only with the «custom shortcut» trigger), used by the runtime, the conflict check and the
+  default-shortcut migration.
+- **25** offscreen Qt (tests, screenshots) is pointed at the Windows fonts (`QT_QPA_FONTDIR`): 171 families
+  instead of none. The normal Windows platform is unchanged.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8_fixes_044n.py` (16).
+
 ## 0.4.4m — Eighth audit: 25 findings (2026-12-03)
 
 Audit report of 0.4.4l (2026-12-02): 4 high, 14 medium, 7 low. Fixed:

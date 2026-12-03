@@ -63,6 +63,23 @@ def keep_damaged_copy(path) -> Path | None:
         return None
 
 
+def copy_before_replacing(path) -> Path | None:
+    """For a file that was read but whose records were partly dropped as invalid (audit 8 re-check #18): copy it
+    aside before the first save replaces it. Raises OSError when a non-empty file is there and cannot be copied —
+    the caller then does not overwrite it."""
+    copy = keep_damaged_copy(path)
+    if copy is None:
+        path = Path(path)
+        try:
+            present = path.is_file() and path.stat().st_size > 0
+        except OSError:
+            present = True
+        if present:
+            raise OSError(f"{path.name} has entries that could not be read, and it could not be copied aside "
+                          "— it is not overwritten")
+    return copy
+
+
 def read_data_file(path):
     """(text or None, damaged copy or None, safe_to_overwrite) for a JSON data file.
 

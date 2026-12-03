@@ -741,31 +741,48 @@ class _PCMStreamPlayer:
         """Stop at once (Stop word / cancelled reply) and release the device."""
         self._aborted.set()
         self._queue.put(None)
-        stream = self._stream
-        if stream is not None:
-            try:
-                stream.abort()
-            except Exception:
-                pass
+        self._close()  # abort + close, bounded: a stuck driver does not hold this thread (audit 8 re-check #13)
         thread = self._thread
         if thread is not None and thread is not threading.current_thread():
             thread.join(1.0)
-        self._close()
+
+    RELEASE_SECONDS = 3.0
 
     def _close(self):
         global _active_stream
         with _cancel_lock:
             if _active_stream is self:
                 _active_stream = None
+            stream, self._stream = self._stream, None  # taken once: never released by two threads
         barge_in_ready.clear()
-        stream, self._stream = self._stream, None
         if stream is not None:
+            self._release(stream, abort=self._aborted.is_set())
+
+    def _release(self, stream, *, abort: bool) -> bool:
+        """Stop (or abort) and close the device on a helper thread and wait at most ``RELEASE_SECONDS``
+        (audit 8 re-check #13: a driver whose abort()/close() never returned kept the speech worker waiting for
+        ever). A release that does not finish is left to the helper; the voice goes on with a new stream."""
+        def work():
             try:
-                if not self._aborted.is_set():
+                if abort:
+                    stream.abort()
+                else:
                     stream.stop()
+            except Exception:
+                pass
+            try:
                 stream.close()
             except Exception:
                 pass
+
+        helper = threading.Thread(target=work, daemon=True, name="JarvisFishRelease")
+        helper.start()
+        helper.join(self.RELEASE_SECONDS)
+        if helper.is_alive():
+            self.log("Fish Audio playback: the audio device did not let go of the stream — it is left to close "
+                     "in the background.")
+            return False
+        return True
 
 
 _manager = VoiceManager()

@@ -1,5 +1,11 @@
-LUXAI LOCAL 0.4.4m — ACTUALIZARE 2026-12-03
+LUXAI LOCAL 0.4.4n — ACTUALIZARE 2026-12-03
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4n: Reverificarea auditului al optulea. Istoricul clipboardului nu se mai pierde la închiderea
+rapidă și nu mai e suprascris când fișierul e deteriorat; banda „● REC” arată „Conectare” până când
+sunetul chiar se înregistrează și starea fiecărei piste (PC / MIC); bucățile netranscrise în timpul
+ședinței sunt reîncercate la final; o combinație de taste preluată de la o extensie nu mai rămâne
+neînregistrată; un driver audio blocat nu mai oprește vocea.
 
 0.4.4m: Corecturile auditului al optulea (25 de puncte). Înregistrările ședințelor nu se mai pierd
 dacă mutarea sau transcrierea eșuează; comenzile, cronometrele și istoricul clipboardului deteriorate

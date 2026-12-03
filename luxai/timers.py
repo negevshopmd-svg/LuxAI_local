@@ -400,6 +400,23 @@ def new_timer(kind: str, due: float, label: str = "", duration: int = 0) -> Time
 _LATEST = dt.datetime(2200, 1, 1).timestamp()
 
 
+def _timer_from(entry) -> Timer | None:
+    """One saved timer, or None when the entry is not valid."""
+    try:
+        if entry.get("kind") not in ("timer", "alarm"):
+            return None
+        due, created = float(entry["due"]), float(entry.get("created", 0))
+        # NaN / infinity / year 3000 would break the countdown or never ring (audit #17).
+        if not (math.isfinite(due) and math.isfinite(created) and 0 < due < _LATEST):
+            return None
+        duration = int(entry.get("duration", 0))
+        if not 0 <= duration <= MAX_SECONDS:
+            return None
+        return Timer(str(entry["id"])[:20], entry["kind"], due, str(entry.get("label", ""))[:80], duration, created)
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return None
+
+
 class TimerStore:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -420,26 +437,25 @@ class TimerStore:
                 self._writable = self.damaged_copy is not None
             raw = []
         items = []
+        dropped = 0
         for entry in raw if isinstance(raw, list) else []:
-            try:
-                if entry.get("kind") not in ("timer", "alarm"):
-                    continue
-                due, created = float(entry["due"]), float(entry.get("created", 0))
-                # NaN / infinity / year 3000 would break the countdown or never ring (audit #17).
-                if not (math.isfinite(due) and math.isfinite(created) and 0 < due < _LATEST):
-                    continue
-                duration = int(entry.get("duration", 0))
-                if not 0 <= duration <= MAX_SECONDS:
-                    continue
-                items.append(Timer(str(entry["id"])[:20], entry["kind"], due,
-                                   str(entry.get("label", ""))[:80], duration, created))
-            except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
-                continue
+            timer = _timer_from(entry)
+            if timer is None:
+                dropped += 1
+            else:
+                items.append(timer)
         self.items = sorted(items, key=lambda item: item.due)[:MAX_TIMERS]
+        # audit 8 re-check #18: entries that were skipped (a bad «due», a wrong kind, over the limit) would vanish
+        # with the next save — the file is copied aside first (``save``).
+        self._copy_first = bool(dropped) or len(items) > MAX_TIMERS
 
     def save(self, items: list[Timer] | None = None):
         if not getattr(self, "_writable", True):
             raise OSError(f"{self.path.name} could not be read or copied aside — it is not overwritten")
+        if getattr(self, "_copy_first", False):
+            from luxai.atomic_io import copy_before_replacing
+            self.damaged_copy = copy_before_replacing(self.path) or self.damaged_copy
+            self._copy_first = False
         items = self.items if items is None else items
         self.path.parent.mkdir(parents=True, exist_ok=True)
         staging = self.path.with_name(f"{self.path.name}.{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")

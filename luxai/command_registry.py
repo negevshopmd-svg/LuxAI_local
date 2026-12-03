@@ -314,24 +314,32 @@ class CommandRegistry:
         self.deleted_builtins = set()
         self.groups = {"folders": [], "collections": []}
         self.agent_groups = {"folders": [], "collections": []}
+        self._copy_first = False
         data = self._read_data()
         if data is None:
             return
+        # audit 8 re-check #18: a readable file whose records are partly invalid (``commands`` an object, a command
+        # that fails the checks) loses them with the next save — the file is copied aside first (``_persist``).
+        dropped = 0
         try:
             builtin_ids = {item["id"] for item in BUILTINS}
             for field in ("disabled_builtins", "deleted_builtins"):
                 values = data.get(field, [])
                 if isinstance(values, list):
                     setattr(self, field, {x for x in values if isinstance(x, str) and x in builtin_ids})
+                else:
+                    dropped += 1
             overrides = data.get("builtin_overrides", {})
-            if isinstance(overrides, dict):
-                for identifier, raw in overrides.items():
-                    if identifier not in builtin_ids or not isinstance(raw, dict) or raw.get("id") != identifier:
-                        continue
-                    try:
-                        self.builtin_overrides[identifier] = checked_command(raw, builtin=True)
-                    except (ValueError, TypeError):
-                        continue
+            if not isinstance(overrides, dict):
+                dropped += 1
+                overrides = {}
+            for identifier, raw in overrides.items():
+                if identifier not in builtin_ids or not isinstance(raw, dict) or raw.get("id") != identifier:
+                    continue
+                try:
+                    self.builtin_overrides[identifier] = checked_command(raw, builtin=True)
+                except (ValueError, TypeError):
+                    dropped += 1
             for kind in ("folders", "collections"):
                 names = data.get(kind, [])
                 if isinstance(names, list):
@@ -346,7 +354,9 @@ class CommandRegistry:
                                                and len(name) <= 60 and not any(ord(c) < 32 for c in name)]
             records = data.get("commands", [])
             if not isinstance(records, list):
+                dropped += 1
                 records = []
+            dropped += max(0, len(records) - MAX_USER_COMMANDS)
             seen = set()
             for item in records[:MAX_USER_COMMANDS]:
                 try:
@@ -356,9 +366,10 @@ class CommandRegistry:
                     self.custom.append(validated)
                     seen.add(validated["id"])
                 except (ValueError, TypeError):
-                    continue
+                    dropped += 1
         except (OSError, ValueError, TypeError):
-            pass
+            dropped += 1
+        self._copy_first = dropped > 0
 
     def _read_data(self) -> dict | None:
         """The stored library, or None. A file that exists but is damaged is copied aside first; one that could
@@ -383,6 +394,10 @@ class CommandRegistry:
     def _persist(self):
         if not getattr(self, "_writable", True):
             raise OSError(f"{self.path.name} could not be read or copied aside — it is not overwritten")
+        if getattr(self, "_copy_first", False):
+            from luxai.atomic_io import copy_before_replacing
+            self.damaged_copy = copy_before_replacing(self.path) or self.damaged_copy
+            self._copy_first = False
         self.path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "version": 1,

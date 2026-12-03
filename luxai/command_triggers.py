@@ -465,11 +465,14 @@ class WindowsHotkeyListener:
         user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
         self._thread_id = kernel32.GetCurrentThreadId()
         registered = {}
+        held = set()  # shortcuts this listener has registered with Windows now
 
         def refresh():
             for number in list(registered):
                 user32.UnregisterHotKey(None, number)
             registered.clear()
+            before = set(held)
+            held.clear()
             errors = {}
             with self._lock:
                 requested = list(self._requested)
@@ -492,9 +495,16 @@ class WindowsHotkeyListener:
                 virtual_key = 0x70 + int(key[1:]) - 1 if len(key) > 1 else ord(key.upper())
                 if user32.RegisterHotKey(None, number, modifiers, virtual_key):
                     registered[number] = identifier
+                    held.add(shortcut)
                 else:
                     errors[identifier] = "Windows не удалось зарегистрировать сочетание. Возможно, оно уже используется."
             self.errors = errors
+            if before - held:
+                # audit 8 re-check #14: a shortcut was just given back to Windows. The listener that wants it may
+                # have tried BEFORE this release (two pump threads) and failed — it tries again now.
+                for other in list(_LISTENERS):
+                    if other is not self:
+                        other._post(0x8001)
 
         try:
             refresh()

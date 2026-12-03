@@ -161,6 +161,11 @@ class MeetingMixin:
             "no_pc_sound": ("Звук компьютера не записывается ({error}). Микрофон записывается дальше.",
                             "The PC sound is not being recorded ({error}). The microphone goes on.",
                             "Sunetul PC-ului nu se înregistrează ({error}). Microfonul continuă."),
+            "no_audio": ("Не записалось: {tracks} — звук так и не поступил.",
+                         "Not recorded: {tracks} — no sound arrived at all.",
+                         "Nu s-a înregistrat: {tracks} — nu a sosit deloc sunet."),
+            "track_system": ("звук компьютера", "the PC sound", "sunetul PC-ului"),
+            "track_mic": ("микрофон", "the microphone", "microfonul"),
             "off": ("Включите «Конспект видео и созвонов» в Расширениях.", "Turn on “Video and call notes” in Extensions.",
                     "Pornește „Rezumat video și apeluri” în Extensii."),
             "paused": ("Пауза", "Paused", "Pauză"),
@@ -267,6 +272,9 @@ class MeetingMixin:
                 pass
         for writer in session["writers"].values():
             writer.close()
+        unheard = self._meeting_unheard(session)
+        if unheard:
+            self._notify(self._mw("no_audio", tracks=unheard))
         seconds = max(writer.samples for writer in session["writers"].values()) / mn.RATE if session["writers"] else 0.0
         self._meeting_busy = True
         settings = dict(self.settings("meeting_notes"))
@@ -471,7 +479,40 @@ class MeetingMixin:
             return
         if self._meeting_pill is not None:
             level = max((float(getattr(w, "last_level", 0.0)) for w in session["writers"].values()), default=0.0)
-            self._meeting_pill.set_state(mn.stamp(self.meeting_seconds()), session["paused"], level)
+            self._meeting_pill.set_state(mn.stamp(self.meeting_seconds()), session["paused"], level,
+                                         self._meeting_tracks(session))
+
+    TRACK_SILENT_SECONDS = 2.0  # both captures deliver a chunk every ~0.1 s (silence included) while they work
+
+    def _meeting_tracks(self, session) -> list[tuple[str, str]]:
+        """(source, "on" | "wait" | "fail") for the pill (audit 8 re-check #23: «REC» used to show before any
+        track had confirmed it records). «wait» = connecting, «fail» = the PC sound was reported as refused."""
+        now = time.monotonic()
+        tracks = []
+        for source in session["sources"]:
+            writer = session["writers"].get(source)
+            last = float(getattr(writer, "last_write", 0.0) or 0.0)
+            if last and (session["paused"] or now - last <= self.TRACK_SILENT_SECONDS):
+                state = "on"
+            elif source == "system" and session.get("pc_sound_reported"):
+                state = "fail"
+            else:
+                state = "wait"
+            tracks.append((source, state))
+        return tracks
+
+    def _meeting_unheard(self, session) -> str:
+        """At stop: the tracks that never received a single chunk and were not reported yet (a very quick stop
+        used to end without any warning)."""
+        names = []
+        for source in session["sources"]:
+            writer = session["writers"].get(source)
+            if getattr(writer, "last_write", 1.0):
+                continue
+            if source == "system" and session.get("pc_sound_reported"):
+                continue
+            names.append(self._mw("track_" + source))
+        return ", ".join(names)
 
     def _meeting_on_exit(self):
         """Jarvis closes during a recording: the tracks are closed properly and the folder stays, so the notes

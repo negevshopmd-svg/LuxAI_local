@@ -43,6 +43,15 @@ class MeetingPill(QWidget):
                   "en": ("Pause", "Resume", "Stop and write the notes"),
                   "ro": ("Pauză", "Continuă", "Oprește și fă rezumatul")}
         self.labels = labels.get(language, labels["ru"])
+        self.connecting_label = {"ru": "Подключение", "en": "Connecting", "ro": "Conectare"}.get(language, "Подключение")
+        tips = {"ru": {"system": "Звук ПК", "mic": "Микрофон", "on": "записывается", "wait": "подключение",
+                       "fail": "не записывается"},
+                "en": {"system": "PC sound", "mic": "Microphone", "on": "recording", "wait": "connecting",
+                       "fail": "not recorded"},
+                "ro": {"system": "Sunetul PC", "mic": "Microfon", "on": "se înregistrează", "wait": "conectare",
+                       "fail": "nu se înregistrează"}}
+        self.track_tips = tips.get(language, tips["ru"])
+        self.tracks: list[tuple[str, str]] = []
 
     def show_in_corner(self):
         screen = QGuiApplication.primaryScreen()
@@ -51,9 +60,20 @@ class MeetingPill(QWidget):
             self.move(area.right() - self.width() - 16, area.top() + 16)
         self.show()
 
-    def set_state(self, elapsed: str, paused: bool, level: float = 0.0):
+    def set_state(self, elapsed: str, paused: bool, level: float = 0.0, tracks=None):
         self.elapsed, self.paused, self.level = elapsed, paused, level
+        if tracks is not None:
+            self.tracks = list(tracks)
         self._update_tooltip()
+
+    TRACK_TAGS = {"system": "PC", "mic": "MIC"}
+    TRACK_COLORS = {"on": "#30d158", "wait": "#8e8e93", "fail": "#ff453a"}
+
+    @property
+    def connecting(self) -> bool:
+        """No track has confirmed it records yet (audit 8 re-check #23): «REC» is not shown before that."""
+        states = {state for _source, state in self.tracks}
+        return not self.paused and "wait" in states and "on" not in states
 
     # geometry
     def _pill(self) -> QRectF:
@@ -68,6 +88,9 @@ class MeetingPill(QWidget):
 
     def _update_tooltip(self):
         tip = {"pause": self.labels[1] if self.paused else self.labels[0], "stop": self.labels[2]}.get(self._hover, "")
+        if not self._hover and self.tracks:
+            tip = "\n".join(f"{self.track_tips.get(source, source)}: {self.track_tips.get(state, state)}"
+                            for source, state in self.tracks)
         if self.toolTip() != tip:
             self.setToolTip(tip)
 
@@ -83,8 +106,9 @@ class MeetingPill(QWidget):
         painter.setBrush(QColor(14, 16, 21, 240))
         painter.drawRoundedRect(pill, HEIGHT / 2, HEIGHT / 2)
         center = QPointF(pill.left() + 22, pill.center().y())
-        if self.paused:
-            color = QColor("#ffd60a")
+        connecting = self.connecting
+        if self.paused or connecting:
+            color = QColor("#ffd60a" if self.paused else "#8e8e93")
             radius = 5.0
         else:
             color = QColor("#ff453a")
@@ -103,7 +127,11 @@ class MeetingPill(QWidget):
         font.setWeight(QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(color)
-        painter.drawText(QRectF(pill.left() + 36, pill.top() + 5, 60, 14), Qt.AlignmentFlag.AlignLeft, "REC")
+        label = self.connecting_label if connecting else "REC"
+        painter.drawText(QRectF(pill.left() + 36, pill.top() + 5, 100, 14), Qt.AlignmentFlag.AlignLeft, label)
+        if not connecting and (len(self.tracks) > 1 or any(state != "on" for _source, state in self.tracks)):
+            self._paint_tracks(painter, font, pill.left() + 36 + painter.fontMetrics().horizontalAdvance(label) + 6,
+                               pill.top() + 5)
         font.setPixelSize(15)
         font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
@@ -130,6 +158,19 @@ class MeetingPill(QWidget):
                 bar = inner.width() * 0.32
                 painter.drawRoundedRect(QRectF(inner.left(), inner.top(), bar, inner.height()), 1, 1)
                 painter.drawRoundedRect(QRectF(inner.right() - bar, inner.top(), bar, inner.height()), 1, 1)
+
+    def _paint_tracks(self, painter, font, left: float, top: float):
+        """«PC MIC» after REC, each in the colour of its state (green records, grey connects, red refused)."""
+        small = QFont(font)
+        small.setPixelSize(8)
+        painter.setFont(small)
+        metrics = painter.fontMetrics()
+        for source, state in self.tracks:
+            tag = self.TRACK_TAGS.get(source, source[:3].upper())
+            painter.setPen(QColor(self.TRACK_COLORS.get(state, "#8e8e93")))
+            painter.drawText(QRectF(left, top + 1, 40, 14), Qt.AlignmentFlag.AlignLeft, tag)
+            left += metrics.horizontalAdvance(tag) + 5
+        painter.setFont(font)
 
     # mouse
     def mouseMoveEvent(self, event):

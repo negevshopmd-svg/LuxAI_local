@@ -126,14 +126,16 @@ class ClipboardTests(unittest.TestCase):
         def load(self_, path):
             self_.items = [dict(item) for item in old.items]
             return True
-        with mock.patch.object(ClipboardHistory, "load", load):
-            _merge_saved_history(snapshot, Path("history.bin"), 100)
+        with mock.patch.object(ClipboardHistory, "load_checked", load):
+            _merge_saved_history(snapshot, Path("history.bin"), 100, "all")
         self.assertEqual([item["key"] for item in snapshot.items], ["new", "old"])
 
+        from luxai.clipboard_store import DamagedHistory
+
         def broken(self_, path):
-            raise ValueError("cannot decrypt")
-        with mock.patch.object(ClipboardHistory, "load", broken), self.assertRaises(OSError):
-            _merge_saved_history(snapshot, Path("history.bin"), 100)
+            raise DamagedHistory("cannot decrypt")
+        with mock.patch.object(ClipboardHistory, "load_checked", broken), self.assertRaises(DamagedHistory):
+            _merge_saved_history(snapshot, Path("history.bin"), 100, "all")
 
 
 class UpdaterTests(unittest.TestCase):

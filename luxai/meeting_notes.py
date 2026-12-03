@@ -60,6 +60,7 @@ class TrackWriter:
         self.paused_at = 0.0
         self.paused_total = 0.0
         self.last_level = 0.0
+        self.last_write = 0.0  # clock() of the last chunk: the pill shows «connecting» until the first one
 
     def write(self, chunk: np.ndarray):
         """A float32 16 kHz mono chunk; silence is added first when the source was quiet (no packets)."""
@@ -69,6 +70,7 @@ class TrackWriter:
         with self._lock:
             if self._file.closed or self.samples >= RATE * 3600 * MAX_HOURS:
                 return
+            self.last_write = self.clock()
             expected_end = int((self.clock() - self.started - self.paused_total) * RATE)
             gap = expected_end - len(chunk) - self.samples
             if gap > RATE // 2:  # more than half a second missing: the source was silent
@@ -227,6 +229,7 @@ class Transcriber:
         # audit 8 #09: pieces that could NOT be transcribed — (source, start second, error). The audio of such a
         # recording is kept, and the notes say they are incomplete.
         self.failed: list[tuple[str, float, str]] = []
+        self.deferred: list[tuple[str, int, int]] = []  # (source, first sample, end sample) to try again at the end
         self.write_errors = 0           # audit 8 #10: transcript.jsonl lines that could not be written
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
@@ -263,8 +266,23 @@ class Transcriber:
     def pending_seconds(self) -> float:
         return max((available_samples(self.folder / f"{s}.wav") - self.done[s]) / RATE for s in self.sources)
 
+    def _retry_deferred(self) -> bool:
+        """At the end: one piece that failed three times WHILE recording is tried again (audit 8 re-check #09 —
+        a model that started late used to lose those pieces for good). Still failing → recorded as missing."""
+        if not self.deferred:
+            return False
+        source, start, end = self.deferred.pop(0)
+        piece = read_samples(self.folder / f"{source}.wav", start, end - start)
+        if len(piece):
+            error = self._transcribe(piece, start / RATE, source)
+            if error is not None:
+                self.failed.append((source, start / RATE, error))
+        return True
+
     def step(self, final: bool = False) -> bool:
         """One piece of the source that is most behind. False when nothing was ready."""
+        if final and self._retry_deferred():
+            return True
         for source in sorted(self.sources, key=lambda s: self.done[s]):
             path = self.folder / f"{source}.wav"
             ready = available_samples(path) - self.done[source]
@@ -284,7 +302,10 @@ class Transcriber:
                     self._retries[source] += 1
                     if not final and self._retries[source] < 3:
                         return False
-                    self.failed.append((source, offset, error))
+                    if final:
+                        self.failed.append((source, offset, error))
+                    else:  # the recording goes on; this piece is tried once more at the end
+                        self.deferred.append((source, self.done[source], self.done[source] + end))
             self._retries[source] = 0
             self.done[source] += end
             return True

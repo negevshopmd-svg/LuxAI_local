@@ -1,4 +1,10 @@
-LUXAI LOCAL (JARVIS) 0.4.4m — UPDATE 2026-12-03
+LUXAI LOCAL (JARVIS) 0.4.4n — UPDATE 2026-12-03
+
+0.4.4n: Re-check of the eighth audit. The clipboard history is no longer lost on a quick close nor
+overwritten when its file is damaged; the «● REC» pill says «Connecting» until sound is really
+recorded and shows each track (PC / MIC); pieces not transcribed during a meeting are tried again
+at the end; a shortcut a plugin hands over to a saved command no longer stays unregistered; a stuck
+audio driver no longer stops the voice.
 
 0.4.4m: Fixes from the eighth audit (25 findings). Meeting recordings are no longer lost when moving
 or transcribing fails; damaged command, timer and clipboard history files are copied aside instead of

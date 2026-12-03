@@ -229,20 +229,42 @@ class ClipboardHistory:
     MAX_FILE_BYTES = 400 * 1024 * 1024  # the trim budgets (160 + 64 MB) plus Base64 and encryption
 
     def load(self, path: Path) -> bool:
+        try:
+            return self.load_checked(path)
+        except DamagedHistory:
+            return False
+
+    def load_checked(self, path: Path) -> bool:
+        """True when the saved history was read, False when there is none (no file, empty file, not Windows).
+
+        A file that EXISTS but cannot be understood (wrong header, cannot be decrypted, bad data, too big) raises
+        ``DamagedHistory`` (audit 8 re-check #19c): the caller must copy it aside before anything replaces it —
+        «False» used to mean both «nothing saved» and «unreadable», and the next save overwrote the old history.
+        A file that cannot be OPENED (locked, no access) raises OSError: it is not replaced either."""
         path = Path(path)
         if sys.platform != "win32" or not path.is_file():
             return False
-        if path.stat().st_size > self.MAX_FILE_BYTES:
-            return False  # checked BEFORE reading (audit 2 #17)
+        size = path.stat().st_size
+        if size == 0:
+            return False
+        if size > self.MAX_FILE_BYTES:
+            raise DamagedHistory(f"the saved history is too big ({size} bytes)")  # checked BEFORE reading
         from luxai.secure_keys import _win_crypt
         raw = path.read_bytes()
         if not raw.startswith(FILE_MAGIC):
-            return False
+            raise DamagedHistory("the saved history has an unknown header")
         try:
             self.load_bytes(_win_crypt(raw[len(FILE_MAGIC):], False))
-        except Exception:
-            return False
+        except MemoryError:
+            raise
+        except Exception as error:
+            raise DamagedHistory(f"the saved history cannot be decrypted or decoded: {type(error).__name__}") \
+                from error
         return True
+
+
+class DamagedHistory(ValueError):
+    """The history file exists but cannot be read back."""
 
 
 def history_file() -> Path:
