@@ -39,3 +39,41 @@ def atomic_write_bytes(path, data: bytes, attempts: int = 10) -> None:
 
 def atomic_write_text(path, text: str, encoding: str = "utf-8") -> None:
     atomic_write_bytes(path, text.encode(encoding))
+
+
+def keep_damaged_copy(path) -> Path | None:
+    """A data file that exists but cannot be understood is copied aside BEFORE anything replaces it (audit 8 #18:
+    a half-written commands.json / timers.json was read as «empty» and overwritten by the first new entry).
+    Returns the copy («commands.json.damaged-20261203-101500»), or None when there was nothing to keep or the
+    copy failed (then the caller must not overwrite the original)."""
+    path = Path(path)
+    try:
+        if not path.is_file() or path.stat().st_size == 0:
+            return None
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        target = path.with_name(f"{path.name}.damaged-{stamp}")
+        number = 2
+        while target.exists():
+            target = path.with_name(f"{path.name}.damaged-{stamp}-{number}")
+            number += 1
+        import shutil
+        shutil.copy2(path, target)
+        return target
+    except OSError:
+        return None
+
+
+def read_data_file(path):
+    """(text or None, damaged copy or None, safe_to_overwrite) for a JSON data file.
+
+    Missing file → (None, None, True). Unreadable (locked, no access) → (None, None, False): what could not be
+    read is never overwritten. Readable text is returned as it is; the caller copies it aside with
+    ``keep_damaged_copy`` when it turns out not to be valid."""
+    path = Path(path)
+    try:
+        return path.read_text(encoding="utf-8"), None, True
+    except FileNotFoundError:
+        return None, None, True
+    except (OSError, UnicodeDecodeError):
+        copy = keep_damaged_copy(path)
+        return None, copy, copy is not None

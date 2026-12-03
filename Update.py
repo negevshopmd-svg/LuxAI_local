@@ -744,7 +744,10 @@ def file_transaction(files: list[tuple[Path, Path]], backup: Path | None = None,
             # 0.4.2u (audit #29): stage every new file next to the installation, write a durable
             # journal, then MOVE the staged files into place (each move is atomic and instant). If the PC
             # stops in between, resume_interrupted_update() finishes the moves at the next start.
-            staging = _stage_files([(src, rel) for src, rel, _dest in destinations])
+            # audit 8 #02: the files this version drops are in the journal too, so an interrupted update
+            # also finishes removing them instead of leaving code of two versions side by side.
+            staging = _stage_files([(src, rel) for src, rel, _dest in destinations],
+                                   [rel for rel, _dest in removals if rel in originals])
             for _src, rel, dest in destinations:
                 dest.parent.mkdir(parents=True, exist_ok=True)  # a new folder in this version
                 _replace_with_retry(staging / rel, dest)
@@ -822,8 +825,9 @@ def _fsync_write(path: Path, data: bytes) -> None:
     os.replace(temporary, path)
 
 
-def _stage_files(files) -> Path:
-    """Copy the new files into one staging folder on the same disk, then record the journal."""
+def _stage_files(files, removals=()) -> Path:
+    """Copy the new files into one staging folder on the same disk, then record the journal (with the files
+    this version removes)."""
     import uuid
     staging = _staging_root() / uuid.uuid4().hex[:12]
     hashes = {}
@@ -832,8 +836,9 @@ def _stage_files(files) -> Path:
         _atomic_copy(src, target)  # also turns .bat/.cmd into CRLF
         # The digest of the STAGED bytes: after a crash, a file already moved is recognised by it (audit 3 #1).
         hashes[Path(rel).as_posix()] = hashlib.sha256(target.read_bytes()).hexdigest()
-    _fsync_write(_journal_file(), json.dumps({"staging": staging.name, "files": list(hashes),
-                                           "sha256": hashes}).encode("utf-8"))
+    _fsync_write(_journal_file(), json.dumps({"staging": staging.name, "files": list(hashes), "sha256": hashes,
+                                           "remove": sorted({Path(rel).as_posix() for rel in removals})})
+                 .encode("utf-8"))
     return staging
 
 
@@ -883,6 +888,9 @@ def resume_interrupted_update() -> int:
         if (not isinstance(journal["files"], list) or not files or not isinstance(digests, dict)
                 or any(not re.fullmatch(r"[0-9a-f]{64}", str(digests.get(rel, ""))) for rel in files)):
             raise ValueError("journal shape")
+        removals = journal.get("remove", [])  # absent in journals of 0.4.4l and older
+        if not isinstance(removals, list) or not all(isinstance(rel, str) for rel in removals):
+            raise ValueError("journal shape")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         report("Jurnalul actualizării întrerupte nu poate fi citit — rulează Update.bat.",
                "Журнал прерванного обновления не читается — запустите Update.bat.",
@@ -923,12 +931,26 @@ def resume_interrupted_update() -> int:
                 unconfirmed.append(rel)  # damaged in staging: never installed
         elif digest(target) != digests[rel]:
             unconfirmed.append(rel)
+    retired = []
+    for rel in removals:
+        path = PurePosixPath(rel)
+        if path.is_absolute() or ".." in path.parts or not path.parts:
+            unconfirmed.append(rel)
+            continue
+        try:
+            retired.append(_destination(Path(*path.parts)))
+        except (RuntimeError, OSError, ValueError):
+            unconfirmed.append(rel)
     moved = 0
     if not unconfirmed:
         for staged, target in to_move:
             target.parent.mkdir(parents=True, exist_ok=True)
             _replace_with_retry(staged, target)
             moved += 1
+        for target in retired:  # the files the new version no longer has (audit 8 #02)
+            if target.is_file():
+                target.unlink()
+                moved += 1
     if unconfirmed:
         report(f"Actualizarea întreruptă nu poate fi confirmată ({len(unconfirmed)} fișiere) — rulează Update.bat.",
                f"Прерванное обновление не подтверждено (файлов: {len(unconfirmed)}) — запустите Update.bat.",
@@ -1236,6 +1258,44 @@ def _installed_requirements() -> str:
     return value if isinstance(value, str) else ""
 
 
+REQUIREMENTS_CHECK = r"""
+import sys
+from importlib import metadata
+try:
+    from packaging.requirements import Requirement
+except ImportError:
+    from pip._vendor.packaging.requirements import Requirement
+problems = []
+for raw in open(sys.argv[1], encoding="utf-8"):
+    line = raw.split("#", 1)[0].strip()
+    if not line or line.startswith("-"):
+        continue
+    requirement = Requirement(line)
+    if requirement.marker is not None and not requirement.marker.evaluate():
+        continue
+    try:
+        version = metadata.version(requirement.name)
+    except metadata.PackageNotFoundError:
+        problems.append(requirement.name + " missing")
+        continue
+    if requirement.specifier and not requirement.specifier.contains(version, prereleases=True):
+        problems.append(f"{requirement.name} {version} does not match {requirement.specifier}")
+if problems:
+    print("Requirements not satisfied: " + "; ".join(problems))
+    sys.exit(1)
+print("All requirements installed")
+"""
+
+
+def _requirements_satisfied(python: Path, requirements: Path) -> bool:
+    """True when every active requirement is installed in the .venv (quick, nothing downloaded)."""
+    try:
+        return subprocess.run([str(python), "-c", REQUIREMENTS_CHECK, str(requirements)], cwd=str(ROOT),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def upgrade_dependencies() -> bool:
     """Controlled libraries (audit #7): the environment changes only when the PROJECT's requirements change.
 
@@ -1255,9 +1315,13 @@ def upgrade_dependencies() -> bool:
     unchanged = bool(_installed_requirements()) and _installed_requirements() == requirements_fingerprint()
     check = [
         [str(python), "-m", "pip", "check"],
+        # audit 8 #04: pip check only looks at installed packages' own needs; this checks that EVERY active
+        # line of requirements.txt is installed and satisfied (a library imported only by an optional
+        # feature could be missing and pass the other two checks).
+        [str(python), "-c", REQUIREMENTS_CHECK, str(requirements)],
         [str(python), "-c", "import main; from luxai.voice import VoiceListener; print('LuxAI imports OK')"],
     ]
-    if unchanged:
+    if unchanged and _requirements_satisfied(python, requirements):
         report("Cerințele bibliotecilor nu s-au schimbat — verific doar mediul.",
                "Требования к библиотекам не изменились — только проверяю окружение.",
                "Library requirements did not change — only checking the environment.")
@@ -1399,6 +1463,14 @@ def ensure_ocr() -> bool:
                "WARNING: Jarvis is updated, but Tesseract did not install. Check the internet or Windows permissions; "
                "the app retries by itself.")
     return ok
+
+
+def cleanup_after_update() -> bool:
+    """The cleanup step's REAL result (audit 8 #03): a three-item tuple is always true, so a failed Fish S2
+    removal used to show «done» in the window while Update.bat then retried and failed."""
+    cleanup_development_files()
+    cleanup_legacy_backups()
+    return cleanup_retired_fish_local() is not False
 
 
 def run_step(step: str, action) -> bool:
@@ -1801,8 +1873,7 @@ def perform_update() -> int:
             run_step("gguf", ensure_local_ai_backend)
             run_step("ocr", ensure_ocr)
             run_step("translator", ensure_offline_translator)
-            run_step("cleanup", lambda: (cleanup_development_files(), cleanup_legacy_backups(),
-                                         cleanup_retired_fish_local()) and True)
+            run_step("cleanup", cleanup_after_update)
             ui_finish(True, "Jarvis e deja la ultima versiune — am verificat bibliotecile și modelele.",
                       "Jarvis уже последней версии — проверил библиотеки и модели.",
                       "Jarvis is already the latest version — libraries and models checked.")
@@ -1898,8 +1969,7 @@ def perform_update() -> int:
                 raise
             clear_pending()
             report("Actualizare instalată cu succes.", "Обновление установлено.", "Update installed.")
-            run_step("cleanup", lambda: (cleanup_development_files(), cleanup_legacy_backups(),
-                                         cleanup_retired_fish_local()) and True)
+            run_step("cleanup", cleanup_after_update)
             report("Nu păstrez backupuri permanente ale fișierelor programului.",
                    "Постоянные резервные копии файлов программы не хранятся.", "No permanent backups of program files are kept.")
             report("Modelele personale si config.json au fost pastrate, cu exceptia Fish S2 local.",

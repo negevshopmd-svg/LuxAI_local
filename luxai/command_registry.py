@@ -314,10 +314,10 @@ class CommandRegistry:
         self.deleted_builtins = set()
         self.groups = {"folders": [], "collections": []}
         self.agent_groups = {"folders": [], "collections": []}
+        data = self._read_data()
+        if data is None:
+            return
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(data, dict):
-                return
             builtin_ids = {item["id"] for item in BUILTINS}
             for field in ("disabled_builtins", "deleted_builtins"):
                 values = data.get(field, [])
@@ -360,7 +360,29 @@ class CommandRegistry:
         except (OSError, ValueError, TypeError):
             pass
 
+    def _read_data(self) -> dict | None:
+        """The stored library, or None. A file that exists but is damaged is copied aside first; one that could
+        not even be read (or copied) blocks saving, so the user's commands are never replaced by an empty list."""
+        from luxai.atomic_io import keep_damaged_copy, read_data_file
+        self.damaged_copy = None
+        text, copy, self._writable = read_data_file(self.path)
+        if text is None:
+            self.damaged_copy = copy
+            return None
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            return data
+        if text.strip():
+            self.damaged_copy = keep_damaged_copy(self.path)
+            self._writable = self.damaged_copy is not None
+        return None
+
     def _persist(self):
+        if not getattr(self, "_writable", True):
+            raise OSError(f"{self.path.name} could not be read or copied aside — it is not overwritten")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "version": 1,

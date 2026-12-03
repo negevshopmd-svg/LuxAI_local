@@ -43,13 +43,14 @@ rem if it cannot be built, pythonw.exe is used as before.
 if exist ".venv\Scripts\python.exe" ".venv\Scripts\python.exe" -m luxai.jarvis_exe >nul 2>&1
 rem Run-as-administrator mode: start through the scheduled task (no prompt),
 rem but only when the task belongs to THIS folder (another copy is never started).
-set "HERE=%~dp0"
-set "HERE=%HERE:~0,-1%"
 rem Each folder has its own task name (audit 2 #5), written by the settings switch.
 set "ADMIN_TASK=LuxAI Jarvis (admin)"
 if exist ".luxai_data\admin_task.txt" set /p ADMIN_TASK=<".luxai_data\admin_task.txt"
-schtasks /Query /TN "%ADMIN_TASK%" /XML 2>nul | findstr /I /L /C:"<WorkingDirectory>%HERE%</WorkingDirectory>" >nul
-if not errorlevel 1 (
+rem The task XML has the path XML-encoded (an & becomes &amp;): the same check as the
+rem settings switch decodes it, instead of a raw text search (audit 8 #22).
+set "ADMIN_OK=1"
+if exist ".venv\Scripts\python.exe" ".venv\Scripts\python.exe" -c "import sys; from luxai.admin_mode import task_belongs_here; sys.exit(0 if task_belongs_here(sys.argv[1]) else 1)" "%ADMIN_TASK%" >nul 2>&1 && set "ADMIN_OK=0"
+if "%ADMIN_OK%"=="0" (
     schtasks /Run /TN "%ADMIN_TASK%" >nul 2>&1
     if not errorlevel 1 exit /b 0
 )

@@ -778,6 +778,8 @@ GGUF найден, локальный движок установлен. Заг�
 Выберите поддерживаемое приложение или подключение наушников.|||Choose a supported app or headphone connection.|||Alege o aplicație acceptată sau conectarea căștilor.
 Глобальные сочетания клавиш доступны в Windows.|||Global keyboard shortcuts are available on Windows.|||Combinațiile globale de taste sunt disponibile în Windows.
 Это сочетание уже назначено другой команде.|||This shortcut is already assigned to another command.|||Această combinație este deja atribuită altei comenzi.
+Файл команд был повреждён. Его копия сохранена:|||The commands file was damaged. A copy of it is kept:|||Fișierul comenzilor era deteriorat. O copie a lui e păstrată:
+Файл команд не удалось прочитать — новые команды не сохранятся, пока он занят. Перезапустите Jarvis.|||The commands file could not be read — new commands will not be saved while it is locked. Restart Jarvis.|||Fișierul comenzilor nu a putut fi citit — comenzile noi nu se salvează cât e blocat. Repornește Jarvis.
 Windows не удалось зарегистрировать сочетание. Возможно, оно уже используется.|||Windows could not register the shortcut. It may already be in use.|||Windows nu a putut înregistra combinația. Este posibil să fie deja folosită.
 Некорректный параметр команды.|||Invalid command parameter.|||Parametru de comandă nevalid.
 Некорректный список необязательных слов.|||Invalid optional word list.|||Listă nevalidă de cuvinte opționale.

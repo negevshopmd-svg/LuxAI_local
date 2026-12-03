@@ -224,6 +224,11 @@ class Transcriber:
         self.lines: list[Line] = []
         self.context = {source: "" for source in sources}
         self.errors: list[str] = []
+        # audit 8 #09: pieces that could NOT be transcribed — (source, start second, error). The audio of such a
+        # recording is kept, and the notes say they are incomplete.
+        self.failed: list[tuple[str, float, str]] = []
+        self.write_errors = 0           # audit 8 #10: transcript.jsonl lines that could not be written
+        self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
         self._final = threading.Event()
         self._thread = None
@@ -270,13 +275,23 @@ class Transcriber:
                 continue
             end = cut_point(audio, final and ready <= WINDOW_SECONDS * RATE)
             piece, offset = audio[:end], self.done[source] / RATE
-            self.done[source] += end
             if voiced(piece):
-                self._transcribe(piece, offset, source)
+                error = self._transcribe(piece, offset, source)
+                if error is not None:
+                    # audit 8 #09: the position moves on only after the piece was read (or found silent). While
+                    # recording, the same piece is tried again later (the model may still be loading); at the
+                    # end, a piece that still fails is recorded as missing instead of silently dropped.
+                    self._retries[source] += 1
+                    if not final and self._retries[source] < 3:
+                        return False
+                    self.failed.append((source, offset, error))
+            self._retries[source] = 0
+            self.done[source] += end
             return True
         return False
 
-    def _transcribe(self, audio: np.ndarray, offset: float, source: str):
+    def _transcribe(self, audio: np.ndarray, offset: float, source: str) -> str | None:
+        """None when the piece was read, otherwise the error's name."""
         try:
             model = self.model_provider()
             from luxai.live_captions import level_up, trustworthy
@@ -297,13 +312,28 @@ class Transcriber:
                         self.on_line(line)
         except Exception as error:  # one bad piece must not stop the notes
             self.errors.append(type(error).__name__)
+            return type(error).__name__
+        return None
 
     def _save_line(self, line: Line):
         try:
             with open(self.folder / "transcript.jsonl", "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(line.__dict__, ensure_ascii=False) + "\n")
         except OSError:
-            pass
+            self.write_errors += 1
+
+
+def merge_lines(*groups) -> list[Line]:
+    """The saved transcript and the lines in memory together, each line once (audit 8 #10: a failed write
+    used to leave only the first lines in the file, and the file alone was used)."""
+    seen, merged = set(), []
+    for group in groups:
+        for line in group or ():
+            key = (line.source, round(float(line.start), 2), line.text)
+            if key not in seen:
+                seen.add(key)
+                merged.append(line)
+    return sorted(merged, key=lambda item: (item.start, item.source))
 
 
 def load_lines(folder: Path) -> list[Line]:

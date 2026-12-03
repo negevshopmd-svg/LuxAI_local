@@ -1794,13 +1794,21 @@ MOVED_DEFAULTS = (("status_island", "hotkey", "ctrl+alt+i", "ctrl+alt+j"),
                   ("media_keys", "next", "ctrl+alt+n", "ctrl+alt+m"))
 
 
+def _is_hotkey(plugin_id: str, key: str) -> bool:
+    plugin = PLUGIN_BY_ID.get(plugin_id)
+    return plugin is not None and any(s.key == key and s.kind == "hotkey" for s in plugin.settings)
+
+
 def _move_clashing_defaults(state: dict):
     for plugin_id, key, old, new in MOVED_DEFAULTS:
         settings = state.get(plugin_id, {}).get("settings", {})
         if settings.get(key) != old:
             continue
-        used = {value for other_id, entry in state.items() for other_key, value in entry["settings"].items()
-                if (other_id, other_key) != (plugin_id, key) and isinstance(value, str) and value}
+        # audit 8 #15: only shortcuts that are really in use — of plugins that are on (as hotkey_conflicts)
+        used = {value for other_id, entry in state.items() if entry.get("enabled")
+                for other_key, value in entry["settings"].items()
+                if (other_id, other_key) != (plugin_id, key) and isinstance(value, str) and value
+                and _is_hotkey(other_id, other_key)}
         if old in used and new not in used:
             settings[key] = new
 

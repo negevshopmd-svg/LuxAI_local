@@ -92,84 +92,9 @@ def _command_match_options(config):
 CONFIG_PROBLEM = ""  # set when config.json had to be put aside (shown once in the chat)
 CHAT_HISTORY_LIMIT = 400  # messages kept on screen (audit 2 #28)
 
-# Audit 2 #21: the root being an object is not enough — one wrong value (a text volume, a list as the
-# language) stopped settings, the launcher message or the confirmation dialog. Known fields are checked
-# on load: numbers are clamped into their range, values of the wrong type are dropped (the default
-# applies), and the original file is copied aside once, with the corrected keys named.
-_BOOL_FIELDS = (
-    "check_updates_automatically",
-    "tts_enabled", "microphone_enabled", "prefix_enabled", "online_agent_enabled", "run_as_admin",
-    "minimize_to_tray", "autostart_windows", "ui_animations", "always_on_top", "confirm_all_actions",
-    "understand_paraphrases", "local_llm_fallback_enabled", "ui_sidebar_collapsed",
+from luxai.config_schema import (  # noqa: E402,F401 — the rules live there (audit 8 #12)
+    _BOOL_FIELDS, _CHOICE_FIELDS, _DICT_FIELDS, _NUMBER_FIELDS, _PHRASE_LIST_FIELDS, _TEXT_FIELDS, validate_config,
 )
-_TEXT_FIELDS = (
-    "wake_prefix", "ui_accent", "online_provider", "language", "ui_theme", "ui_background", "whisper_model",
-    "tesseract_path", "llm_model_path", "whisper_model_path", "online_model", "microphone_name",
-    "weather_city", "voice_id", "ui_font_family", "online_custom_url", "voice_engine", "response_language",
-    "listen_mode", "listen_hotkey", "fish_voice_id",
-    # every phrase list and device field the settings window puts into a text box (audit 3 #6)
-    "command_chain_words", "command_stop_phrases", "confirm_no_words", "confirm_yes_words",
-    "microphone_off_phrases", "prefix_mode_phrases", "quiet_mode_phrases", "microphone_hostapi",
-)
-_PHRASE_LIST_FIELDS = frozenset((
-    "command_chain_words", "command_stop_phrases", "confirm_no_words", "confirm_yes_words",
-    "microphone_off_phrases", "prefix_mode_phrases", "quiet_mode_phrases",
-))
-_NUMBER_FIELDS = {  # name: (kind, lowest, highest)
-    "voice_volume": (int, 0, 100), "voice_speed": (float, 0.7, 1.4), "confirmation_timeout": (int, 5, 180),
-    "whisper_beam_size": (int, 1, 10), "recognition_sensitivity": (int, 0, 100),
-    "microphone_sensitivity": (float, 0.5, 3.0), "speech_pause_seconds": (float, 1.2, 4.0),
-    "online_timeout": (int, 35, 120), "ui_transparency": (int, 0, 35), "microphone_device": (int, -1, 1000),
-}
-_DICT_FIELDS = ("extensions", "extensions_meta")
-_CHOICE_FIELDS = {"ui_language": ("ru", "ro", "en")}
-
-
-def validate_config(data: dict) -> list[str]:
-    """Fix wrong field values IN PLACE; returns the names of the keys that were corrected."""
-    fixed = []
-    for name in _BOOL_FIELDS:
-        if name in data and not isinstance(data[name], bool):
-            data.pop(name)
-            fixed.append(name)
-    for name in _TEXT_FIELDS:
-        # audit 7 #12: a phrase list set to null passed and later crashed on .split(); its default applies
-        null_list = data.get(name, "") is None and name in _PHRASE_LIST_FIELDS
-        if name in data and (null_list or data[name] is not None and not isinstance(data[name], str)):
-            data.pop(name)
-            fixed.append(name)
-    for name, (kind, lowest, highest) in _NUMBER_FIELDS.items():
-        if name not in data:
-            continue
-        value = data[name]
-        try:
-            if isinstance(value, bool):
-                raise ValueError
-            number = kind(float(value))
-            if number != number or number in (float("inf"), float("-inf")):
-                raise ValueError
-        except (TypeError, ValueError, OverflowError):
-            data.pop(name)
-            fixed.append(name)
-            continue
-        clamped = min(highest, max(lowest, number))
-        if clamped != value:
-            data[name] = clamped
-            if clamped != number or type(value) not in (int, float):
-                fixed.append(name)
-    for name in _DICT_FIELDS:
-        if name in data and not isinstance(data[name], dict):
-            data.pop(name)
-            fixed.append(name)
-    for name, choices in _CHOICE_FIELDS.items():
-        if name in data and data[name] not in choices:
-            data.pop(name)
-            fixed.append(name)
-    meta = data.get("extensions_meta")
-    if isinstance(meta, dict) and "notification_apps" in meta and not isinstance(meta["notification_apps"], list):
-        meta.pop("notification_apps")  # audit 7 #11: nested lists are checked too
-        fixed.append("extensions_meta.notification_apps")
-    return fixed
 
 
 def load_config():
@@ -829,6 +754,10 @@ class MainWindow(QMainWindow):
         self._trigger_timer.start() if polled else self._trigger_timer.stop()
         if active:
             self._poll_command_triggers()
+        runtime = getattr(self, "extensions_runtime", None)
+        if runtime is not None:
+            # audit 8 #14: a command can take a plugin's shortcut (or free it): its card shows that
+            QTimer.singleShot(600, lambda: (runtime._collect_hotkey_errors(), self._refresh_extension_errors()))
 
     def _poll_command_triggers(self):
         if self._closed:
@@ -1023,6 +952,7 @@ class MainWindow(QMainWindow):
     def _startup_ai_checks(self):
         if self._closed:
             return
+        self._report_damaged_data()
         if not self._cloud_first_check_done:
             self._cloud_first_check_done = True
             self._start_cloud_check()
@@ -2535,6 +2465,16 @@ class MainWindow(QMainWindow):
         self.command.clear()
         self.append_message("Tu", text, "#79a6ff")
         self.run_command(text)
+
+    def _report_damaged_data(self):
+        """audit 8 #18: a damaged commands / timers file was copied aside (or could not be read at all)."""
+        registry = getattr(self, "command_registry", None)
+        copy = getattr(registry, "damaged_copy", None)
+        if copy is not None:
+            self.append_message("Jarvis", tr("Файл команд был повреждён. Его копия сохранена:") + f" {copy}", "#a5b9dc")
+        elif registry is not None and not getattr(registry, "_writable", True):
+            self.append_message("Jarvis", tr("Файл команд не удалось прочитать — новые команды не сохранятся, "
+                                             "пока он занят. Перезапустите Jarvis."), "#a5b9dc")
 
     def append_message(self, who, text, color):
         palette = theme_colors(self.cfg.get("ui_theme", "dark"), self.cfg.get("ui_accent", "#3978f6"), self.cfg.get("ui_background", ""))

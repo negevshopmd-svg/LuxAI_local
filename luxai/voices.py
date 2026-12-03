@@ -93,10 +93,17 @@ class VoiceManager:
 
     @staticmethod
     def _load_config() -> dict:
+        """config.json with the SAME checks as the main window (audit 8 #12): a list as the root, a list as
+        the language or a text volume used to raise in the middle of an answer and leave it without a voice."""
         try:
-            return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeDecodeError):
             return {}
+        if not isinstance(data, dict):
+            return {}
+        from luxai.config_schema import validate_config
+        validate_config(data)
+        return data
 
     @staticmethod
     def _log(message: str) -> None:
@@ -646,6 +653,11 @@ class _PCMStreamPlayer:
         self._stream = None
         self._aborted = threading.Event()
         self._error = None
+        # audit 8 #13: when the device must have finished the chunk being written (+ a margin): a driver that
+        # holds the write longer is treated as stuck instead of blocking the speech worker for ever.
+        self._write_deadline = 0.0
+
+    STUCK_MARGIN_SECONDS = 8.0
 
     def feed(self, chunk: bytes):
         if self._aborted.is_set() or _was_cancelled(self.cancel_token):
@@ -690,7 +702,10 @@ class _PCMStreamPlayer:
                 if chunk is None:
                     break
                 if chunk:
+                    seconds = len(chunk) / max(1, 2 * self.sample_rate)
+                    self._write_deadline = time.monotonic() + seconds + self.STUCK_MARGIN_SECONDS
                     self._stream.write(self._scaled(chunk))
+                    self._write_deadline = 0.0
         except Exception as exc:
             if not self._aborted.is_set():
                 self._error = exc
@@ -705,7 +720,16 @@ class _PCMStreamPlayer:
                 if self._thread is None:
                     return False
             self._queue.put(None)
-            self._thread.join()
+            while self._thread.is_alive():
+                self._thread.join(0.25)
+                if _was_cancelled(self.cancel_token):
+                    self.abort()
+                    return False
+                deadline = self._write_deadline
+                if deadline and time.monotonic() > deadline:
+                    self.log("Fish Audio playback: the audio device stopped answering — the stream is closed.")
+                    self.abort()
+                    return False
             if self._error is not None:
                 self.log(f"Fish Audio playback failed ({type(self._error).__name__}).")
                 return False

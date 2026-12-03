@@ -13,6 +13,7 @@ import json
 import re
 import sys
 import threading
+import weakref
 import time
 from pathlib import Path
 
@@ -156,6 +157,9 @@ def headphones_connected():
                for device in sounddevice.query_devices())
 
 
+LAST_CHECK_KEY = "__last_check__"  # in the state file next to the fired keys
+
+
 class CommandTriggerEngine:
     """Poll schedules/event transitions and dispatch each occurrence once.
 
@@ -189,6 +193,16 @@ class CommandTriggerEngine:
                                    and isinstance(value, str) and len(value) <= 50}
             except (OSError, ValueError, TypeError):
                 pass
+        # audit 8 #11: the last check is kept on disk too, so schedules missed while Jarvis was CLOSED are
+        # reported at the next start, like the ones missed during a sleep (they are still never run late).
+        self._saved_last_poll = None
+        saved = self._fired.pop(LAST_CHECK_KEY, None)
+        try:
+            stamp = datetime.fromisoformat(saved) if saved else None
+            self._saved_last_poll = stamp if stamp is not None and stamp.tzinfo is not None else None
+        except (TypeError, ValueError):
+            self._saved_last_poll = None
+        self._last_saved_check = None
 
     def _entries(self, *, fresh: bool = False):
         # The registry has validated JSON; check again at the dispatch boundary
@@ -225,13 +239,19 @@ class CommandTriggerEngine:
         self._fired[key] = now.isoformat()
         if len(self._fired) > 3000:
             self._fired = dict(list(self._fired.items())[-3000:])
-        if self.state_path:
-            try:
-                self.state_path.parent.mkdir(parents=True, exist_ok=True)
-                from luxai.atomic_io import atomic_write_text
-                atomic_write_text(self.state_path, json.dumps(self._fired, indent=2))
-            except OSError as exc:
-                self.last_error = f"Schedule state: {type(exc).__name__}"
+        self._write_state(self._last_poll or now)
+
+    def _write_state(self, checked):
+        if not getattr(self, "state_path", None):
+            return
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            from luxai.atomic_io import atomic_write_text
+            data = dict(self._fired)
+            data[LAST_CHECK_KEY] = checked.isoformat()
+            atomic_write_text(self.state_path, json.dumps(data, indent=2))
+        except OSError as exc:
+            self.last_error = f"Schedule state: {type(exc).__name__}"
 
     def _probe_inputs(self, need_apps, need_headphones):
         """One driver/process scan at a time; never block the Qt timer."""
@@ -282,6 +302,10 @@ class CommandTriggerEngine:
 
         if previous is not None and not continuous and now > previous:
             self._report_missed(entries, previous, now)
+        elif previous is None and getattr(self, "_saved_last_poll", None) is not None:
+            if now > self._saved_last_poll:
+                self._report_missed(entries, self._saved_last_poll, now)
+            self._saved_last_poll = None
         for entry in entries:
             schedule = entry.get("schedule", {})
             if schedule and continuous:
@@ -299,6 +323,10 @@ class CommandTriggerEngine:
         self._last_poll = now
         self._apps = apps
         self._headphones = bool(headphones) if headphones is not None else None
+        last_saved = getattr(self, "_last_saved_check", None)
+        if last_saved is None or not 0 <= (now - last_saved).total_seconds() < 60:
+            self._last_saved_check = now
+            self._write_state(now)
 
     def _schedule_key(self, entry, due):
         signature = hashlib.sha256(json.dumps(entry["schedule"], sort_keys=True).encode()).hexdigest()[:16]
@@ -334,14 +362,36 @@ class CommandTriggerEngine:
                 break
 
 
+# audit 8 #14: saved commands and extensions have their own listeners; which one got a shared shortcut
+# depended on who registered first. Every listener now publishes what it wants here, and a shortcut wanted
+# by a higher-priority owner (the user's own saved commands) is left to it — the other one reports whose it is.
+_BOOK_LOCK = threading.Lock()
+_WANTED: dict[str, dict[str, str]] = {}   # owner → {shortcut: title of what wants it}
+_LISTENERS = weakref.WeakSet()
+_PRIORITY = {"commands": 0, "extensions": 1}
+TAKEN = "Это сочетание уже назначено другой команде."
+
+
+def shortcut_owner(owner: str, shortcut: str) -> str | None:
+    """The title of what a higher-priority owner assigned this shortcut to, or None."""
+    rank = _PRIORITY.get(owner, 9)
+    with _BOOK_LOCK:
+        for other, wanted in _WANTED.items():
+            if other != owner and _PRIORITY.get(other, 9) < rank and shortcut in wanted:
+                return wanted[shortcut]
+    return None
+
+
 class WindowsHotkeyListener:
     """Register global shortcuts without installing keyboard hooks.
 
     on_id is invoked on the message-pump thread; it must only emit a Qt signal.
     An unavailable or already-reserved shortcut is reported via errors.
     """
-    def __init__(self, on_id):
+    def __init__(self, on_id, owner: str = "commands"):
         self.on_id = on_id
+        self.owner = owner
+        _LISTENERS.add(self)
         self.errors = {}
         self._requested = []
         self._lock = threading.Lock()
@@ -354,8 +404,17 @@ class WindowsHotkeyListener:
         return "; ".join(dict.fromkeys(self.errors.values()))
 
     def sync(self, entries):
-        requested = [(entry["id"], normalize_hotkey(entry.get("hotkey", "")))
-                     for entry in entries if entry.get("enabled") and entry.get("hotkey")]
+        active = [entry for entry in entries if entry.get("enabled") and entry.get("hotkey")]
+        requested = [(entry["id"], normalize_hotkey(entry.get("hotkey", ""))) for entry in active]
+        titles = {shortcut: str(entry.get("title") or entry["id"])[:60]
+                  for entry, (_identifier, shortcut) in zip(active, requested)}
+        with _BOOK_LOCK:
+            changed = _WANTED.get(self.owner) != titles
+            _WANTED[self.owner] = titles
+        if changed:  # the others may have to give a shortcut up, or may take a freed one
+            for other in list(_LISTENERS):
+                if other is not self:
+                    other._post(0x8001)
         with self._lock:
             if requested == self._requested and self._thread and self._thread.is_alive():
                 return
@@ -383,6 +442,12 @@ class WindowsHotkeyListener:
 
     def stop(self):
         self._stopping = True
+        with _BOOK_LOCK:
+            freed = bool(_WANTED.pop(self.owner, None))
+        if freed:
+            for other in list(_LISTENERS):
+                if other is not self:
+                    other._post(0x8001)
         if sys.platform == "win32":
             self._post(0x0012)
         if self._thread and self._thread is not threading.current_thread():
@@ -411,7 +476,11 @@ class WindowsHotkeyListener:
             seen = set()
             for number, (identifier, shortcut) in enumerate(requested, 1):
                 if shortcut in seen:
-                    errors[identifier] = "Это сочетание уже назначено другой команде."
+                    errors[identifier] = TAKEN
+                    continue
+                taker = shortcut_owner(self.owner, shortcut)
+                if taker is not None:
+                    errors[identifier] = f"{TAKEN} «{taker}»"
                     continue
                 seen.add(shortcut)
                 parts = shortcut.split("+")

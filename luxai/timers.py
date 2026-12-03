@@ -407,9 +407,17 @@ class TimerStore:
         self.load()
 
     def load(self):
+        from luxai.atomic_io import keep_damaged_copy, read_data_file
+        text, self.damaged_copy, self._writable = read_data_file(self.path)
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            raw = json.loads(text) if text is not None else []
+        except ValueError:
+            raw = None
+        if not isinstance(raw, list):
+            # audit 8 #18: a damaged file is copied aside before the first new timer replaces it
+            if text is not None and text.strip():
+                self.damaged_copy = keep_damaged_copy(self.path)
+                self._writable = self.damaged_copy is not None
             raw = []
         items = []
         for entry in raw if isinstance(raw, list) else []:
@@ -430,6 +438,8 @@ class TimerStore:
         self.items = sorted(items, key=lambda item: item.due)[:MAX_TIMERS]
 
     def save(self, items: list[Timer] | None = None):
+        if not getattr(self, "_writable", True):
+            raise OSError(f"{self.path.name} could not be read or copied aside — it is not overwritten")
         items = self.items if items is None else items
         self.path.parent.mkdir(parents=True, exist_ok=True)
         staging = self.path.with_name(f"{self.path.name}.{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")

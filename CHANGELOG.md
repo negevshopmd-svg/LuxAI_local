@@ -1,3 +1,45 @@
+## 0.4.4m — Eighth audit: 25 findings (2026-12-03)
+
+Audit report of 0.4.4l (2026-12-02): 4 high, 14 medium, 7 low. Fixed:
+- **01 (high)** `runtime_meeting._cleanup_meeting_folder`: a WAV that cannot be moved next to the notes stays in
+  its folder (with `notes_written.txt`, so recovery does not make the notes twice) and the user is told where.
+- **09 (high)** `meeting_notes.Transcriber.step`: the position moves only after a piece was read or found silent;
+  a failing piece is retried while recording and recorded in `failed` at the end. A recording that could not be
+  read at all is kept for the next start («not_heard»), one partly read keeps its audio («partial»).
+- **10** `merge_lines`: the saved transcript and the lines in memory are merged (a failed write used to win).
+- **23** the PC-sound capture reports a refusal at once (`_meeting_problem`), the microphone goes on.
+- **18 (high)** `atomic_io.keep_damaged_copy` / `read_data_file`: a damaged `commands.json` / `timers.json` is
+  copied aside before anything replaces it; a file that cannot be read (or copied) is never overwritten. The
+  chat / a notification names the copy.
+- **19 (high)** clipboard history: a save while the old history is still loading merges the file first
+  (`_merge_saved_history`); a clear during the load is respected; an unreadable history is copied aside before
+  it is replaced. Also: turning «keep after restart» off retries deleting a file the loader holds open.
+- **02** `Update.py`: the files a version removes are in the journal, `resume_interrupted_update` removes them.
+- **03** `cleanup_after_update` returns the real result (the tuple was always true).
+- **04** `REQUIREMENTS_CHECK`: every active line of requirements.txt must be installed; if not, the updater
+  installs what is missing even when the fingerprint did not change.
+- **20** `offline_translate.damaged_files`: the updater checks the pinned SHA-256 of an existing translator and
+  downloads damaged files again.
+- **11** the schedule state keeps the last check (`__last_check__`, at most once a minute): schedules missed
+  while Jarvis was CLOSED are reported at the next start (never run late).
+- **12** `luxai/config_schema.py`: `validate_config` moved out of main.py; the voice engine re-reads config.json
+  through it (a list root, a list language or a text volume no longer stop the voice).
+- **13** `_PCMStreamPlayer.finish`: a write that outlasts its audio + 8 s closes the stream instead of hanging.
+- **14** global shortcuts: one book of claims for saved commands and extensions — a saved command keeps its
+  shortcut, the plugin card says «… «command name»».  **15** the shortcut migration looks only at plugins that
+  are on.  **16** every converted config number is reported (48.6 → 48, 1.0 → 1 in an int field).
+- **05** browser extension 1.12.1: the 4 s deadline also covers reading the answer.
+- **21** Piper voices: downloads pinned to revision `b4e358ff` of rhasspy/piper-voices (main was retrained in
+  November 2026 — a fresh Romanian/English download no longer matched the pinned SHA-256); the Russian voice
+  now has its SHA-256 too. All three match the files installed on the user's PC.
+- **22** run_windows.bat: the admin task check uses `admin_mode.task_belongs_here` (XML-decoded path) instead of
+  findstr (a path with «&» was missed).
+- **07** unused `shutil` import removed.  **24** `render()` of the caption bar and the extension cards renamed
+  (`show_text`, `update_card`): QWidget.render is not shadowed any more.
+Not changed: **08** (four functions of 181–322 lines — a separate refactor), **06**/**17**/**25** (observations
+from logs / offscreen: 06 is already retried with a fallback, 17 needs its own reproduction, 25 is offscreen only).
+Tests: `tests/test_audit8_fixes_044m.py` (21).
+
 ## 0.4.4l — Extension cards split in half; the island and quick inserts no longer share Ctrl+Alt+I (2026-12-02)
 
 Reported (screenshot of Extensions → Desktop): the cards were split about 60/40, not in half as elsewhere, and

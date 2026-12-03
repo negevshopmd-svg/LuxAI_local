@@ -15,7 +15,6 @@ import ctypes
 import datetime as _dt
 import os
 import re
-import shutil
 import sys
 import threading
 import time
@@ -665,6 +664,22 @@ class AsyncReply(str):
     """Returned by a chat handler that answers later through ``ExtensionsRuntime.chat_reply``."""
 
 
+def _merge_saved_history(snapshot, path, keep: int):
+    """Add the items saved on disk that the snapshot does not have yet (audit 8 #19). An unreadable file is
+    an error: the caller then does not overwrite it."""
+    from luxai.clipboard_store import ClipboardHistory
+    saved = ClipboardHistory()
+    try:
+        saved.load(path)
+    except ValueError as error:
+        raise OSError(f"the saved history could not be read: {error}") from error
+    known = {item.get("key") for item in snapshot.items}
+    for item in saved.items:
+        if item.get("key") not in known:
+            snapshot.items.append(item)
+    snapshot.trim(keep)
+
+
 from luxai.runtime_island import IslandMixin  # noqa: E402
 from luxai.runtime_meeting import MeetingMixin  # noqa: E402
 from luxai.runtime_pet import PetMixin  # noqa: E402
@@ -721,7 +736,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     _clip_history_loaded = Signal(object, int)  # loaded ClipboardHistory, load generation (audit 2 #17)
     _island_probe_report = Signal(object)  # media / volume / battery snapshot from the island probe thread
     _island_toasts = Signal(object)  # new Windows notifications for the island
-    _meeting_done = Signal(str, str)  # notes file ("" = none), status ok | plain | empty | error:…
+    _meeting_done = Signal(str, str)  # notes file ("" = none), status ok | plain | partial | empty | not_heard | error:…
+    _meeting_problem = Signal(str)    # a recording source failed (from the capture thread)
     _island_discord_done = Signal(str)  # what Discord's mic / headphones button did (from a worker thread)
 
     def __init__(self, host, parent=None):
@@ -758,6 +774,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._clip_images = LatestWorker("JarvisClipboardImage")
         self._clip_saver = LatestWorker("JarvisClipboardSave")
         self._clip_load_generation = 0
+        self._clip_loading = None  # the load generation still reading the saved history (audit 8 #19)
         self._clip_clear_generation = 0  # audit 7 #16: pictures encoded before «clear» are dropped
         self._clip_persist_seen = None  # audit 7 #17: «keep after restart» turned off deletes the file
         self._stopping = False
@@ -1003,12 +1020,14 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         return entries
 
     def _sync_hotkeys(self):
-        entries = self.hotkey_entries()
+        # the plugin's name goes with each shortcut: a saved command that wants the same keys says whose they are
+        entries = [dict(entry, title=text(PLUGIN_BY_ID[entry["id"].partition(".")[0]].title, self.language))
+                   for entry in self.hotkey_entries()]
         if self._listener is None:
             if not entries:
                 return
             from luxai.command_triggers import WindowsHotkeyListener
-            self._listener = WindowsHotkeyListener(self.hotkey.emit)
+            self._listener = WindowsHotkeyListener(self.hotkey.emit, owner="extensions")
         try:
             self._listener.sync(entries)
         except ValueError as error:
@@ -1217,7 +1236,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 self._captions_bar.placeholder = self._captions_words("no_app", app=app)
             else:
                 self._captions_bar.placeholder = self._captions_words("listening_app" if pid else "listening", app=app)
-            self._captions_bar.render()
+            self._captions_bar.show_text()
         from luxai.voices import barge_in_ready as jarvis_speaking
         import numpy as _np
         mute = {"until": 0.0}
@@ -1670,7 +1689,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             bar.lines = [(cue.text, cue.translation) for cue, _cut in pairs]
             bar.partial = ""
             bar.partial_translation = ""
-            bar.render()
+            bar.show_text()
 
     def _set_film_active(self, active: bool):
         engine = self._captions_engine
@@ -1691,7 +1710,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             bar.lines = []
             bar.partial = ""
             bar.partial_translation = ""
-            bar.render()
+            bar.show_text()
 
     def open_browser_extension(self):
         """The guided installation window: opens the extensions page, copies the folder path, turns green
@@ -1921,12 +1940,12 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             bar.placeholder = self._captions_words("listening_app", app=source.removesuffix(".exe"))
         else:
             bar.placeholder = self._captions_words("listening")
-        bar.render()
+        bar.show_text()
 
     def _on_cap_error(self, error: str):
         if self._captions_bar is not None:
             self._captions_bar.placeholder = self._captions_words("error", error=error[:160])
-            self._captions_bar.render()
+            self._captions_bar.show_text()
 
     def handle_captions_request(self, text: str) -> str | None:
         phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
@@ -3383,6 +3402,11 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             from luxai.command_registry import DATA_DIR
             from luxai.timers import TimerStore
             self._timer_store = TimerStore(getattr(self, "timers_path", None) or DATA_DIR / "timers.json")
+            if self._timer_store.damaged_copy is not None:  # audit 8 #18
+                self._notify(_tr3("Файл таймеров был повреждён. Его копия сохранена: ",
+                                  "The timers file was damaged. A copy of it is kept: ",
+                                  "Fișierul cronometrelor era deteriorat. O copie a lui e păstrată: ", self.language)
+                             + str(self._timer_store.damaged_copy))
         return self._timer_store
 
     def _apply_timers(self):
@@ -3945,14 +3969,36 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         persist = self.settings("clipboard_history").get("persist", True) and self.enabled("clipboard_history")
         snapshot = ClipboardHistory()
         snapshot.items = [dict(item) for item in self.clip_history.items]
+        # audit 8 #19: while the saved history is still loading, memory holds only this session's copies — the
+        # file is merged in first, so saving (or closing) then never replaces the old history with them alone.
+        # A clear during the load makes the load stale (a new generation): then nothing old is merged back.
+        merge = self._clip_loading is not None and self._clip_loading == self._clip_load_generation
+        try:
+            keep = int(self.settings("clipboard_history").get("keep", "100"))
+        except (TypeError, ValueError):
+            keep = 100
 
         def work():
             with self._clip_save_lock:
                 try:
                     if persist:
+                        if merge:
+                            _merge_saved_history(snapshot, path, keep)
+                        if getattr(self, "_clip_damaged", False):
+                            from luxai.atomic_io import keep_damaged_copy
+                            self._clip_damaged = keep_damaged_copy(path) is None and path.exists()
+                            if self._clip_damaged:
+                                raise OSError("the unreadable history could not be copied aside")
                         snapshot.save(path)
                     elif path.exists():
-                        path.unlink()
+                        for attempt in range(15):  # the history may still be open for loading for a moment
+                            try:
+                                path.unlink()
+                                break
+                            except PermissionError:
+                                if attempt == 14:
+                                    raise
+                                time.sleep(0.2)
                 except OSError as error:  # reported, and the previous file stays as it was (audit #14)
                     self._clip_error(error)
 
@@ -3992,6 +4038,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         from luxai.clipboard_store import ClipboardHistory, history_file
         self._clip_load_generation += 1
         generation = self._clip_load_generation
+        self._clip_loading = generation
         path = history_file()
 
         def work():
@@ -3999,8 +4046,13 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             try:
                 loaded.load(path)
             except (OSError, ValueError, MemoryError) as error:
+                if isinstance(error, ValueError):
+                    self._clip_damaged = True  # copied aside by the next save, before it replaces the file
                 self._clip_error(error)
                 return
+            finally:
+                if self._clip_loading == generation:
+                    self._clip_loading = None
             self._clip_history_loaded.emit(loaded, generation)
 
         threading.Thread(target=work, daemon=True, name="JarvisClipboardLoad").start()

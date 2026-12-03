@@ -318,7 +318,7 @@ class LiveCaptionTests(unittest.TestCase):
         bar.show_original = True
         bar.lines = [("Yes indeed", ""), ("Yes indeed", "")]
         bar.line_reveal = [(10, 0), (3, 0)]
-        bar.render()
+        bar.show_text()
         html = bar.text.text()
         self.assertIn("Yes indeed</div>", html)  # the first fully spoken
         self.assertIn("Yes<span style='color:rgba(0,0,0,0);'> indeed</span>", html)  # the second only begun

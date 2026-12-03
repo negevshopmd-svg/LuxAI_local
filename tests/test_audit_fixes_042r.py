@@ -252,7 +252,8 @@ class UpdateTests(unittest.TestCase):
 
     def test_batch_launcher_checks_the_task_folder(self):
         launcher = (ROOT / "run_windows.bat").read_text(encoding="ascii")
-        self.assertIn("<WorkingDirectory>%HERE%</WorkingDirectory>", launcher)
+        # audit 8 #22: the folder check decodes the task XML (admin_mode.task_belongs_here), no raw findstr
+        self.assertIn("task_belongs_here", launcher)
         self.assertIn('start "" "%JARVIS_EXE%"', launcher)
         updater = (ROOT / "Update.bat").read_text(encoding="ascii")
         self.assertIn("fetch_updater.py", updater)
@@ -352,6 +353,7 @@ class DependencyPolicyTests(unittest.TestCase):
             (root / "requirements.txt").write_text("numpy>=1\n")
             with mock.patch.object(Update, "ROOT", root), mock.patch.object(Update, "STATE_FILE", root / "state.json"), \
                     mock.patch.object(Update, "_report_console"), \
+                    mock.patch.object(Update, "_requirements_satisfied", return_value=True), \
                     mock.patch.object(Update, "run_streamed",
                                       side_effect=lambda command, timeout: calls.append(command) or mock.Mock(returncode=0)):
                 (root / "state.json").write_text(json.dumps({"requirements": Update.requirements_fingerprint()}))

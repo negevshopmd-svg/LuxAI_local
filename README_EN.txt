@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4l — UPDATE 2026-12-02
+LUXAI LOCAL (JARVIS) 0.4.4m — UPDATE 2026-12-03
+
+0.4.4m: Fixes from the eighth audit (25 findings). Meeting recordings are no longer lost when moving
+or transcribing fails; damaged command, timer and clipboard history files are copied aside instead of
+overwritten; schedules missed while Jarvis was closed are reported; voices download from a pinned,
+verified version. Browser extension: 1.12.1.
 
 0.4.4l: Extension cards are always split in half. The status island now opens with Ctrl+Alt+J
 (Ctrl+Alt+I stays with Quick inserts — both had it before), Media keys “next track” is Ctrl+Alt+M.

@@ -35,6 +35,8 @@ async function post(path, body) {
   if (Date.now() < pausedUntil) return null;
   for (let attempt = 0; attempt < 2; attempt++) {
     const stop = new AbortController();
+    // audit 8 #05: the same deadline covers reading the answer too — a reply that stalls after its
+    // headers used to keep this tab's queue busy for ever.
     const timer = setTimeout(() => stop.abort(), TIMEOUT);
     let answer;
     try {
@@ -45,12 +47,12 @@ async function post(path, body) {
         signal: stop.signal,
       });
     } catch (e) {
+      clearTimeout(timer);
       pausedUntil = Date.now() + 10000; // Jarvis is not running (or hangs): try again in 10 s
       setWanted(false);
       return null;
-    } finally {
-      clearTimeout(timer);
     }
+    if (!answer.ok) clearTimeout(timer); // no body is read: the deadline is not needed any more
     if (answer.status === 401 && attempt === 0) continue; // new pairing: read pairing.json again
     if (answer.status === 400) {
       return { rejected: true }; // this one packet was refused (e.g. the tab went to the background)
@@ -75,7 +77,13 @@ async function post(path, body) {
       }
       return data;
     } catch (e) {
+      if (stop.signal.aborted) {
+        pausedUntil = Date.now() + 10000; // the answer hung half-way: treat it like a hanging Jarvis
+        setWanted(false);
+      }
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
   return null;

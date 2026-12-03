@@ -164,7 +164,7 @@ class PluginCard(QFrame):
             self.setMinimumHeight(228)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
-    def render(self, entry: dict, language: str, theme_args: tuple, error: str = ""):
+    def update_card(self, entry: dict, language: str, theme_args: tuple, error: str = ""):
         plugin = self.plugin
         self.title.setText(text(plugin.title, language))
         self.description.setText(text(plugin.description, language))
@@ -228,7 +228,7 @@ class ConnectionCard(QFrame):
         for widget in self.findChildren(QWidget):
             widget.setProperty("i18n_skip", True)
 
-    def render(self, state, language):
+    def update_card(self, state, language):
         identifier, _, title, users, field = self.connection
         self.name.setText(text(title, language))
         self.used.setText(ui("used_by", language, names=", ".join(text(PLUGIN_BY_ID[u].title, language) for u in users)))
@@ -507,12 +507,12 @@ class ExtensionsPage(QWidget):
         self.content_layout.addStretch()
         self._render_cards()
         for card in self.connection_cards:
-            card.render(self.state, language)
+            card.update_card(self.state, language)
         self._update_topic_buttons()
 
     def _render_cards(self):
         for plugin_id, card in self.cards.items():
-            card.render(self.state[plugin_id], self.language, self.theme_args, self.hotkey_errors.get(plugin_id, ""))
+            card.update_card(self.state[plugin_id], self.language, self.theme_args, self.hotkey_errors.get(plugin_id, ""))
         self.counter.setText(ui("enabled_count", self.language, n=enabled_count(self.state), total=len(PLUGINS)))
 
     def _update_topic_buttons(self):
@@ -632,7 +632,7 @@ class ExtensionsPage(QWidget):
         self.state = normalize_state(previous)
         self._render_cards()
         for card in self.connection_cards:
-            card.render(self.state, self.language)
+            card.update_card(self.state, self.language)
         view = self.settings_view
         if view is not None and hasattr(view, "save_failed"):
             entry = self.state.get(view.plugin.id, {})
@@ -642,7 +642,7 @@ class ExtensionsPage(QWidget):
         self.state = normalize_state(self.state)
         self._render_cards()
         for card in self.connection_cards:
-            card.render(self.state, self.language)
+            card.update_card(self.state, self.language)
         self.state_changed.emit(copy.deepcopy(self.state))
 
 

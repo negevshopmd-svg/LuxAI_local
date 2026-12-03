@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4l — ACTUALIZARE 2026-12-02
+LUXAI LOCAL 0.4.4m — ACTUALIZARE 2026-12-03
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4m: Corecturile auditului al optulea (25 de puncte). Înregistrările ședințelor nu se mai pierd
+dacă mutarea sau transcrierea eșuează; comenzile, cronometrele și istoricul clipboardului deteriorate
+sunt copiate deoparte în loc să fie suprascrise; comenzile programate ratate cât Jarvis era închis
+sunt anunțate; vocile se descarcă dintr-o versiune fixă și verificată. Extensia de browser: 1.12.1.
 
 0.4.4l: Cardurile din Extensii sunt mereu împărțite pe jumătate. Insula de stare se deschide acum cu
 Ctrl+Alt+J (Ctrl+Alt+I rămâne la Inserții rapide — înainte o aveau amândouă), „piesa următoare” din

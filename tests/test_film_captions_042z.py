@@ -98,7 +98,7 @@ class WordRevealTests(unittest.TestCase):
         bar.show_original = True
         bar.lines = [("When you call someone", "Когда вы звоните")]
         bar.reveal = {"When you call someone": (8, 5)}
-        bar.render()
+        bar.show_text()
         html = bar.text.text()
         self.assertIn("When you<span style='color:rgba(0,0,0,0);'> call someone</span>", html)
         self.assertIn("Когда<span style='color:rgba(0,0,0,0);'> вы звоните</span>", html)

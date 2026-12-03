@@ -300,9 +300,11 @@ def ensure_downloaded(directory: Path | None = None) -> bool:
     return installed(directory)
 
 
-def verified(directory: Path | None = None) -> bool:
+def damaged_files(directory: Path | None = None) -> list[str]:
+    """The model files that are missing or not exactly the pinned bytes."""
     import hashlib
     folder = model_dir(directory)
+    bad = []
     for name, expected in SHA256.items():
         digest = hashlib.sha256()
         try:
@@ -310,17 +312,33 @@ def verified(directory: Path | None = None) -> bool:
                 for block in iter(lambda: file.read(1 << 20), b""):
                     digest.update(block)
         except OSError:
-            return False
+            bad.append(name)
+            continue
         if digest.hexdigest() != expected:
-            return False
-    return True
+            bad.append(name)
+    return bad
+
+
+def verified(directory: Path | None = None) -> bool:
+    return not damaged_files(directory)
 
 
 def main() -> int:
     """``python -m luxai.offline_translate`` — run by Update.bat: install the translator once."""
     if installed():
-        print("Traducator offline: deja instalat.")
-        return 0
+        # audit 8 #20: present is not enough — a truncated file used to pass here and fail at the first
+        # translation. The pinned digests are checked; a damaged file is removed and downloaded again.
+        bad = damaged_files()
+        if not bad:
+            print("Traducator offline: deja instalat si verificat.")
+            return 0
+        print("Traducator offline: fisiere deteriorate (" + ", ".join(bad) + ") — le descarc din nou.", flush=True)
+        for name in bad:
+            try:
+                (model_dir() / name).unlink(missing_ok=True)
+            except OSError:
+                print("Traducator offline: nu pot sterge " + name + " (fisier blocat?).")
+                return 1
     print("Descarc traducatorul offline (NLLB, ~640 MB, o singura data)...", flush=True)
     events = os.environ.get("LUXAI_UI_EVENTS")  # the setup window shows the bytes
     stop = threading.Event()

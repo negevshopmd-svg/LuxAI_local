@@ -596,7 +596,7 @@ class CaptionBar(QWidget):
         close.setFont(font)
         close.clicked.connect(self.closed_by_user.emit)
         row.addWidget(close, 0, Qt.AlignmentFlag.AlignTop)
-        self.render()
+        self.show_text()
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -614,7 +614,7 @@ class CaptionBar(QWidget):
             self.max_lines = max(1, min(3, int(lines)))
         if show_original is not None:
             self.show_original = bool(show_original)
-        self.render()
+        self.show_text()
         self.update()
 
     def add_final(self, original: str, translation: str = "", pending: bool = False):
@@ -624,7 +624,7 @@ class CaptionBar(QWidget):
             translation = PENDING
         self.lines.append((original, translation))
         self.lines = self.lines[-KEEP_FINAL:]
-        self.render()
+        self.show_text()
 
     def correct_line(self, draft: str, precise: str, pending: bool = False) -> bool:
         """Hybrid: the precise text replaces its draft line (the translation follows when ``pending``)."""
@@ -637,7 +637,7 @@ class CaptionBar(QWidget):
                     self.lines[index] = (precise, old)
                 else:
                     self.lines[index] = (precise, PENDING if pending else "")
-                self.render()
+                self.show_text()
                 return True
         return False  # the line already scrolled away
 
@@ -651,7 +651,7 @@ class CaptionBar(QWidget):
             for line in lines:
                 self.lines.append((line, PENDING if pending else ""))
             self.lines = self.lines[-KEEP_FINAL:]
-            self.render()
+            self.show_text()
             return True
         first = None
         for index in range(len(self.lines) - len(drafts), -1, -1):
@@ -671,7 +671,7 @@ class CaptionBar(QWidget):
                 new.append((line, PENDING if pending else ""))
         self.lines[first:first + len(drafts)] = new
         self.lines = self.lines[-KEEP_FINAL:]
-        self.render()
+        self.show_text()
         return True
 
     def set_translation(self, original: str, translation: str):
@@ -687,14 +687,14 @@ class CaptionBar(QWidget):
             if self.lines[index][1] in ("", PENDING):
                 self.lines[index] = (original, translation)
                 break
-        self.render()
+        self.show_text()
 
     def set_partial(self, text: str, translation: str = ""):
         """The growing draft line; ``translation`` its draft translation (hybrid mode)."""
         if translation:  # the previous draft translation stays until a newer one arrives
             self.partial_translation = translation
         self.partial = text
-        self.render()
+        self.show_text()
 
     def visible_lines(self) -> list[tuple[str, str]]:
         shown = list(self.lines)
@@ -702,7 +702,7 @@ class CaptionBar(QWidget):
             shown.append((self.partial, self.partial_translation))
         return shown[-self.max_lines:]
 
-    def render(self):
+    def show_text(self):
         import html
         small = max(10, int(self.font_size * 0.8))
         blocks = []

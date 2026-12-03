@@ -101,9 +101,11 @@ class AdminModeTests(unittest.TestCase):
         self.assertIn('set /p ADMIN_TASK=<".luxai_data\\admin_task.txt"', bat)
         self.assertLess(bat.index('schtasks /Run /TN "%ADMIN_TASK%"'),
                         bat.index('start "" "%JARVIS_EXE%" "%~dp0launch_windows.py"'))
-        # 0.4.2r (audit #6): the task runs only when it belongs to this folder.
-        self.assertLess(bat.index("<WorkingDirectory>%HERE%</WorkingDirectory>"),
-                        bat.index('schtasks /Run /TN "%ADMIN_TASK%"'))
+        # 0.4.2r (audit #6): the task runs only when it belongs to this folder — checked by the same
+        # decoding test as the settings switch (audit 8 #22: a raw findstr missed paths with «&»).
+        self.assertLess(bat.index("task_belongs_here(sys.argv[1])"), bat.index('schtasks /Run /TN "%ADMIN_TASK%"'))
+        self.assertNotIn("findstr", bat)
+        self.assertTrue(all(ord(char) < 128 for char in bat))
 
 
 if __name__ == "__main__":

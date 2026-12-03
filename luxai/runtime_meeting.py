@@ -81,6 +81,9 @@ class MicTrack:
             self.stream = None
 
 
+DONE_MARK = "notes_written.txt"  # the notes exist; only audio that could not be moved is left here
+
+
 def recovered_session(folder: Path, model_provider, language) -> dict | None:
     """A recording that was not finished: its tracks, and a Transcriber that goes on where the text stopped."""
     sources = [source for source in ("system", "mic") if (folder / f"{source}.wav").exists()]
@@ -109,6 +112,16 @@ class MeetingMixin:
         self._meeting_tick.setInterval(500)
         self._meeting_tick.timeout.connect(self._tick_meeting)
         self._meeting_done.connect(self._on_meeting_done)
+        self._meeting_problem.connect(self._on_meeting_problem)
+        self._meeting_issue = None
+
+    def _on_meeting_problem(self, error: str):
+        """The PC sound cannot be captured (once per recording)."""
+        session = self._meeting
+        if session is None or session.get("pc_sound_reported"):
+            return
+        session["pc_sound_reported"] = True
+        self._notify(self._mw("no_pc_sound", error=error))
 
     # -- words --------------------------------------------------------------------------------------
     def _mw(self, key: str, **values) -> str:
@@ -131,6 +144,23 @@ class MeetingMixin:
                       "Nu a fost vorbire — nu s-a făcut rezumat."),
             "failed": ("Не удалось начать запись: {error}", "Could not start recording: {error}",
                        "Nu am putut porni înregistrarea: {error}"),
+            "not_heard": ("Не удалось расшифровать запись ({error}). Аудио сохранено в {folder} — конспект будет "
+                          "сделан при следующем запуске.",
+                          "Could not transcribe the recording ({error}). The audio is kept in {folder} — the notes "
+                          "will be made at the next start.",
+                          "Nu am putut transcrie înregistrarea ({error}). Sunetul e păstrat în {folder} — rezumatul "
+                          "se face la următoarea pornire."),
+            "partial": ("Конспект готов, но часть записи не распознана — аудио сохранено рядом: {name}",
+                        "The notes are ready, but part of the recording was not recognised — the audio is kept next "
+                        "to them: {name}",
+                        "Rezumatul e gata, dar o parte din înregistrare nu a fost recunoscută — sunetul e păstrat "
+                        "alături: {name}"),
+            "audio_left": ("Не удалось перенести аудио к конспекту ({error}) — оно осталось в {folder}.",
+                           "Could not move the audio next to the notes ({error}) — it stays in {folder}.",
+                           "Nu am putut muta sunetul lângă rezumat ({error}) — a rămas în {folder}."),
+            "no_pc_sound": ("Звук компьютера не записывается ({error}). Микрофон записывается дальше.",
+                            "The PC sound is not being recorded ({error}). The microphone goes on.",
+                            "Sunetul PC-ului nu se înregistrează ({error}). Microfonul continuă."),
             "off": ("Включите «Конспект видео и созвонов» в Расширениях.", "Turn on “Video and call notes” in Extensions.",
                     "Pornește „Rezumat video și apeluri” în Extensii."),
             "paused": ("Пауза", "Paused", "Pauză"),
@@ -180,7 +210,9 @@ class MeetingMixin:
                 writers[source] = mn.TrackWriter(folder / f"{source}.wav", clock)
             if "system" in writers:
                 from luxai.loopback_audio import LoopbackCapture
-                captures.append(LoopbackCapture(writers["system"].write).start())
+                # audit 8 #23: a refused PC-sound capture is reported at once, not found out after the meeting
+                captures.append(LoopbackCapture(writers["system"].write,
+                                                on_error=lambda text: self._meeting_problem.emit(str(text)[:120])).start())
             if "mic" in writers:
                 cfg = dict(getattr(self.host, "cfg", {}) or {})
                 captures.append(MicTrack(cfg, writers["mic"]).start())
@@ -260,9 +292,14 @@ class MeetingMixin:
     def _write_meeting_notes(self, session, seconds, settings, language, planner, agent) -> tuple[str, str]:
         transcriber = session["transcriber"]
         transcriber.finish()
-        lines = mn.drop_echo(mn.load_lines(session["folder"]) or transcriber.lines)
+        lines = mn.drop_echo(mn.merge_lines(mn.load_lines(session["folder"]), transcriber.lines))
         transcript = mn.transcript_text(lines, language, len(session["sources"]) > 1)
+        failed = list(getattr(transcriber, "failed", []))
         if not transcript.strip():
+            if failed:
+                # Not «no speech»: the model could not read it. The recording stays for the next start (audit 8 #09).
+                self._meeting_issue = ("not_heard", failed[0][2], str(session["folder"]))
+                return "", "not_heard"
             self._cleanup_meeting_folder(session, settings, keep=False)
             return "", "empty"
         notes, made_by = None, ""
@@ -291,7 +328,12 @@ class MeetingMixin:
         temporary = path.with_suffix(".md.tmp")
         temporary.write_text(text, encoding="utf-8")
         os.replace(temporary, path)  # a half-written file never takes the real name
-        self._cleanup_meeting_folder(session, settings, keep=bool(settings.get("keep_audio", False)), target=path)
+        left = self._cleanup_meeting_folder(session, settings, keep=bool(settings.get("keep_audio", False)) or bool(failed),
+                                            target=path)
+        if left:
+            self._meeting_issue = ("audio_left", left[1], left[0])
+        if failed:
+            return str(path), "partial"
         return str(path), "ok" if notes is not None else "plain"
 
     def _meeting_asker(self, who, planner, agent):
@@ -316,8 +358,10 @@ class MeetingMixin:
         return None
 
     def _cleanup_meeting_folder(self, session, settings, *, keep: bool, target: Path | None = None):
-        """The audio stays only when asked (moved next to the notes); the working folder always goes."""
+        """The audio stays only when asked (moved next to the notes); the working folder goes — unless a WAV
+        could not be moved: then it stays where it is, and (folder, error) is returned (audit 8 #01)."""
         folder = session["folder"]
+        problems = []
         if keep and target is not None:
             for source in session["sources"]:
                 wav = folder / f"{source}.wav"
@@ -325,20 +369,32 @@ class MeetingMixin:
                     suffix = {"mic": " — mic", "system": " — PC"}.get(source, "")
                     try:
                         shutil.move(str(wav), str(target.with_name(target.stem + suffix + ".wav")))
-                    except OSError:
-                        pass
+                    except OSError as error:
+                        problems.append(f"{wav.name}: {type(error).__name__}")
+        if problems:
+            try:  # the notes exist: the next start must not make them again from this folder
+                (folder / DONE_MARK).write_text(str(target), encoding="utf-8")
+            except OSError:
+                pass
+            return str(folder), "; ".join(problems)
         shutil.rmtree(folder, ignore_errors=True)
+        return None
 
     def _on_meeting_done(self, path: str, status: str):
         self._meeting_busy = False
-        if status == "empty":
-            self._notify(self._mw("empty"))
+        issue, self._meeting_issue = getattr(self, "_meeting_issue", None), None
+        if issue is not None:
+            self._notify(self._mw(issue[0], error=issue[1], folder=issue[2]))
+        if status in ("empty", "not_heard"):
+            if status == "empty":
+                self._notify(self._mw("empty"))
             return
         if not path:
             self._notify(self._mw("failed", error=status))
             return
         self._meeting_last_file = path
-        self._notify(self._mw("ready" if status == "ok" else "ready_plain", name=Path(path).name))
+        word = {"ok": "ready", "partial": "partial"}.get(status, "ready_plain")
+        self._notify(self._mw(word, name=Path(path).name))
         if self.settings("meeting_notes").get("open_after", True):
             try:
                 os.startfile(path)  # opens in the user's Markdown / text editor
@@ -353,7 +409,7 @@ class MeetingMixin:
         from luxai.command_registry import DATA_DIR
         base = Path(getattr(self, "meetings_dir", None) or DATA_DIR / "meetings")
         try:
-            left = sorted(path for path in base.iterdir() if path.is_dir())
+            left = sorted(path for path in base.iterdir() if path.is_dir() and not (path / DONE_MARK).exists())
         except OSError:
             return
         if not left:

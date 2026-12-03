@@ -22,8 +22,8 @@ class ShortcutDefaultsTests(unittest.TestCase):
         state = catalog.normalize_state({
             "status_island": {"enabled": True, "settings": {"hotkey": "ctrl+alt+i"}},
             "quick_inserts": {"enabled": True, "settings": {"hotkey": "ctrl+alt+i"}},
-            "media_keys": {"enabled": False, "settings": {"next": "ctrl+alt+n"}},
-            "meeting_notes": {"enabled": False, "settings": {"hotkey": "ctrl+alt+n"}},
+            "media_keys": {"enabled": True, "settings": {"next": "ctrl+alt+n"}},
+            "meeting_notes": {"enabled": True, "settings": {"hotkey": "ctrl+alt+n"}},
         })
         self.assertEqual(state["status_island"]["settings"]["hotkey"], "ctrl+alt+j")
         self.assertEqual(state["quick_inserts"]["settings"]["hotkey"], "ctrl+alt+i")
@@ -43,6 +43,11 @@ class ShortcutDefaultsTests(unittest.TestCase):
             "clipboard_history": {"enabled": True, "settings": {"hotkey": "ctrl+alt+j"}},
         })
         self.assertEqual(state["status_island"]["settings"]["hotkey"], "ctrl+alt+i")  # the new one is taken too
+        state = catalog.normalize_state({  # audit 8 #15: a plugin that is OFF uses no shortcut
+            "status_island": {"enabled": True, "settings": {"hotkey": "ctrl+alt+i"}},
+            "quick_inserts": {"enabled": False, "settings": {"hotkey": "ctrl+alt+i"}},
+        })
+        self.assertEqual(state["status_island"]["settings"]["hotkey"], "ctrl+alt+i")
 
 
 class GridTests(unittest.TestCase):
