@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
+
 from luxai import voices
 
 
@@ -41,8 +43,29 @@ class VoicePreparationTests(unittest.TestCase):
 
         self.voice = types.SimpleNamespace(synthesize_wav=mock.Mock(side_effect=synthesize))
         self.load = mock.Mock(return_value=self.voice)
-        self.audio = mock.MagicMock()
-        self.sounddevice = types.SimpleNamespace(play=mock.Mock(), wait=mock.Mock(), InputStream=mock.Mock())
+        self.audio = np.zeros(32, dtype=np.float32)
+        self.streams = []
+        streams = self.streams
+
+        class OutputStream:  # 0.4.4p: each reply has its own output stream (not the shared sd.play one)
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                streams.append(self)
+
+            def start(self):
+                self.kwargs["finished_callback"]()  # played at once
+
+            def stop(self):
+                pass
+
+            def abort(self):
+                pass
+
+            def close(self):
+                pass
+
+        self.sounddevice = types.SimpleNamespace(play=mock.Mock(), wait=mock.Mock(), InputStream=mock.Mock(),
+                                                 OutputStream=OutputStream, CallbackStop=Exception)
         self.soundfile = types.SimpleNamespace(read=mock.Mock(return_value=(self.audio, 16000)))
         self.modules = {
             "piper": types.SimpleNamespace(PiperVoice=types.SimpleNamespace(load=self.load)),
@@ -59,14 +82,14 @@ class VoicePreparationTests(unittest.TestCase):
         self.load.assert_called_once_with(str(self.model))
         self.assertEqual(self.calls, ["Ready."])
         self.sounddevice.play.assert_not_called()
-        self.sounddevice.wait.assert_not_called()
+        self.assertEqual(self.streams, [])
         self.sounddevice.InputStream.assert_not_called()
         self.soundfile.read.assert_not_called()
         self.assertTrue(self.manager.speak("First reply", language="en", cancel_token=token))
         self.load.assert_called_once_with(str(self.model))
         self.assertEqual(self.calls, ["Ready.", "First reply"])
-        self.sounddevice.play.assert_called_once()
-        self.sounddevice.wait.assert_called_once()
+        self.assertEqual(len(self.streams), 1)
+        self.sounddevice.play.assert_not_called()
 
     def test_repeated_prepare_does_not_repeat_model_load_or_first_inference(self):
         self.assertTrue(self.manager.prepare(self.settings))

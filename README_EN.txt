@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4o — UPDATE 2026-12-03
+LUXAI LOCAL (JARVIS) 0.4.4p — UPDATE 2026-12-03
+
+0.4.4p: Third re-check of the eighth audit. Piper voice and WAV replies each play on their own
+audio stream: a stopped reply no longer starts late. Stopping meeting notes still writes them when
+the disk refuses the WAV header; an untranscribed piece is not skipped when the disk is full;
+clipboard items with odd data are repaired and the original is kept in a copy.
 
 0.4.4o: Second re-check of the eighth audit. A clipboard history with a wrong structure is copied
 aside before saving; meeting pieces still to retry survive a crash; an audio device stuck while

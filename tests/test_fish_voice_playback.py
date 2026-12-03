@@ -51,7 +51,43 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.synthesize = self.patch(mock.patch.object(fish_tts, "synthesize", return_value=self.wav))
         self.samples = np.array([0.5, -0.5, 0.0], dtype=np.float32)
         self.soundfile = types.SimpleNamespace(read=mock.Mock(return_value=(self.samples, 24000)))
-        self.audio = types.SimpleNamespace(play=mock.Mock(), wait=mock.Mock(), stop=mock.Mock())
+        # 0.4.4p: a whole reply plays on its own OutputStream (``voices._ArrayPlayer``), not on sd.play.
+        self.played = []
+        self.on_playing = mock.Mock()
+        test = self
+
+        class CallbackStop(Exception):
+            pass
+
+        class OutputStream:
+            def __init__(self, **kwargs):
+                self.kwargs = kwargs
+                test.played.append(self)
+
+            def start(self):
+                def run():
+                    threading.Event().wait(0.05)
+                    test.on_playing()
+                    out = np.zeros((64, self.kwargs["channels"]), dtype=np.float32)
+                    try:
+                        while True:
+                            self.kwargs["callback"](out, 64, None, None)
+                    except CallbackStop:
+                        pass
+                    self.kwargs["finished_callback"]()
+                threading.Thread(target=run, daemon=True).start()
+
+            def stop(self):
+                pass
+
+            def abort(self):
+                pass
+
+            def close(self):
+                pass
+
+        self.audio = types.SimpleNamespace(play=mock.Mock(), wait=mock.Mock(), stop=mock.Mock(),
+                                           OutputStream=OutputStream, CallbackStop=CallbackStop)
         self.patch(mock.patch.dict(sys.modules, {"soundfile": self.soundfile, "sounddevice": self.audio}))
         voices.barge_in_ready.clear()
         voices.playback_active.clear()
@@ -78,7 +114,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         warm.assert_called_once_with()
         self.synthesize.assert_not_called()
         self.key.assert_not_called()
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assert_no_fallback()
 
     def test_streaming_playback_starts_before_download_finishes(self):
@@ -110,7 +146,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.assertEqual(sum(len(chunk) for chunk in written), len(pcm))
         self.assertEqual(np.frombuffer(written[0], dtype=np.int16)[0], 400)  # volume 40 %
         self.assertEqual(events[-2:], ["stop", "close"])
-        self.audio.play.assert_not_called()  # the old whole-file path was not needed
+        self.assertEqual(self.played, [])  # the old whole-file path was not needed
         self.assertFalse(voices.barge_in_ready.is_set())
 
     def test_stop_aborts_streaming_playback(self):
@@ -149,7 +185,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
             self.assertTrue(voices.barge_in_ready.is_set())
 
         self.synthesize.side_effect = synthesize
-        self.audio.wait.side_effect = wait
+        self.on_playing.side_effect = wait
         self.assertTrue(self.speak())
         self.key.assert_called_once_with("fish")
         args, kwargs = self.synthesize.call_args
@@ -160,10 +196,11 @@ class FishVoicePlaybackTests(unittest.TestCase):
         decode_args, decode_kwargs = self.soundfile.read.call_args
         self.assertEqual(decode_args[0].getvalue(), self.wav)
         self.assertEqual(decode_kwargs, {"dtype": "float32"})
-        samples, rate = self.audio.play.call_args.args
+        stream = self.played[0]
+        samples, rate = stream.kwargs["callback"].__self__.audio.reshape(-1), stream.kwargs["samplerate"]
         np.testing.assert_allclose(samples, self.samples * 0.4)
         self.assertEqual(rate, 24000)
-        self.audio.wait.assert_called_once()
+        self.on_playing.assert_called_once()
         self.assertFalse(voices.barge_in_ready.is_set())
         self.assert_no_fallback()
 
@@ -178,7 +215,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.windows.return_value = True
         self.assertTrue(self.speak())
         self.synthesize.assert_not_called()
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assertIn("key not configured", self.log.call_args_list[0].args[0])
         self.assert_local_fallback("fish_missing")
 
@@ -187,7 +224,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.windows.return_value = True
         self.assertTrue(self.speak())
         self.assertEqual(self.log.call_args_list[0].args[0], "Fish Audio synthesis failed (rate_limit).")
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assertFalse(voices.barge_in_ready.is_set())
         self.assert_local_fallback("fish_unavailable")
 
@@ -199,7 +236,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         for call in self.log.call_args_list:
             self.assertNotIn("private-fish-key", call.args[0])
             self.assertNotIn("Сэр", call.args[0])
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assert_local_fallback("fish_unavailable")
 
     def test_reply_cancelled_before_start_never_looks_up_a_key(self):
@@ -208,7 +245,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.assertFalse(self.manager.speak("Old reply", "en", token))
         self.key.assert_not_called()
         self.synthesize.assert_not_called()
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
 
     def test_stop_during_network_wait_prevents_a_late_success_from_playing(self):
         started = threading.Event()
@@ -239,7 +276,7 @@ class FishVoicePlaybackTests(unittest.TestCase):
         self.assertEqual(result, [False])
         self.assertEqual(observed_cancelled, [True])
         self.soundfile.read.assert_not_called()
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assertFalse(voices.barge_in_ready.is_set())
 
     def test_stop_after_decode_and_before_play_still_cancels_audio(self):
@@ -249,14 +286,20 @@ class FishVoicePlaybackTests(unittest.TestCase):
 
         self.soundfile.read.side_effect = decode
         self.assertFalse(self.speak())
-        self.audio.play.assert_not_called()
+        self.assertEqual(self.played, [])
         self.assertFalse(voices.barge_in_ready.is_set())
 
     def test_stopping_actual_playback_clears_both_speech_flags(self):
-        self.audio.wait.side_effect = voices.stop_speaking
+        self.on_playing.side_effect = voices.stop_speaking
         with mock.patch.object(voices, "_manager", self.manager):
             self.assertFalse(voices.speak("Stop this reply", language="en"))
-        self.audio.play.assert_called_once()
+        self.assertEqual(len(self.played), 1)
+        # stop_speaking runs on the playback thread here: its sd.stop() may come a moment after speak() returned
+        stopped = threading.Event()
+        for _ in range(100):
+            if self.audio.stop.call_count:
+                break
+            stopped.wait(0.02)
         self.audio.stop.assert_called_once()
         self.assertFalse(voices.playback_active.is_set())
         self.assertFalse(voices.barge_in_ready.is_set())

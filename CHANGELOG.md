@@ -1,3 +1,21 @@
+## 0.4.4p — Third re-check of the eighth audit (2026-12-03)
+
+The third re-check of 0.4.4o: 18 fixed, 4 partly, 1 open (08), 2 log observations. Fixed:
+- **09 (high)** meeting notes: the position moves past a failed piece only once `deferred.json` that brings it
+  back is on disk; when that write fails the piece stays where it is (tried again, and at the end at the latest),
+  so a crash can no longer skip it.
+- **19** clipboard history: `_normalize_item` repairs metadata of the wrong type on load (thumbnail / picture not
+  bytes, text «time», negative time, odd size, html / app not text, pinned not a bool) — such a row counts like
+  a dropped one, so the file is copied aside before the next save; a save that still meets odd data reports it
+  instead of breaking the save worker.
+- **23** `TrackWriter.close` never raises (a header that cannot be written is recorded in `write_error`, the file
+  is closed anyway) and Stop closes every track on its own (`_close_writers`): the notes are still written.
+- **13** Piper and WAV replies play on their OWN output stream (`_ArrayPlayer`) instead of sounddevice's shared
+  `sd.play` stream: opened and started on a helper thread for at most 5 s outside the cancel lock; a start that
+  finishes after the caller gave up closes its own stream (a cancelled reply is never heard); Stop aborts it
+  like the Fish stream; waiting is bounded by the audio length + 10 s. `_release_stream` shared with Fish.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8c_fixes_044p.py` (11).
+
 ## 0.4.4o — Second re-check of the eighth audit (2026-12-03)
 
 The second re-check of 0.4.4n: 17 fixed, 5 partly, 1 open, 2 log observations. Fixed:

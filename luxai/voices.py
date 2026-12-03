@@ -73,30 +73,145 @@ def stop_speaking() -> None:
     _run_bounded(sd.stop, 2.0, "JarvisSoundStop")
 
 
-PLAY_START_SECONDS = 5.0
+def _release_stream(stream, *, abort: bool, log, seconds: float = 3.0, what: str = "Playback") -> bool:
+    """Stop (or abort) and close an output stream on a helper thread, waiting at most ``seconds`` (a driver whose
+    abort()/close() never returns must not hold the caller). A release that does not finish is left to the helper."""
+    def work():
+        try:
+            if abort:
+                stream.abort()
+            else:
+                stream.stop()
+        except Exception:
+            pass
+        try:
+            stream.close()
+        except Exception:
+            pass
 
-
-def _start_play(audio, sample_rate, cancel_token) -> bool:
-    """sd.play OUTSIDE the cancel lock, for at most ``PLAY_START_SECONDS`` (audit 8 re-check 2 #13: it opened the
-    device while holding the lock, and stop_speaking() waited for a stuck driver). A stop that comes while the
-    device starts is seen right after and stops the sound. True when playback runs and may be waited for."""
-    import sounddevice as sd
-    if _was_cancelled(cancel_token):
-        return False
-    finished, error = _run_bounded(lambda: sd.play(audio, sample_rate), PLAY_START_SECONDS, "JarvisSoundPlay")
+    finished, _error = _run_bounded(work, seconds, "JarvisSoundRelease")
     if not finished:
-        VoiceManager._log("Playback: the audio device did not start in time — the reply is not played.")
+        log(f"{what}: the audio device did not let go of the stream — it is left to close in the background.")
+    return finished
+
+
+class _ArrayPlayer:
+    """One Piper / WAV reply played on its OWN output stream (audit 8 re-check 3 #13).
+
+    sd.play() used sounddevice's single shared stream: a start that finished late (after the caller gave up and
+    the user pressed Stop) still began the cancelled reply, and stopping it would have stopped the next one too.
+    Here the device is opened and started on a helper thread for at most ``OPEN_SECONDS``, outside the cancel
+    lock; a start that finishes after the caller gave up closes its own stream; a Stop during the start is seen
+    under the lock right after. ``stop_speaking`` aborts it like the Fish stream (``_active_stream``)."""
+
+    OPEN_SECONDS = 5.0
+    RELEASE_SECONDS = 3.0
+    WAIT_MARGIN_SECONDS = 10.0
+
+    def __init__(self, audio, sample_rate, cancel_token):
+        import numpy as np
+        data = np.asarray(audio, dtype=np.float32)
+        self.audio = data.reshape(-1, 1) if data.ndim == 1 else data
+        self.sample_rate = max(1, int(sample_rate))
+        self.cancel_token = cancel_token
+        self.position = 0
+        self.finished = threading.Event()
+        self._aborted = threading.Event()
+        self._stream = None
+
+    def _callback(self, outdata, frames, time_info, status):
+        import sounddevice as sd
+        chunk = self.audio[self.position:self.position + frames]
+        count = len(chunk)
+        outdata[:count] = chunk
+        outdata[count:] = 0
+        self.position += count
+        if count < frames or self._aborted.is_set():
+            raise sd.CallbackStop
+
+    def start(self) -> bool:
+        """True when the reply is playing (then ``wait`` and ``close``); False when it was stopped or the device
+        did not start in time (nothing plays later)."""
+        global _active_stream
+        import sounddevice as sd
+        if _was_cancelled(self.cancel_token):
+            return False
+        holder, guard = {}, threading.Lock()
+
+        def open_and_start():
+            stream = sd.OutputStream(samplerate=self.sample_rate, channels=int(self.audio.shape[1]), dtype="float32",
+                                     callback=self._callback, finished_callback=self.finished.set)
+            holder["stream"] = stream
+            stream.start()
+            with guard:
+                holder["started"] = True
+                given_up = holder.get("abandoned", False)
+            if given_up:  # the caller stopped waiting: this late start closes its own stream, nothing is heard
+                self._aborted.set()
+                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+
+        finished, error = _run_bounded(open_and_start, self.OPEN_SECONDS, "JarvisSoundOpen")
+        stream = holder.get("stream")
+        if not finished:
+            with guard:
+                holder["abandoned"] = True
+                started_late = holder.get("started", False)
+            if started_late:
+                self._aborted.set()
+                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            VoiceManager._log("Playback: the audio device did not start in time — the reply is not played.")
+            return False
+        if error is not None:
+            if stream is not None:
+                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            raise error
+        with _cancel_lock:
+            cancelled = self.cancel_token != _cancel_generation
+            if not cancelled:
+                self._stream = stream
+                _active_stream = self
+                barge_in_ready.set()
+        if cancelled:  # «stop» came while the device was starting
+            self._aborted.set()
+            _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            return False
+        return True
+
+    def wait(self) -> None:
+        """Until the sound has played (or Stop). Bounded by the length of the audio + a margin: a driver that
+        stops calling back never keeps the speech worker for ever."""
+        deadline = time.monotonic() + len(self.audio) / self.sample_rate + self.WAIT_MARGIN_SECONDS
+        while not self.finished.wait(0.1):
+            if self._aborted.is_set() or time.monotonic() > deadline:
+                break
+
+    def abort(self) -> None:
+        self._aborted.set()
+        self.finished.set()
+        self.close()
+
+    def close(self) -> None:
+        global _active_stream
+        with _cancel_lock:
+            if _active_stream is self:
+                _active_stream = None
+            stream, self._stream = self._stream, None
+        barge_in_ready.clear()
+        if stream is not None:
+            _release_stream(stream, abort=self._aborted.is_set() or not self.finished.is_set(),
+                            log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+
+
+def _play_array(audio, sample_rate, cancel_token) -> bool:
+    """Play a whole reply and wait for it. True when it played to the end without a Stop."""
+    player = _ArrayPlayer(audio, sample_rate, cancel_token)
+    if not player.start():
         return False
-    if error is not None:
-        raise error
-    with _cancel_lock:
-        cancelled = cancel_token != _cancel_generation
-        if not cancelled:
-            barge_in_ready.set()
-    if cancelled:
-        _run_bounded(sd.stop, 2.0, "JarvisSoundStop")
-        return False
-    return True
+    try:
+        player.wait()
+    finally:
+        player.close()
+    return not _was_cancelled(cancel_token)
 
 
 def _run_bounded(work, seconds: float, name: str) -> tuple[bool, BaseException | None]:
@@ -418,14 +533,7 @@ class VoiceManager:
         if _was_cancelled(cancel_token):
             return False
         volume = max(0.0, min(1.0, float(self.config.get("voice_volume", 80)) / 100))
-        import sounddevice as sd
-        if not _start_play(audio * volume, sample_rate, cancel_token):
-            return False
-        try:
-            sd.wait()
-        finally:
-            barge_in_ready.clear()
-        return not _was_cancelled(cancel_token)
+        return _play_array(audio * volume, sample_rate, cancel_token)
 
     def _prepare_fish(self) -> bool:
         """Warm everything the first Fish reply needs, without sending text.
@@ -646,14 +754,7 @@ class VoiceManager:
                     audio, sample_rate = sf.read(str(wav_path), dtype="float32")
                     if _was_cancelled(cancel_token):
                         return False
-                    import sounddevice as sd
-                    if not _start_play(audio * volume, sample_rate, cancel_token):
-                        return False
-                    try:
-                        sd.wait()
-                    finally:
-                        barge_in_ready.clear()
-                    return not _was_cancelled(cancel_token)
+                    return _play_array(audio * volume, sample_rate, cancel_token)
                 finally:
                     wav_path.unlink(missing_ok=True)
             except Exception as exc:
@@ -835,25 +936,8 @@ class _PCMStreamPlayer:
         """Stop (or abort) and close the device on a helper thread and wait at most ``RELEASE_SECONDS``
         (audit 8 re-check #13: a driver whose abort()/close() never returned kept the speech worker waiting for
         ever). A release that does not finish is left to the helper; the voice goes on with a new stream."""
-        def work():
-            try:
-                if abort:
-                    stream.abort()
-                else:
-                    stream.stop()
-            except Exception:
-                pass
-            try:
-                stream.close()
-            except Exception:
-                pass
-
-        finished, _error = _run_bounded(work, self.RELEASE_SECONDS, "JarvisFishRelease")
-        if not finished:
-            self.log("Fish Audio playback: the audio device did not let go of the stream — it is left to close "
-                     "in the background.")
-            return False
-        return True
+        return _release_stream(stream, abort=abort, log=self.log, seconds=self.RELEASE_SECONDS,
+                               what="Fish Audio playback")
 
 
 _manager = VoiceManager()

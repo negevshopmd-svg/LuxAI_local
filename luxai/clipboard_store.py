@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import re
 import sys
 import threading
@@ -210,6 +211,8 @@ class ClipboardHistory:
             if item is None:
                 dropped += 1
                 continue
+            if _normalize_item(item):
+                dropped += 1  # a field had to be repaired: the original is copied aside like a dropped row
             item["id"] = self._new_id()
             items.append(item)
         self.items = items
@@ -288,6 +291,44 @@ def _item_from(row) -> dict | None:
     if item["kind"] == "image" and not (isinstance(item.get("png"), bytes) and item["png"]):
         return None
     return item
+
+
+_TEXT_FIELDS = ("text", "html", "app")
+
+
+def _normalize_item(item: dict) -> bool:
+    """Repair the metadata of a loaded item in place (audit 8 re-check 3 #19: a numeric thumbnail or a text
+    «time» passed the load and raised TypeError later, in the merge on save or in the age filter — the save
+    then stopped and the session's copies were not written). True when something had to be changed."""
+    changed = False
+    for key in _TEXT_FIELDS:
+        if key in item and not isinstance(item[key], str):
+            item[key] = "" if key != "text" else str(item[key])
+            changed = True
+    for key in ("thumb", "png"):
+        if key in item and not isinstance(item[key], bytes):
+            if key == "png":
+                item.pop(key)  # a text item has no picture (an image without bytes was not accepted at all)
+            else:
+                item[key] = b""
+            changed = True
+    stamp = item.get("time")
+    if stamp is None:
+        item["time"] = time.time()  # no age saved: nothing is lost by giving it one
+    elif not isinstance(stamp, (int, float)) or isinstance(stamp, bool) or not math.isfinite(stamp) or stamp < 0:
+        item["time"] = time.time()  # unknown age: counted from now, never pruned as «very old» by mistake
+        changed = True
+    size = item.get("size")
+    if "size" in item and not (isinstance(size, list) and len(size) == 2
+                               and all(isinstance(value, int) and not isinstance(value, bool) and value >= 0
+                                       for value in size)):
+        item["size"] = [0, 0]
+        changed = True
+    for key in ("pinned", "truncated"):
+        if key in item and not isinstance(item[key], bool):
+            item[key] = bool(item[key]) if isinstance(item[key], (int, float)) else False
+            changed = True
+    return changed
 
 
 def history_file() -> Path:

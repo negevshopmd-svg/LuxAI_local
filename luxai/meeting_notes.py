@@ -101,12 +101,21 @@ class TrackWriter:
             self.paused_at = 0.0
 
     def close(self):
+        """Fix the header and close. Never raises (audit 8 re-check 3 #23: a disk error here left Stop half done —
+        no notes were written). A header that cannot be fixed is harmless: the readers use the file size."""
         with self._lock:
             if self._file.closed:
                 return
-            self._file.seek(0)
-            self._file.write(_wav_header(self.samples))
-            self._file.close()
+            try:
+                self._file.seek(0)
+                self._file.write(_wav_header(self.samples))
+            except (OSError, ValueError) as error:
+                self.write_error = f"{type(error).__name__}: {error}"[:120]
+            finally:
+                try:
+                    self._file.close()
+                except (OSError, ValueError) as error:  # the buffer could not be flushed; the file is closed anyway
+                    self.write_error = f"{type(error).__name__}: {error}"[:120]
 
 
 def read_samples(path: Path, start: int, count: int) -> np.ndarray:
@@ -308,6 +317,8 @@ class Transcriber:
                 path.unlink(missing_ok=True)
         except OSError:
             self.write_errors += 1
+            return False
+        return True
 
     def load_deferred(self):
         """Recovery: the pieces a crashed session still had to try again."""
@@ -353,7 +364,12 @@ class Transcriber:
                         self.failed.append((source, offset, error))
                     else:  # the recording goes on; this piece is tried once more at the end
                         self.deferred.append((source, self.done[source], self.done[source] + end))
-                        self._save_deferred()
+                        if not self._save_deferred():
+                            # audit 8 re-check 3 #09: the position moves past a failed piece only once the list
+                            # that brings it back is ON DISK — otherwise a crash now would skip it for good. The
+                            # piece stays where it is (tried again next time, and at the end at the latest).
+                            self.deferred.pop()
+                            return False
             self._retries[source] = 0
             self.done[source] += end
             return True

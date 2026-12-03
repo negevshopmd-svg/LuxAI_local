@@ -4033,6 +4033,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                                 time.sleep(0.2)
                 except OSError as error:  # reported, and the previous file stays as it was (audit #14)
                     self._clip_error(error)
+                except (TypeError, ValueError, AttributeError) as error:
+                    # an item that slipped through with odd data: reported, the previous file stays (re-check 3 #19)
+                    self._clip_error(error)
 
         if wait:
             self._finish_clip_saves_at_exit(work)

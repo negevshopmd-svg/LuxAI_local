@@ -101,6 +101,19 @@ def recovered_session(folder: Path, model_provider, language) -> dict | None:
     return {"folder": folder, "started": started, "sources": sources, "transcriber": transcriber}
 
 
+def _close_writers(session) -> None:
+    """Close every track on its own: one that fails (a disk error while fixing its header) never stops the others
+    nor the notes (audit 8 re-check 3 #23). The failure is kept in ``write_error`` and reported."""
+    for writer in session["writers"].values():
+        try:
+            writer.close()
+        except Exception as error:  # a writer that is not a TrackWriter (or a new kind of failure)
+            try:
+                writer.write_error = f"{type(error).__name__}: {error}"[:120]
+            except AttributeError:
+                pass
+
+
 class MeetingMixin:
     """Needs: self.host, settings/enabled/language helpers, _notify, the island (optional)."""
 
@@ -274,8 +287,7 @@ class MeetingMixin:
                 capture.stop()
             except Exception:
                 pass
-        for writer in session["writers"].values():
-            writer.close()
+        _close_writers(session)
         unheard = self._meeting_unheard(session)
         if unheard:
             self._notify(self._mw("no_audio", tracks=unheard))
@@ -548,8 +560,7 @@ class MeetingMixin:
                 capture.stop()
             except Exception:
                 pass
-        for writer in session["writers"].values():
-            writer.close()
+        _close_writers(session)
 
     def handle_meeting_request(self, text: str) -> str | None:
         import re

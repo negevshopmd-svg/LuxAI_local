@@ -314,27 +314,6 @@ class VoiceTests(unittest.TestCase):
         self.assertIsNone(player._stream)
         self.assertTrue(logs)
 
-    def test_13_stuck_sd_play(self):
-        from luxai import voices
-        release = threading.Event()
-        self.addCleanup(release.set)
-        with mock.patch("sounddevice.play", side_effect=lambda *a, **k: release.wait(30)), \
-                mock.patch.object(voices, "PLAY_START_SECONDS", 0.3), \
-                mock.patch.object(voices.VoiceManager, "_log"):
-            began = time.monotonic()
-            self.assertFalse(voices._start_play(np.zeros(10, dtype=np.float32), 16000, voices._cancel_token()))
-        self.assertLess(time.monotonic() - began, 2.0)
-
-    def test_13_a_stop_during_the_start_stops_the_sound(self):
-        from luxai import voices
-        token = voices._cancel_token()
-
-        def play(*args, **kwargs):
-            voices.stop_speaking()  # «stop» arrives while the device is starting
-        with mock.patch("sounddevice.play", side_effect=play), mock.patch("sounddevice.stop") as stop:
-            self.assertFalse(voices._start_play(np.zeros(10, dtype=np.float32), 16000, token))
-        self.assertGreaterEqual(stop.call_count, 1)
-
 
 class NativeLogTests(unittest.TestCase):
     def test_17_sessions_are_framed(self):
