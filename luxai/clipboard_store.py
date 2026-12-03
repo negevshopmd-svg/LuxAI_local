@@ -84,6 +84,7 @@ class ClipboardHistory:
     def __init__(self):
         self.items: list[dict] = []
         self._next = 1
+        self.dropped = 0  # saved rows that could not be read back (the last load)
 
     # -- adding --
     def _new_id(self) -> int:
@@ -197,18 +198,22 @@ class ClipboardHistory:
         return json.dumps({"version": 1, "items": rows}, ensure_ascii=False).encode("utf-8")
 
     def load_bytes(self, data: bytes) -> None:
+        """Raises ``DamagedHistory`` when the history has no list of items (audit 8 re-check 2 #19: an object
+        in place of the list was read as «empty» and replaced). Rows that are not valid items are skipped and
+        counted in ``dropped``: the caller keeps a copy of the file before a save replaces it."""
         payload = json.loads(data.decode("utf-8"))
-        items = []
+        if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
+            raise DamagedHistory("the saved history has no list of items")
+        items, dropped = [], 0
         for row in payload.get("items", []):
-            if not isinstance(row, dict) or row.get("kind") not in ("text", "image"):
+            item = _item_from(row)
+            if item is None:
+                dropped += 1
                 continue
-            item = dict(row)
-            for key in ("png", "thumb"):
-                if isinstance(item.get(key), str):
-                    item[key] = base64.b64decode(item[key])
             item["id"] = self._new_id()
             items.append(item)
         self.items = items
+        self.dropped = dropped
 
     def save(self, path: Path) -> bool:
         if sys.platform != "win32":
@@ -265,6 +270,24 @@ class ClipboardHistory:
 
 class DamagedHistory(ValueError):
     """The history file exists but cannot be read back."""
+
+
+def _item_from(row) -> dict | None:
+    """One saved row as an item, or None when it is not a valid one."""
+    if not isinstance(row, dict) or row.get("kind") not in ("text", "image") or not isinstance(row.get("key"), str):
+        return None
+    item = dict(row)
+    try:
+        for key in ("png", "thumb"):
+            if isinstance(item.get(key), str):
+                item[key] = base64.b64decode(item[key], validate=True)
+    except (ValueError, TypeError):
+        return None
+    if item["kind"] == "text" and not (isinstance(item.get("text"), str) and item["text"]):
+        return None
+    if item["kind"] == "image" and not (isinstance(item.get("png"), bytes) and item["png"]):
+        return None
+    return item
 
 
 def history_file() -> Path:

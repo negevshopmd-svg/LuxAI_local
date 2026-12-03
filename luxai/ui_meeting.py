@@ -43,7 +43,10 @@ class MeetingPill(QWidget):
                   "en": ("Pause", "Resume", "Stop and write the notes"),
                   "ro": ("Pauză", "Continuă", "Oprește și fă rezumatul")}
         self.labels = labels.get(language, labels["ru"])
-        self.connecting_label = {"ru": "Подключение", "en": "Connecting", "ro": "Conectare"}.get(language, "Подключение")
+        statuses = {"ru": {"connecting": "Подключение", "paused": "Пауза", "failed": "Нет звука"},
+                    "en": {"connecting": "Connecting", "paused": "Paused", "failed": "No sound"},
+                    "ro": {"connecting": "Conectare", "paused": "Pauză", "failed": "Fără sunet"}}
+        self.status_labels = statuses.get(language, statuses["ru"])
         tips = {"ru": {"system": "Звук ПК", "mic": "Микрофон", "on": "записывается", "wait": "подключение",
                        "fail": "не записывается"},
                 "en": {"system": "PC sound", "mic": "Microphone", "on": "recording", "wait": "connecting",
@@ -70,10 +73,19 @@ class MeetingPill(QWidget):
     TRACK_COLORS = {"on": "#30d158", "wait": "#8e8e93", "fail": "#ff453a"}
 
     @property
-    def connecting(self) -> bool:
-        """No track has confirmed it records yet (audit 8 re-check #23): «REC» is not shown before that."""
+    def status(self) -> str:
+        """What the label says: «paused», «failed» (no track records — all refused), «connecting» (no track has
+        confirmed it records yet) or «recording». Audit 8 re-checks #23: «REC» only while sound is really saved."""
+        if self.paused:
+            return "paused"
         states = {state for _source, state in self.tracks}
-        return not self.paused and "wait" in states and "on" not in states
+        if not states or "on" in states:
+            return "recording"
+        return "connecting" if "wait" in states else "failed"
+
+    @property
+    def connecting(self) -> bool:
+        return self.status == "connecting"
 
     # geometry
     def _pill(self) -> QRectF:
@@ -106,9 +118,9 @@ class MeetingPill(QWidget):
         painter.setBrush(QColor(14, 16, 21, 240))
         painter.drawRoundedRect(pill, HEIGHT / 2, HEIGHT / 2)
         center = QPointF(pill.left() + 22, pill.center().y())
-        connecting = self.connecting
-        if self.paused or connecting:
-            color = QColor("#ffd60a" if self.paused else "#8e8e93")
+        status = self.status
+        if status != "recording":
+            color = QColor({"paused": "#ffd60a", "connecting": "#8e8e93", "failed": "#ff453a"}[status])
             radius = 5.0
         else:
             color = QColor("#ff453a")
@@ -127,9 +139,9 @@ class MeetingPill(QWidget):
         font.setWeight(QFont.Weight.Bold)
         painter.setFont(font)
         painter.setPen(color)
-        label = self.connecting_label if connecting else "REC"
+        label = self.status_labels.get(status, "REC")
         painter.drawText(QRectF(pill.left() + 36, pill.top() + 5, 100, 14), Qt.AlignmentFlag.AlignLeft, label)
-        if not connecting and (len(self.tracks) > 1 or any(state != "on" for _source, state in self.tracks)):
+        if status != "connecting" and (len(self.tracks) > 1 or any(state != "on" for _source, state in self.tracks)):
             self._paint_tracks(painter, font, pill.left() + 36 + painter.fontMetrics().horizontalAdvance(label) + 6,
                                pill.top() + 5)
         font.setPixelSize(15)

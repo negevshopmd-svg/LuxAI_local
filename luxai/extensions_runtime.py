@@ -674,6 +674,20 @@ def _merge_saved_history(snapshot, path, keep: int, wanted):
     from luxai.clipboard_store import ClipboardHistory
     saved = ClipboardHistory()
     saved.load_checked(path)
+    if getattr(saved, "dropped", 0):
+        raise SkippedRows(saved)
+    _add_saved_items(snapshot, saved, keep, wanted)
+
+
+class SkippedRows(Exception):
+    """The saved history was read, but some of its rows could not be: the file is copied aside first."""
+
+    def __init__(self, saved):
+        super().__init__(f"{saved.dropped} saved clipboard rows could not be read")
+        self.saved = saved
+
+
+def _add_saved_items(snapshot, saved, keep: int, wanted):
     if wanted is None:
         return
     known = {item.get("key"): item for item in snapshot.items}
@@ -3997,6 +4011,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                         if check:
                             try:
                                 _merge_saved_history(snapshot, path, keep, wanted)
+                            except SkippedRows as skipped:  # the readable rows are kept, the file copied first
+                                _add_saved_items(snapshot, skipped.saved, keep, wanted)
+                                self._clip_damaged = True
                             except (DamagedHistory, MemoryError):
                                 self._clip_damaged = True
                         if getattr(self, "_clip_damaged", False):
@@ -4062,6 +4079,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             loaded = ClipboardHistory()
             try:
                 loaded.load_checked(path)
+                if loaded.dropped:  # some rows were not valid: the file is copied aside before the next save
+                    self._clip_damaged = True
+                    self._clip_error(ValueError(f"{loaded.dropped} saved clipboard rows could not be read"))
             except (OSError, ValueError, MemoryError) as error:
                 if isinstance(error, (DamagedHistory, MemoryError)):
                     self._clip_damaged = True  # copied aside by the next save, before it replaces the file

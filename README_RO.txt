@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4n — ACTUALIZARE 2026-12-03
+LUXAI LOCAL 0.4.4o — ACTUALIZARE 2026-12-03
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4o: A doua reverificare a auditului al optulea. Un istoric de clipboard cu structură greșită
+e copiat deoparte înainte de salvare; bucățile de ședință de reîncercat supraviețuiesc unei căderi;
+un dispozitiv audio blocat la pornire nu mai blochează butonul de oprire a vocii; banda REC arată
+separat „Pauză” și „Fără sunet”, iar o eroare de scriere pe disc e anunțată imediat.
 
 0.4.4n: Reverificarea auditului al optulea. Istoricul clipboardului nu se mai pierde la închiderea
 rapidă și nu mai e suprascris când fișierul e deteriorat; banda „● REC” arată „Conectare” până când

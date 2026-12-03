@@ -97,6 +97,7 @@ def recovered_session(folder: Path, model_provider, language) -> dict | None:
     for line in mn.load_lines(folder):
         if line.source in transcriber.done:
             transcriber.done[line.source] = max(transcriber.done[line.source], int(line.end * mn.RATE))
+    transcriber.load_deferred()  # pieces before the last saved line that still had to be tried again
     return {"folder": folder, "started": started, "sources": sources, "transcriber": transcriber}
 
 
@@ -164,6 +165,9 @@ class MeetingMixin:
             "no_audio": ("Не записалось: {tracks} — звук так и не поступил.",
                          "Not recorded: {tracks} — no sound arrived at all.",
                          "Nu s-a înregistrat: {tracks} — nu a sosit deloc sunet."),
+            "disk_error": ("Звук не сохранился на диск: {tracks}. Проверьте свободное место.",
+                           "The sound could not be saved to disk: {tracks}. Check the free space.",
+                           "Sunetul nu s-a putut salva pe disc: {tracks}. Verifică spațiul liber."),
             "track_system": ("звук компьютера", "the PC sound", "sunetul PC-ului"),
             "track_mic": ("микрофон", "the microphone", "microfonul"),
             "off": ("Включите «Конспект видео и созвонов» в Расширениях.", "Turn on “Video and call notes” in Extensions.",
@@ -275,6 +279,9 @@ class MeetingMixin:
         unheard = self._meeting_unheard(session)
         if unheard:
             self._notify(self._mw("no_audio", tracks=unheard))
+        write_errors = self._meeting_write_errors(session)
+        if write_errors and not session.get("disk_reported"):
+            self._notify(self._mw("disk_error", tracks=write_errors))
         seconds = max(writer.samples for writer in session["writers"].values()) / mn.RATE if session["writers"] else 0.0
         self._meeting_busy = True
         settings = dict(self.settings("meeting_notes"))
@@ -477,6 +484,11 @@ class MeetingMixin:
         if self.meeting_seconds() >= mn.MAX_HOURS * 3600:
             self.stop_meeting()
             return
+        if not session.get("disk_reported"):
+            write_errors = self._meeting_write_errors(session)
+            if write_errors:  # told while recording, once — not only when the meeting is over
+                session["disk_reported"] = True
+                self._notify(self._mw("disk_error", tracks=write_errors))
         if self._meeting_pill is not None:
             level = max((float(getattr(w, "last_level", 0.0)) for w in session["writers"].values()), default=0.0)
             self._meeting_pill.set_state(mn.stamp(self.meeting_seconds()), session["paused"], level,
@@ -491,8 +503,11 @@ class MeetingMixin:
         tracks = []
         for source in session["sources"]:
             writer = session["writers"].get(source)
+            written = getattr(writer, "ever_written", bool(getattr(writer, "last_write", 0.0)))
             last = float(getattr(writer, "last_write", 0.0) or 0.0)
-            if last and (session["paused"] or now - last <= self.TRACK_SILENT_SECONDS):
+            if getattr(writer, "write_error", ""):
+                state = "fail"  # the disk refused the sound (audit 8 re-check 2 #23)
+            elif written and (session["paused"] or now - last <= self.TRACK_SILENT_SECONDS):
                 state = "on"
             elif source == "system" and session.get("pc_sound_reported"):
                 state = "fail"
@@ -502,17 +517,22 @@ class MeetingMixin:
         return tracks
 
     def _meeting_unheard(self, session) -> str:
-        """At stop: the tracks that never received a single chunk and were not reported yet (a very quick stop
-        used to end without any warning)."""
+        """At stop: the tracks that never saved a single chunk and were not reported yet (a very quick stop used
+        to end without any warning; a disk that refused every write counted as recording)."""
         names = []
         for source in session["sources"]:
             writer = session["writers"].get(source)
-            if getattr(writer, "last_write", 1.0):
+            if getattr(writer, "ever_written", bool(getattr(writer, "last_write", 1.0))):
                 continue
             if source == "system" and session.get("pc_sound_reported"):
                 continue
             names.append(self._mw("track_" + source))
         return ", ".join(names)
+
+    def _meeting_write_errors(self, session) -> str:
+        """At stop: tracks whose LAST write failed (the disk is full or the file is gone)."""
+        return ", ".join(f"{self._mw('track_' + source)} ({writer.write_error})"
+                         for source, writer in session["writers"].items() if getattr(writer, "write_error", ""))
 
     def _meeting_on_exit(self):
         """Jarvis closes during a recording: the tracks are closed properly and the folder stays, so the notes

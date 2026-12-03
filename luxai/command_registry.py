@@ -318,58 +318,79 @@ class CommandRegistry:
         data = self._read_data()
         if data is None:
             return
-        # audit 8 re-check #18: a readable file whose records are partly invalid (``commands`` an object, a command
-        # that fails the checks) loses them with the next save — the file is copied aside first (``_persist``).
-        dropped = 0
+        # audit 8 re-check #18: anything of a readable file that is not taken over as it is (a field of the wrong
+        # type, a command or a name that fails the checks, more than the limit, a duplicate) would be gone after
+        # the next save — the file is copied aside first (``_persist``). Every category counts.
         try:
-            builtin_ids = {item["id"] for item in BUILTINS}
-            for field in ("disabled_builtins", "deleted_builtins"):
-                values = data.get(field, [])
-                if isinstance(values, list):
-                    setattr(self, field, {x for x in values if isinstance(x, str) and x in builtin_ids})
-                else:
-                    dropped += 1
-            overrides = data.get("builtin_overrides", {})
-            if not isinstance(overrides, dict):
-                dropped += 1
-                overrides = {}
-            for identifier, raw in overrides.items():
-                if identifier not in builtin_ids or not isinstance(raw, dict) or raw.get("id") != identifier:
-                    continue
-                try:
-                    self.builtin_overrides[identifier] = checked_command(raw, builtin=True)
-                except (ValueError, TypeError):
-                    dropped += 1
-            for kind in ("folders", "collections"):
-                names = data.get(kind, [])
-                if isinstance(names, list):
-                    self.groups[kind] = [name for name in names[:100]
-                                         if isinstance(name, str) and name.strip()
-                                         and len(name) <= 60 and not any(ord(c) < 32 for c in name)]
-                agent_data = data.get("agent_groups", {})
-                names = agent_data.get(kind, []) if isinstance(agent_data, dict) else []
-                if isinstance(names, list):
-                    self.agent_groups[kind] = [name for name in names[:100]
-                                               if isinstance(name, str) and name.strip()
-                                               and len(name) <= 60 and not any(ord(c) < 32 for c in name)]
-            records = data.get("commands", [])
-            if not isinstance(records, list):
-                dropped += 1
-                records = []
-            dropped += max(0, len(records) - MAX_USER_COMMANDS)
-            seen = set()
-            for item in records[:MAX_USER_COMMANDS]:
-                try:
-                    validated = checked_command(item)
-                    if validated["id"].startswith("built_") or validated["id"] in seen:
-                        continue
-                    self.custom.append(validated)
-                    seen.add(validated["id"])
-                except (ValueError, TypeError):
-                    dropped += 1
-        except (OSError, ValueError, TypeError):
-            dropped += 1
+            dropped = self._load_builtin_state(data) + self._load_groups(data) + self._load_commands(data)
+        except (OSError, ValueError, TypeError, AttributeError):
+            dropped = 1
         self._copy_first = dropped > 0
+
+    def _load_builtin_state(self, data: dict) -> int:
+        dropped = 0
+        builtin_ids = {item["id"] for item in BUILTINS}
+        for field in ("disabled_builtins", "deleted_builtins"):
+            values = data.get(field, [])
+            if not isinstance(values, list):
+                dropped += 1
+                continue
+            kept = {x for x in values if isinstance(x, str) and x in builtin_ids}
+            dropped += len(values) - len(kept)
+            setattr(self, field, kept)
+        overrides = data.get("builtin_overrides", {})
+        if not isinstance(overrides, dict):
+            return dropped + 1
+        for identifier, raw in overrides.items():
+            if identifier not in builtin_ids or not isinstance(raw, dict) or raw.get("id") != identifier:
+                dropped += 1
+                continue
+            try:
+                self.builtin_overrides[identifier] = checked_command(raw, builtin=True)
+            except (ValueError, TypeError):
+                dropped += 1
+        return dropped
+
+    @staticmethod
+    def _clean_names(names) -> tuple[list, int]:
+        """(valid group names, how many were dropped)."""
+        if not isinstance(names, list):
+            return [], 1
+        kept = [name for name in names[:100] if isinstance(name, str) and name.strip()
+                and len(name) <= 60 and not any(ord(c) < 32 for c in name)]
+        return kept, len(names) - len(kept)
+
+    def _load_groups(self, data: dict) -> int:
+        dropped = 0
+        agent_data = data.get("agent_groups", {})
+        if not isinstance(agent_data, dict):
+            dropped += 1
+            agent_data = {}
+        for kind in ("folders", "collections"):
+            self.groups[kind], lost = self._clean_names(data.get(kind, []))
+            dropped += lost
+            self.agent_groups[kind], lost = self._clean_names(agent_data.get(kind, []))
+            dropped += lost
+        return dropped
+
+    def _load_commands(self, data: dict) -> int:
+        records = data.get("commands", [])
+        if not isinstance(records, list):
+            return 1
+        dropped = max(0, len(records) - MAX_USER_COMMANDS)
+        seen = set()
+        for item in records[:MAX_USER_COMMANDS]:
+            try:
+                validated = checked_command(item)
+            except (ValueError, TypeError):
+                dropped += 1
+                continue
+            if validated["id"].startswith("built_") or validated["id"] in seen:
+                dropped += 1
+                continue
+            self.custom.append(validated)
+            seen.add(validated["id"])
+        return dropped
 
     def _read_data(self) -> dict | None:
         """The stored library, or None. A file that exists but is damaged is copied aside first; one that could

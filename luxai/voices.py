@@ -64,12 +64,56 @@ def stop_speaking() -> None:
             process.terminate()
         except OSError:
             pass
-    # sd.stop releases sd.wait() without terminating the audio thread.
+    # sd.stop releases sd.wait() without terminating the audio thread. Bounded (audit 8 re-check 2 #13): this
+    # runs on the UI thread («stop speaking» button), and a driver that does not answer must not freeze it.
     try:
         import sounddevice as sd
-        sd.stop()
-    except (ImportError, RuntimeError, OSError):
-        pass
+    except ImportError:
+        return
+    _run_bounded(sd.stop, 2.0, "JarvisSoundStop")
+
+
+PLAY_START_SECONDS = 5.0
+
+
+def _start_play(audio, sample_rate, cancel_token) -> bool:
+    """sd.play OUTSIDE the cancel lock, for at most ``PLAY_START_SECONDS`` (audit 8 re-check 2 #13: it opened the
+    device while holding the lock, and stop_speaking() waited for a stuck driver). A stop that comes while the
+    device starts is seen right after and stops the sound. True when playback runs and may be waited for."""
+    import sounddevice as sd
+    if _was_cancelled(cancel_token):
+        return False
+    finished, error = _run_bounded(lambda: sd.play(audio, sample_rate), PLAY_START_SECONDS, "JarvisSoundPlay")
+    if not finished:
+        VoiceManager._log("Playback: the audio device did not start in time — the reply is not played.")
+        return False
+    if error is not None:
+        raise error
+    with _cancel_lock:
+        cancelled = cancel_token != _cancel_generation
+        if not cancelled:
+            barge_in_ready.set()
+    if cancelled:
+        _run_bounded(sd.stop, 2.0, "JarvisSoundStop")
+        return False
+    return True
+
+
+def _run_bounded(work, seconds: float, name: str) -> tuple[bool, BaseException | None]:
+    """Call ``work`` on a helper thread and wait at most ``seconds``: (finished?, its exception or None).
+    Calls into an audio driver go through this — one that never returns leaves only the helper waiting."""
+    box = {}
+
+    def run():
+        try:
+            work()
+        except BaseException as error:  # handed back to the caller
+            box["error"] = error
+
+    helper = threading.Thread(target=run, daemon=True, name=name)
+    helper.start()
+    helper.join(seconds)
+    return not helper.is_alive(), box.get("error")
 
 
 
@@ -375,11 +419,8 @@ class VoiceManager:
             return False
         volume = max(0.0, min(1.0, float(self.config.get("voice_volume", 80)) / 100))
         import sounddevice as sd
-        with _cancel_lock:
-            if cancel_token != _cancel_generation:
-                return False
-            sd.play(audio * volume, sample_rate)
-            barge_in_ready.set()
+        if not _start_play(audio * volume, sample_rate, cancel_token):
+            return False
         try:
             sd.wait()
         finally:
@@ -606,11 +647,8 @@ class VoiceManager:
                     if _was_cancelled(cancel_token):
                         return False
                     import sounddevice as sd
-                    with _cancel_lock:
-                        if cancel_token != _cancel_generation:
-                            return False
-                        sd.play(audio * volume, sample_rate)
-                        barge_in_ready.set()
+                    if not _start_play(audio * volume, sample_rate, cancel_token):
+                        return False
                     try:
                         sd.wait()
                     finally:
@@ -670,19 +708,54 @@ class _PCMStreamPlayer:
         else:
             self._queue.put(chunk)
 
+    OPEN_SECONDS = 5.0
+
     def _start(self):
+        """Open and start the device OUTSIDE the cancel lock and for at most ``OPEN_SECONDS`` (audit 8 re-check 2
+        #13: start() used to run while holding the lock, so a driver stuck there froze stop_speaking() too)."""
         global _active_stream
         import sounddevice as sd
-        self._stream = sd.RawOutputStream(samplerate=self.sample_rate, channels=1, dtype="int16")
+        if _was_cancelled(self.cancel_token):
+            self._aborted.set()
+            return
+        holder, guard = {}, threading.Lock()
+
+        def open_and_start():
+            stream = sd.RawOutputStream(samplerate=self.sample_rate, channels=1, dtype="int16")
+            holder["stream"] = stream
+            stream.start()
+            with guard:
+                holder["started"] = True
+                given_up = holder.get("abandoned", False)
+            if given_up:  # the caller stopped waiting before the start: nobody else closes it
+                self._release(stream, abort=True)
+
+        finished, error = _run_bounded(open_and_start, self.OPEN_SECONDS, "JarvisFishOpen")
+        stream = holder.get("stream")
+        if not finished:
+            with guard:
+                holder["abandoned"] = True
+                started_late = holder.get("started", False)
+            if started_late:  # started just after the wait ended: released here
+                self._release(stream, abort=True)
+            self._aborted.set()
+            self.log("Fish Audio playback: the audio device did not start within "
+                     f"{self.OPEN_SECONDS:.0f} s — this reply is not played.")
+            return
+        if error is not None:
+            if stream is not None:
+                self._release(stream, abort=True)
+            raise error
         with _cancel_lock:
-            if self.cancel_token != _cancel_generation:
-                self._stream.close()
-                self._stream = None
-                self._aborted.set()
-                return
-            _active_stream = self
-            self._stream.start()
-            barge_in_ready.set()
+            cancelled = self.cancel_token != _cancel_generation
+            if not cancelled:
+                self._stream = stream
+                _active_stream = self
+                barge_in_ready.set()
+        if cancelled:  # «stop» came while the device was starting
+            self._aborted.set()
+            self._release(stream, abort=True)
+            return
         self._queue.put(bytes(self._pending))
         self._pending = bytearray()
         self._thread = threading.Thread(target=self._play, daemon=True, name="JarvisFishStream")
@@ -775,10 +848,8 @@ class _PCMStreamPlayer:
             except Exception:
                 pass
 
-        helper = threading.Thread(target=work, daemon=True, name="JarvisFishRelease")
-        helper.start()
-        helper.join(self.RELEASE_SECONDS)
-        if helper.is_alive():
+        finished, _error = _run_bounded(work, self.RELEASE_SECONDS, "JarvisFishRelease")
+        if not finished:
             self.log("Fish Audio playback: the audio device did not let go of the stream — it is left to close "
                      "in the background.")
             return False

@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4n — UPDATE 2026-12-03
+LUXAI LOCAL (JARVIS) 0.4.4o — UPDATE 2026-12-03
+
+0.4.4o: Second re-check of the eighth audit. A clipboard history with a wrong structure is copied
+aside before saving; meeting pieces still to retry survive a crash; an audio device stuck while
+starting no longer blocks the stop-voice button; the REC pill shows «Paused» and «No sound»
+separately, and a disk write error is reported at once.
 
 0.4.4n: Re-check of the eighth audit. The clipboard history is no longer lost on a quick close nor
 overwritten when its file is damaged; the «● REC» pill says «Connecting» until sound is really

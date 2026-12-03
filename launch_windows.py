@@ -25,9 +25,43 @@ def enable_native_crash_log():
     global _native_log_handle
     try:
         NATIVE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if NATIVE_LOG.stat().st_size > 2 * 1024 * 1024:  # kept bounded: the older half goes to .old
+                os.replace(NATIVE_LOG, NATIVE_LOG.with_suffix(".log.old"))
+        except OSError:
+            pass
         _native_log_handle = NATIVE_LOG.open("a", encoding="utf-8")
+        _mark_native_log("started")
         faulthandler.enable(file=_native_log_handle, all_threads=True)
+        import atexit
+        atexit.register(_mark_native_log, "closed normally")
     except (OSError, RuntimeError, ValueError):
+        pass
+
+
+# Audit 8 re-check 2 #17: faulthandler also writes COM/RPC exceptions that Windows HANDLES (0x800706BA «RPC
+# server unavailable», 0x800706BE «remote call failed» — a media or audio service went away) as «Windows fatal
+# exception», although Jarvis goes on. Each session is now framed: a session that has «started» but no «closed
+# normally» line really ended abnormally; entries inside a session that closed normally were not crashes.
+HANDLED_RPC_CODES = ("0x800706ba", "0x800706be")
+
+
+def _mark_native_log(event: str) -> None:
+    handle = _native_log_handle
+    if handle is None:
+        return
+    try:
+        version = (ROOT / "version.txt").read_text(encoding="utf-8").strip()[:20]
+    except OSError:
+        version = "?"
+    try:
+        handle.write(f"=== Jarvis {version} pid {os.getpid()} {event} "
+                     f"{datetime.datetime.now().isoformat(timespec='seconds')} ===\n")
+        if event == "started":
+            handle.write(f"    (lines with {' / '.join(HANDLED_RPC_CODES)} are COM/RPC errors Windows handled, "
+                         "not crashes)\n")
+        handle.flush()
+    except (OSError, ValueError):
         pass
 
 

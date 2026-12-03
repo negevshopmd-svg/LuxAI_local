@@ -1,3 +1,28 @@
+## 0.4.4o — Second re-check of the eighth audit (2026-12-03)
+
+The second re-check of 0.4.4n: 17 fixed, 5 partly, 1 open, 2 log observations. Fixed:
+- **19 (high)** clipboard history that decrypts but has the wrong structure: `load_bytes` raises
+  `DamagedHistory` when `items` is not a list; rows that are not valid items (no key, unknown kind, empty text,
+  bad Base64) are counted in `dropped` — the valid ones are kept and the file is copied aside before the next
+  save replaces it (also when it is read again by a save during the start-up load: `SkippedRows`).
+- **09 (high)** meeting notes: the pieces to try again are written to `deferred.json` next to the tracks, and a
+  recording recovered after a crash reads them back (recovery starts after the last saved line, so a piece
+  before it was skipped). A piece that cannot be read back in full is recorded as failed («unreadable»).
+- **18** commands.json: every filtered category counts for the copy — folders / collections / agent groups of
+  the wrong type or with invalid names, overrides of unknown built-ins, unknown ids in the disabled / deleted
+  lists, duplicates. `reload` split into `_load_builtin_state` / `_load_groups` / `_load_commands`.
+- **13** the audio device is opened and started OUTSIDE the cancel lock and for at most 5 s (Fish stream:
+  `_PCMStreamPlayer._start`; Piper / WAV: `_start_play`); a «stop» during the start stops the sound right
+  after; `stop_speaking` waits for `sd.stop` at most 2 s (`_run_bounded`).
+- **23** the pill shows «Paused» and «No sound» (every track refused) separately from «Connecting» / «REC»; a
+  track counts as recording only after its sound is in the file — a disk that refuses the writes marks the
+  track as failed and the user is told at once («The sound could not be saved to disk…»).
+- **17** `logs/fatal_error.log`: the six new entries are 0x800706BA / 0x800706BE — COM/RPC errors that Windows
+  handled (Jarvis went on, the next entries show the same threads), written by faulthandler as «fatal». Each
+  session is now framed with «started» / «closed normally» lines (a session without the second line really
+  ended abnormally); the file is rotated to `.log.old` above 2 MB.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8b_fixes_044o.py` (17).
+
 ## 0.4.4n — Re-check of the eighth audit (2026-12-03)
 
 The re-check of 0.4.4m found 7 of the 25 fixes incomplete and 2 still open. Fixed:

@@ -61,6 +61,8 @@ class TrackWriter:
         self.paused_total = 0.0
         self.last_level = 0.0
         self.last_write = 0.0  # clock() of the last chunk: the pill shows «connecting» until the first one
+        self.write_error = ""  # the last write that failed (cleared by the next one that works)
+        self.ever_written = False
 
     def write(self, chunk: np.ndarray):
         """A float32 16 kHz mono chunk; silence is added first when the source was quiet (no packets)."""
@@ -70,18 +72,25 @@ class TrackWriter:
         with self._lock:
             if self._file.closed or self.samples >= RATE * 3600 * MAX_HOURS:
                 return
-            self.last_write = self.clock()
             expected_end = int((self.clock() - self.started - self.paused_total) * RATE)
             gap = expected_end - len(chunk) - self.samples
-            if gap > RATE // 2:  # more than half a second missing: the source was silent
-                self._file.write(np.zeros(min(gap, RATE * 600), dtype=np.int16).tobytes())
-                self.samples += min(gap, RATE * 600)
+            pcm = (np.clip(chunk, -1.0, 1.0) * 32767).astype(np.int16)
+            try:
+                if gap > RATE // 2:  # more than half a second missing: the source was silent
+                    self._file.write(np.zeros(min(gap, RATE * 600), dtype=np.int16).tobytes())
+                    self.samples += min(gap, RATE * 600)
+                self._file.write(pcm.tobytes())
+                self._file.flush()
+            except (OSError, ValueError) as error:
+                # audit 8 re-check 2 #23: a disk that refuses the audio is a failed track, not a recording one
+                self.write_error = f"{type(error).__name__}: {error}"[:120]
+                return
+            self.samples += len(pcm)
             if len(chunk):
                 self.last_level = float(np.sqrt(np.mean(np.square(chunk))))
-            pcm = (np.clip(chunk, -1.0, 1.0) * 32767).astype(np.int16)
-            self._file.write(pcm.tobytes())
-            self._file.flush()
-            self.samples += len(pcm)
+            self.last_write = self.clock()  # only after the sound is really in the file
+            self.ever_written = True
+            self.write_error = ""
 
     def pause(self):
         self.paused_at = self.clock()
@@ -211,6 +220,9 @@ def transcript_text(lines: list[Line], language: str, two_sources: bool) -> str:
 
 # --- transcribing as it goes --------------------------------------------------------------------------
 
+DEFERRED_FILE = "deferred.json"  # pieces to try again at the end (kept for a recovery after a crash)
+
+
 class Transcriber:
     """Reads the tracks while they grow and transcribes finished pieces; ``finish()`` does the rest."""
 
@@ -271,13 +283,48 @@ class Transcriber:
         a model that started late used to lose those pieces for good). Still failing → recorded as missing."""
         if not self.deferred:
             return False
-        source, start, end = self.deferred.pop(0)
+        source, start, end = self.deferred[0]
         piece = read_samples(self.folder / f"{source}.wav", start, end - start)
-        if len(piece):
+        if len(piece) < end - start:
+            # audit 8 re-check 2 #09: a piece that cannot be read back is missing, not done
+            error = "unreadable"
+        else:
             error = self._transcribe(piece, start / RATE, source)
-            if error is not None:
-                self.failed.append((source, start / RATE, error))
+        if error is not None:
+            self.failed.append((source, start / RATE, error))
+        self.deferred.pop(0)
+        self._save_deferred()
         return True
+
+    def _save_deferred(self):
+        """The pieces still to try again are kept next to the tracks: a recording recovered after a crash goes
+        on from the last saved line, so without this file a piece before that line was skipped for good."""
+        path = self.folder / DEFERRED_FILE
+        try:
+            if self.deferred:
+                from luxai.atomic_io import atomic_write_text
+                atomic_write_text(path, json.dumps([list(piece) for piece in self.deferred]))
+            else:
+                path.unlink(missing_ok=True)
+        except OSError:
+            self.write_errors += 1
+
+    def load_deferred(self):
+        """Recovery: the pieces a crashed session still had to try again."""
+        try:
+            rows = json.loads((self.folder / DEFERRED_FILE).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return
+        except (OSError, ValueError) as error:
+            self.failed.append(("", 0.0, f"deferred list: {type(error).__name__}"))
+            return
+        for row in rows if isinstance(rows, list) else []:
+            try:
+                source, start, end = str(row[0]), int(row[1]), int(row[2])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if source in self.done and 0 <= start < end:
+                self.deferred.append((source, start, end))
 
     def step(self, final: bool = False) -> bool:
         """One piece of the source that is most behind. False when nothing was ready."""
@@ -306,6 +353,7 @@ class Transcriber:
                         self.failed.append((source, offset, error))
                     else:  # the recording goes on; this piece is tried once more at the end
                         self.deferred.append((source, self.done[source], self.done[source] + end))
+                        self._save_deferred()
             self._retries[source] = 0
             self.done[source] += end
             return True
