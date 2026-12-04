@@ -43,7 +43,7 @@ class MeetingTests(unittest.TestCase):
         from luxai import meeting_notes as mn
         transcriber = mn.Transcriber(temp_dir(self), ["mic"], lambda: model, "ru")
         audio = np.ones(int(mn.RATE * 5), dtype=np.float32)
-        patches = (mock.patch.object(mn, "available_samples", side_effect=lambda path: len(audio)),
+        patches = (mock.patch.object(mn, "track_samples", side_effect=lambda path: len(audio)),
                    mock.patch.object(mn, "read_samples", side_effect=lambda path, start, count: audio[start:start + count]),
                    mock.patch.object(mn, "voiced", return_value=True),
                    mock.patch.object(mn, "cut_point", side_effect=lambda piece, final: len(piece)))

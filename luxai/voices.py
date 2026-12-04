@@ -95,6 +95,42 @@ def _release_stream(stream, *, abort: bool, log, seconds: float = 3.0, what: str
     return finished
 
 
+def _open_and_start(make, seconds: float, name: str, release):
+    """Open a stream with ``make()`` and start it on a helper thread for at most ``seconds``, outside the cancel lock.
+    Returns (stream, error, finished): the stream only when it started in time. A stream the caller does not get is
+    released by exactly one side — the caller when the helper settled (started OR failed) before the caller gave
+    up, the helper itself when it settles later. That covers a start() that raises after the wait ran out (audit 8
+    re-check 5 #13: the helper ended without closing it, and the device stayed taken)."""
+    holder, guard = {}, threading.Lock()
+
+    def work():
+        stream = make()
+        holder["stream"] = stream
+        try:
+            stream.start()
+        finally:
+            with guard:
+                holder["settled"] = True
+                given_up = holder.get("abandoned", False)
+            if given_up:  # the caller stopped waiting: nobody else closes it, nothing is heard
+                release(stream)
+
+    finished, error = _run_bounded(work, seconds, name)
+    stream = holder.get("stream")
+    if not finished:
+        with guard:
+            holder["abandoned"] = True
+            settled = holder.get("settled", False)
+        if settled and stream is not None:  # settled just after the wait ended: released here
+            release(stream)
+        return None, None, False
+    if error is not None:
+        if stream is not None:
+            release(stream)
+        return None, error, True
+    return stream, None, True
+
+
 class _ArrayPlayer:
     """One Piper / WAV reply played on its OWN output stream (audit 8 re-check 3 #13).
 
@@ -145,34 +181,21 @@ class _ArrayPlayer:
         import sounddevice as sd
         if _was_cancelled(self.cancel_token):
             return False
-        holder, guard = {}, threading.Lock()
 
-        def open_and_start():
-            stream = sd.OutputStream(samplerate=self.sample_rate, channels=int(self.audio.shape[1]), dtype="float32",
-                                     callback=self._callback, finished_callback=self.finished.set)
-            holder["stream"] = stream
-            stream.start()
-            with guard:
-                holder["started"] = True
-                given_up = holder.get("abandoned", False)
-            if given_up:  # the caller stopped waiting: this late start closes its own stream, nothing is heard
-                self._aborted.set()
-                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+        def make():
+            return sd.OutputStream(samplerate=self.sample_rate, channels=int(self.audio.shape[1]), dtype="float32",
+                                   callback=self._callback, finished_callback=self.finished.set)
 
-        finished, error = _run_bounded(open_and_start, self.OPEN_SECONDS, "JarvisSoundOpen")
-        stream = holder.get("stream")
+        def release(stream):
+            self._aborted.set()
+            _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+
+        stream, error, finished = _open_and_start(make, self.OPEN_SECONDS, "JarvisSoundOpen", release)
         if not finished:
-            with guard:
-                holder["abandoned"] = True
-                started_late = holder.get("started", False)
-            if started_late:
-                self._aborted.set()
-                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            self._aborted.set()
             VoiceManager._log("Playback: the audio device did not start in time — the reply is not played.")
             return False
         if error is not None:
-            if stream is not None:
-                _release_stream(stream, abort=True, log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
             raise error
         with _cancel_lock:
             cancelled = self.cancel_token != _cancel_generation
@@ -835,33 +858,15 @@ class _PCMStreamPlayer:
         if _was_cancelled(self.cancel_token):
             self._aborted.set()
             return
-        holder, guard = {}, threading.Lock()
-
-        def open_and_start():
-            stream = sd.RawOutputStream(samplerate=self.sample_rate, channels=1, dtype="int16")
-            holder["stream"] = stream
-            stream.start()
-            with guard:
-                holder["started"] = True
-                given_up = holder.get("abandoned", False)
-            if given_up:  # the caller stopped waiting before the start: nobody else closes it
-                self._release(stream, abort=True)
-
-        finished, error = _run_bounded(open_and_start, self.OPEN_SECONDS, "JarvisFishOpen")
-        stream = holder.get("stream")
+        stream, error, finished = _open_and_start(
+            lambda: sd.RawOutputStream(samplerate=self.sample_rate, channels=1, dtype="int16"),
+            self.OPEN_SECONDS, "JarvisFishOpen", lambda late: self._release(late, abort=True))
         if not finished:
-            with guard:
-                holder["abandoned"] = True
-                started_late = holder.get("started", False)
-            if started_late:  # started just after the wait ended: released here
-                self._release(stream, abort=True)
             self._aborted.set()
             self.log("Fish Audio playback: the audio device did not start within "
                      f"{self.OPEN_SECONDS:.0f} s — this reply is not played.")
             return
         if error is not None:
-            if stream is not None:
-                self._release(stream, abort=True)
             raise error
         with _cancel_lock:
             cancelled = self.cancel_token != _cancel_generation

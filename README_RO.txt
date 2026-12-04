@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4q — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4r — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4r: A cincea reverificare a auditului al optulea. O înregistrare a cărei mărime nu poate fi
+citită nu mai e luată drept goală (sunetul se păstrează); o bucată al cărei text n-a putut fi scris
+pe disc rămâne notată până se salvează rezumatul; dispozitivul audio e eliberat și când pornirea
+lui eșuează prea târziu.
 
 0.4.4q: A patra reverificare a auditului al optulea. O eroare de citire a înregistrării nu mai e
 luată drept „fără vorbire” (sunetul se păstrează), iar bucățile nerecunoscute rămân notate până se

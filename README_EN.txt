@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4q — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4r — UPDATE 2026-12-04
+
+0.4.4r: Fifth re-check of the eighth audit. A recording whose size cannot be read is no longer
+taken for empty (the audio is kept); a piece whose text could not be written to disk stays listed
+until the notes are saved; the audio device is released also when its start fails too late.
 
 0.4.4q: Fourth re-check of the eighth audit. A read error in a recording is no longer taken for
 «no speech» (the audio is kept), and unrecognised pieces stay listed until the notes are saved; a

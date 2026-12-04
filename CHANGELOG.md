@@ -1,3 +1,19 @@
+## 0.4.4r — Fifth re-check of the eighth audit (2026-12-04)
+
+The fifth re-check of 0.4.4q: 20 fixed, 2 partly, 1 open (08), 2 log observations. Fixed:
+- **09 (high)** meeting notes: (a) a track whose SIZE cannot be read (an I/O error) is no longer an empty track —
+  `track_samples` returns None (0 only for a missing file); while recording it is tried again later, at the end it
+  is a missing part («unreadable size»), so the recording ends as «not heard» and the audio is kept instead of
+  «no speech» + cleanup. (b) A piece whose lines could not be written to `transcript.jsonl` (they exist only in
+  memory) stays in `deferred.json` until the notes are saved (`_transcribe_kept`): a crash before the notes used
+  to go on after the next saved line without it. When even that list cannot be written while recording, the
+  piece is taken back (lines and context undone) and the position stays.
+- **13** Piper/WAV and Fish Audio: a `start()` that fails AFTER the caller stopped waiting closed nothing — the
+  device stayed taken. Both players now use one helper, `_open_and_start`, where exactly one side releases a
+  stream the caller does not get: the caller when the start settled (started or failed) before it gave up, the
+  helper itself when it settles later.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8e_fixes_044r.py` (11).
+
 ## 0.4.4q — Fourth re-check of the eighth audit (2026-12-04)
 
 The fourth re-check of 0.4.4p: 19 fixed, 3 partly, 1 open (08), 2 log observations. Fixed:

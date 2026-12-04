@@ -130,11 +130,20 @@ def read_samples(path: Path, start: int, count: int) -> np.ndarray:
     return np.frombuffer(data[:usable], dtype=np.int16).astype(np.float32) / 32768.0
 
 
-def available_samples(path: Path) -> int:
+def track_samples(path: Path) -> int | None:
+    """Samples in a track (the readers trust the size, not the header). 0 for a track that is not there; None when
+    the size could not be read (audit 8 re-check 5 #09: an I/O error was taken for an empty track, the recording
+    ended as «no speech» and its audio was cleaned up)."""
     try:
         return max(0, (Path(path).stat().st_size - 44) // 2)
-    except OSError:
+    except FileNotFoundError:
         return 0
+    except OSError:
+        return None
+
+
+def available_samples(path: Path) -> int:
+    return track_samples(path) or 0
 
 
 # --- cutting and filtering ------------------------------------------------------------------------
@@ -253,6 +262,8 @@ class Transcriber:
         self.deferred: list[tuple[str, int, int]] = []  # (source, first sample, end sample) to try again at the end
         self.kept: list[tuple[str, int, int]] = []  # still missing at the end: on disk until the notes exist
         self.write_errors = 0           # audit 8 #10: transcript.jsonl lines that could not be written
+        self.lines_unsaved = 0          # of those, the transcript lines (they exist only in memory)
+        self._size_failed: set[str] = set()  # tracks whose size could not be read at the end (reported once)
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
         self._final = threading.Event()
@@ -296,7 +307,7 @@ class Transcriber:
         source, start, end = self.deferred[0]
         piece = read_samples(self.folder / f"{source}.wav", start, end - start)
         # audit 8 re-check 2 #09: a piece that cannot be read back in full is missing, not done
-        error = "unreadable" if len(piece) < end - start else self._transcribe(piece, start / RATE, source)
+        error = "unreadable" if len(piece) < end - start else self._transcribe_kept(piece, start, source, True)
         self.deferred.pop(0)
         if error is not None:
             self._record_failed(source, start, end, error)
@@ -356,7 +367,37 @@ class Transcriber:
             return wanted, "unreadable"
         end = cut_point(audio, final and ready <= WINDOW_SECONDS * RATE)
         piece = audio[:end]
-        return end, (self._transcribe(piece, self.done[source] / RATE, source) if voiced(piece) else None)
+        return end, (self._transcribe_kept(piece, self.done[source], source, final) if voiced(piece) else None)
+
+    def _transcribe_kept(self, piece: np.ndarray, start: int, source: str, final: bool) -> str | None:
+        """``_transcribe``, and a piece whose lines could not be written to transcript.jsonl stays in deferred.json
+        («kept») until the notes are saved (audit 8 re-check 5 #09): its text exists only in memory, and a crash
+        before the notes used to go on after the next saved line without it. When even that list cannot be
+        written while recording, the piece is taken back (its lines and context undone) and «unsaved» is
+        returned, so the position does not move past it."""
+        mark = (len(self.lines), self.context[source], self.lines_unsaved)
+        error = self._transcribe(piece, start / RATE, source)
+        if error is not None or self.lines_unsaved == mark[2]:
+            return error
+        self.kept.append((source, start, start + len(piece)))
+        if self._save_deferred() or final:
+            return None
+        self.kept.pop()
+        with self._lock:
+            del self.lines[mark[0]:]
+        self.context[source] = mark[1]
+        return "unsaved"
+
+    def _track_size(self, path: Path, source: str, final: bool) -> int:
+        """Samples still to read in ``source``; a size that cannot be read is tried again later while recording and
+        recorded as a missing part at the end — never an empty track (audit 8 re-check 5 #09)."""
+        total = track_samples(path)
+        if total is not None:
+            return total - self.done[source]
+        if final and source not in self._size_failed:
+            self._size_failed.add(source)
+            self.failed.append((source, self.done[source] / RATE, "unreadable size"))
+        return 0
 
     def step(self, final: bool = False) -> bool:
         """One piece of the source that is most behind. False when nothing was ready."""
@@ -364,7 +405,7 @@ class Transcriber:
             return True
         for source in sorted(self.sources, key=lambda s: self.done[s]):
             path = self.folder / f"{source}.wav"
-            ready = available_samples(path) - self.done[source]
+            ready = self._track_size(path, source, final)
             if ready <= 0 or (not final and ready < WINDOW_SECONDS * RATE):
                 continue
             end, error = self._read_piece(path, source, ready, final)
@@ -422,6 +463,7 @@ class Transcriber:
                 handle.write(json.dumps(line.__dict__, ensure_ascii=False) + "\n")
         except OSError:
             self.write_errors += 1
+            self.lines_unsaved += 1
 
 
 def merge_lines(*groups) -> list[Line]:
