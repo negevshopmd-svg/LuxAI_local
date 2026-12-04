@@ -1,3 +1,17 @@
+## 0.4.4s — Sixth re-check of the eighth audit (2026-12-04)
+
+The sixth re-check of 0.4.4r: 20 fixed, 2 partly, 1 open (08), 2 log observations. Fixed:
+- **09 (high)** meeting notes: a recovery goes on from the audio position CONFIRMED on disk (`position.json`:
+  every piece before it has its lines in `transcript.jsonl` or is listed in `deferred.json`), no longer from the
+  last saved line. A piece whose first line failed, whose second was saved and whose retry list could not be
+  written was taken back in memory only — the recovery started after the saved second line and the first one was
+  lost without a mark. A piece passed unconfirmed at the end holds that track's position before it; a position
+  file that cannot be read starts again from the beginning (doubled lines are merged, gaps are not); recordings
+  made before 0.4.4s (no file) still go on from the last saved line. The recording thread writes the file first.
+- **13** `_open_and_start`: the caller reads the stream under the same lock that decides who releases it — read
+  just before, a stream opened and started at that moment was seen as «none» and nobody closed it.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8f_fixes_044s.py` (6).
+
 ## 0.4.4r — Fifth re-check of the eighth audit (2026-12-04)
 
 The fifth re-check of 0.4.4q: 20 fixed, 2 partly, 1 open (08), 2 log observations. Fixed:

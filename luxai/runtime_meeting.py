@@ -94,9 +94,12 @@ def recovered_session(folder: Path, model_provider, language) -> dict | None:
     except ValueError:
         started = _dt.datetime.fromtimestamp(folder.stat().st_mtime)
     transcriber = mn.Transcriber(folder, sources, model_provider, language)
-    for line in mn.load_lines(folder):
-        if line.source in transcriber.done:
-            transcriber.done[line.source] = max(transcriber.done[line.source], int(line.end * mn.RATE))
+    # audit 8 re-check 6 #09: from the position confirmed on disk; the last saved line only for older recordings
+    if not transcriber.load_position():
+        for line in mn.load_lines(folder):
+            if line.source in transcriber.done:
+                transcriber.done[line.source] = max(transcriber.done[line.source], int(line.end * mn.RATE))
+        transcriber.position = dict(transcriber.done)
     transcriber.load_deferred()  # pieces before the last saved line that still had to be tried again
     return {"folder": folder, "started": started, "sources": sources, "transcriber": transcriber}
 

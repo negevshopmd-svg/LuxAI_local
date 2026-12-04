@@ -239,6 +239,10 @@ def transcript_text(lines: list[Line], language: str, two_sources: bool) -> str:
 # --- transcribing as it goes --------------------------------------------------------------------------
 
 DEFERRED_FILE = "deferred.json"  # pieces to try again at the end (kept for a recovery after a crash)
+# audit 8 re-check 6 #09: how far each track is CONFIRMED on disk — every piece before it has its lines in
+# transcript.jsonl or is listed in deferred.json. A recovery goes on from here, not from the last saved line (a
+# piece whose first line failed and whose second was saved used to hide the first one for good).
+POSITION_FILE = "position.json"
 
 
 class Transcriber:
@@ -264,6 +268,9 @@ class Transcriber:
         self.write_errors = 0           # audit 8 #10: transcript.jsonl lines that could not be written
         self.lines_unsaved = 0          # of those, the transcript lines (they exist only in memory)
         self._size_failed: set[str] = set()  # tracks whose size could not be read at the end (reported once)
+        self.position = {source: 0 for source in sources}  # confirmed on disk (see POSITION_FILE)
+        self._position_held: set[str] = set()  # a piece was passed unconfirmed: the position stays before it
+        self._unconfirmed = False
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
         self._final = threading.Event()
@@ -276,6 +283,7 @@ class Transcriber:
         return self
 
     def _run(self):
+        self._save_position()  # a new recording has a position file from the start (its absence = before 0.4.4s)
         while not self._stop.is_set():
             worked = self.step(final=self._final.is_set())
             if self._final.is_set() and not worked:
@@ -315,13 +323,46 @@ class Transcriber:
             self._save_deferred()
         return True
 
-    def _record_failed(self, source: str, start: int, end: int, error: str):
+    def _record_failed(self, source: str, start: int, end: int, error: str) -> bool:
         """A piece still missing at the end. It stays in deferred.json («kept») until the notes are saved or the
         audio is set aside (audit 8 re-check 4 #09): when finishing is cut off (a second crash), the next start
-        tries it again instead of going on after the last saved line without it."""
+        tries it again instead of going on after the last saved line without it. True when that list is on disk."""
         self.failed.append((source, start / RATE, error))
         self.kept.append((source, start, end))
-        self._save_deferred()
+        return self._save_deferred()
+
+    def _save_position(self, source: str | None = None, confirmed: bool = True) -> bool:
+        """Move the confirmed position of ``source`` to where the transcription is, and write it. A piece passed
+        unconfirmed (its text and the list that brings it back are both only in memory) holds the position of that
+        track before it for good: a recovery then reads it again (a doubled line at worst, never a gap)."""
+        if source is not None:
+            if not confirmed:
+                self._position_held.add(source)
+            if source not in self._position_held:
+                self.position[source] = self.done[source]
+        try:
+            from luxai.atomic_io import atomic_write_text
+            atomic_write_text(self.folder / POSITION_FILE, json.dumps(self.position))
+        except OSError:
+            self.write_errors += 1
+            return False
+        return True
+
+    def load_position(self) -> bool:
+        """Recovery: go on from the confirmed position. False for a recording made before 0.4.4s (no file); a file
+        that cannot be read starts the tracks again from the beginning (doubled lines are merged, gaps are not)."""
+        try:
+            data = json.loads((self.folder / POSITION_FILE).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError):
+            data = {}
+        for source in self.sources:
+            value = data.get(source, 0) if isinstance(data, dict) else 0
+            samples = int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) \
+                and value == value and 0 <= value < RATE * 3600 * MAX_HOURS * 2 else 0
+            self.done[source] = self.position[source] = samples
+        return True
 
     def _save_deferred(self):
         """The pieces still to try again (and those still missing) are kept next to the tracks: a recording
@@ -380,7 +421,10 @@ class Transcriber:
         if error is not None or self.lines_unsaved == mark[2]:
             return error
         self.kept.append((source, start, start + len(piece)))
-        if self._save_deferred() or final:
+        if self._save_deferred():
+            return None
+        if final:  # the notes come right after and use the lines in memory; the position stays before the piece
+            self._unconfirmed = True
             return None
         self.kept.pop()
         with self._lock:
@@ -408,6 +452,7 @@ class Transcriber:
             ready = self._track_size(path, source, final)
             if ready <= 0 or (not final and ready < WINDOW_SECONDS * RATE):
                 continue
+            self._unconfirmed = False
             end, error = self._read_piece(path, source, ready, final)
             if error is not None:
                 # audit 8 #09: the position moves on only after the piece was read (or found silent). While
@@ -418,7 +463,8 @@ class Transcriber:
                     return False
                 start = self.done[source]
                 if final:
-                    self._record_failed(source, start, start + end, error)
+                    if not self._record_failed(source, start, start + end, error):
+                        self._unconfirmed = True
                 else:  # the recording goes on; this piece is tried once more at the end
                     self.deferred.append((source, start, start + end))
                     if not self._save_deferred():
@@ -429,6 +475,7 @@ class Transcriber:
                         return False
             self._retries[source] = 0
             self.done[source] += end
+            self._save_position(source, confirmed=not self._unconfirmed)
             return True
         return False
 

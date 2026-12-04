@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4r — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4s — UPDATE 2026-12-04
+
+0.4.4s: Sixth re-check of the eighth audit. After a crash, a meeting recording goes on from the last
+audio position confirmed on disk (not from the last saved line), so no line is lost without a
+trace; the audio device is released also when it starts right at the end of the wait.
 
 0.4.4r: Fifth re-check of the eighth audit. A recording whose size cannot be read is no longer
 taken for empty (the audio is kept); a piece whose text could not be written to disk stays listed

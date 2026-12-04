@@ -105,7 +105,8 @@ def _open_and_start(make, seconds: float, name: str, release):
 
     def work():
         stream = make()
-        holder["stream"] = stream
+        with guard:
+            holder["stream"] = stream
         try:
             stream.start()
         finally:
@@ -116,14 +117,17 @@ def _open_and_start(make, seconds: float, name: str, release):
                 release(stream)
 
     finished, error = _run_bounded(work, seconds, name)
-    stream = holder.get("stream")
     if not finished:
+        # audit 8 re-check 6 #13: the stream is read under the SAME lock that decides who releases it — read
+        # before it, a stream opened and started just then was seen as «none» and nobody closed it
         with guard:
             holder["abandoned"] = True
             settled = holder.get("settled", False)
+            stream = holder.get("stream")
         if settled and stream is not None:  # settled just after the wait ended: released here
             release(stream)
         return None, None, False
+    stream = holder.get("stream")  # the helper has ended: nothing changes it any more
     if error is not None:
         if stream is not None:
             release(stream)

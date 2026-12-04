@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4r — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4s — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4s: A șasea reverificare a auditului al optulea. După o cădere, o ședință se reia de la ultima
+poziție a sunetului confirmată pe disc (nu de la ultima replică salvată), așa că nicio replică nu
+se pierde fără urmă; dispozitivul audio e eliberat și când pornește exact la limita termenului.
 
 0.4.4r: A cincea reverificare a auditului al optulea. O înregistrare a cărei mărime nu poate fi
 citită nu mai e luată drept goală (sunetul se păstrează); o bucată al cărei text n-a putut fi scris
