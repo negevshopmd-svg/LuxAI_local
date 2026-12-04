@@ -239,6 +239,8 @@ def transcript_text(lines: list[Line], language: str, two_sources: bool) -> str:
 # --- transcribing as it goes --------------------------------------------------------------------------
 
 DEFERRED_FILE = "deferred.json"  # pieces to try again at the end (kept for a recovery after a crash)
+REREAD_SECONDS = 3.0      # a line read again after a recovery starts within this of the saved one…
+REREAD_SIMILARITY = 0.85  # …and says nearly the same: it is not added twice
 # audit 8 re-check 6 #09: how far each track is CONFIRMED on disk — every piece before it has its lines in
 # transcript.jsonl or is listed in deferred.json. A recovery goes on from here, not from the last saved line (a
 # piece whose first line failed and whose second was saved used to hide the first one for good).
@@ -271,6 +273,7 @@ class Transcriber:
         self.position = {source: 0 for source in sources}  # confirmed on disk (see POSITION_FILE)
         self._position_held: set[str] = set()  # a piece was passed unconfirmed: the position stays before it
         self._unconfirmed = False
+        self._saved: dict[tuple[str, int], list[Line]] = {}  # recovery: lines already in transcript.jsonl
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
         self._final = threading.Event()
@@ -349,8 +352,8 @@ class Transcriber:
         return True
 
     def load_position(self) -> bool:
-        """Recovery: go on from the confirmed position. False for a recording made before 0.4.4s (no file); a file
-        that cannot be read starts the tracks again from the beginning (doubled lines are merged, gaps are not)."""
+        """Recovery: go on from the confirmed position. Without the file (False) or with one that cannot be read, the
+        tracks are read again from the beginning (lines already saved are not added twice, gaps are not left)."""
         try:
             data = json.loads((self.folder / POSITION_FILE).read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -397,6 +400,23 @@ class Transcriber:
                 continue
             if source in self.done and 0 <= start < end and (source, start, end) not in self.deferred:
                 self.deferred.append((source, start, end))
+
+    def remember_saved(self, lines: list[Line]):
+        """Recovery: the lines already in transcript.jsonl. Audio read again (audit 8 re-check 7 #09: from the start
+        when no position was confirmed) gives the same speech at the same moment, maybe worded a little differently
+        — such a line is not added (nor written) a second time."""
+        for line in lines:
+            slot = int(float(line.start) // REREAD_SECONDS)
+            self._saved.setdefault((line.source, slot), []).append(line)
+
+    def _already_saved(self, line: Line) -> bool:
+        if not self._saved:
+            return False
+        slot = int(float(line.start) // REREAD_SECONDS)
+        text = line.text.casefold()
+        return any(abs(other.start - line.start) < REREAD_SECONDS and
+                   difflib.SequenceMatcher(None, other.text.casefold(), text).ratio() >= REREAD_SIMILARITY
+                   for index in (slot - 1, slot, slot + 1) for other in self._saved.get((line.source, index), ()))
 
     def _read_piece(self, path: Path, source: str, ready: int, final: bool):
         """(end, error) of the next piece of ``source``: transcribed when it holds speech."""
@@ -494,6 +514,8 @@ class Transcriber:
                     continue
                 self.context[source] = (self.context[source] + " " + text)[-400:]
                 for line in sentence_lines(offset + float(segment.start), offset + float(segment.end), source, text):
+                    if self._already_saved(line):
+                        continue
                     with self._lock:
                         self.lines.append(line)
                     self._save_line(line)

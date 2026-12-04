@@ -1,3 +1,14 @@
+## 0.4.4t — Seventh re-check of the eighth audit (2026-12-04)
+
+The seventh re-check of 0.4.4s: 21 fixed, 1 partly, 1 open (08), 2 log observations. Fixed:
+- **09** meeting notes: a recording without a confirmed position (made before 0.4.4s, or a disk that refused even
+  the first `position.json`) is read again from the BEGINNING at recovery — the last saved line is no proof, a
+  line before it may be missing (it was, when the first line and `deferred.json` failed and the second line was
+  saved). Lines already in `transcript.jsonl` are not added or written twice: a line read again within 3 s of a
+  saved one of the same speaker, ≥ 85 % alike, is that line (`Transcriber.remember_saved` / `_already_saved`;
+  the file's own lines are never merged away, so a repeated «Da.» stays).
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8g_fixes_044t.py` (3).
+
 ## 0.4.4s — Sixth re-check of the eighth audit (2026-12-04)
 
 The sixth re-check of 0.4.4r: 20 fixed, 2 partly, 1 open (08), 2 log observations. Fixed:

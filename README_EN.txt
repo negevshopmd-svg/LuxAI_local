@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4s — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4t — UPDATE 2026-12-04
+
+0.4.4t: Seventh re-check of the eighth audit. A meeting recording without a position confirmed on
+disk is read again from the beginning after a crash (not from the last saved line), and lines
+already saved are not written a second time.
 
 0.4.4s: Sixth re-check of the eighth audit. After a crash, a meeting recording goes on from the last
 audio position confirmed on disk (not from the last saved line), so no line is lost without a
