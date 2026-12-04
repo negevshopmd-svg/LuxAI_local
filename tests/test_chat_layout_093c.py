@@ -26,9 +26,11 @@ class ChatPageHost(QWidget):
     _finish_pasted_attachment_load = main.MainWindow._finish_pasted_attachment_load
     _attachment_loading_changed = main.MainWindow._attachment_loading_changed
     _refresh_attachment_route = main.MainWindow._refresh_attachment_route
+    _set_permission_mode = main.MainWindow._set_permission_mode
 
     def __init__(self):
         super().__init__()
+        self.cfg = {}
         self.pages = QStackedWidget()
         self.online_planner = mock.Mock()
         self.online_planner.enabled.return_value = False
@@ -105,6 +107,11 @@ class ChatLayout093cTests(unittest.TestCase):
                 self.assertLessEqual(right_gap, 20)
                 self.assertEqual(plus.width(), 34)
                 self.assertTrue(plus.icon().isNull())
+                # 0.4.4v: the permission picker sits right after +, inside the composer
+                picker = self.host.permission_button
+                self.assertTrue(picker.isVisible())
+                gap = picker.mapTo(composer, QPoint()).x() - (plus.mapTo(composer, QPoint()).x() + plus.width())
+                self.assertTrue(0 <= gap <= 16, gap)
                 self.assertFalse(self.host.attachment_tray.files.isVisible())
 
     def test_eight_attachments_use_one_bounded_row_and_each_x_unpins_its_file(self):

@@ -1067,6 +1067,11 @@ class MainWindow(QMainWindow):
         self.attachment_tray.loading_changed.connect(self._finish_pasted_attachment_load)
         composer_layout.addWidget(self.command)
         composer_layout.addWidget(self.attachment_tray)
+        # 0.4.4v: how actions are confirmed (ask / confirm for me / full access), right after «+»
+        from luxai.ui_permissions import PermissionButton, permission_mode
+        self.permission_button = PermissionButton(permission_mode(self.cfg))
+        self.permission_button.mode_changed.connect(self._set_permission_mode)
+        self.attachment_tray.controls.insertWidget(1, self.permission_button)
         self.cancel_attachment = QPushButton(tr("Отменить чтение"))
         set_button_icon(self.cancel_attachment, "x")
         self.cancel_attachment.clicked.connect(lambda: self.run_command("cancel task"))
@@ -1239,6 +1244,8 @@ class MainWindow(QMainWindow):
         translate_widgets(self, language)
         if hasattr(self, "attachment_tray"):
             self.attachment_tray.set_language(language)
+        if hasattr(self, "permission_button"):
+            self.permission_button.set_language(language)
         self.settings_panel.retranslate(language)
         if hasattr(self, "extensions_page"):
             self.extensions_page.set_language(language)
@@ -1407,6 +1414,9 @@ class MainWindow(QMainWindow):
         old_signature = self._cloud_applied_signature
         old_configuration = dict(self.cfg)
         self.cfg.update(self.settings_panel.collect())
+        from luxai.ui_permissions import mode_after_settings, permission_mode
+        self.cfg["permission_mode"] = mode_after_settings(permission_mode(old_configuration),
+                                                          self.cfg.get("confirm_all_actions") is True)
         key_field = self.settings_panel.api_key_entry
         new_key = (key_field.text().strip() if allow_api_key
                    else self.settings_panel.api_key_ready_for_save())
@@ -1509,7 +1519,30 @@ class MainWindow(QMainWindow):
             self.command_wizard.wake_prefix = self.cfg.get("wake_prefix", "Jarvis")
         if hasattr(self, "settings_panel"):
             self.settings_panel.mark_auto_saved()
+        if hasattr(self, "permission_button"):
+            self.permission_button.set_mode(self.cfg["permission_mode"])
         return True
+
+    def _set_permission_mode(self, mode):
+        """The chat picker changed how actions are confirmed: saved at once; the settings toggle follows."""
+        from luxai.ui_permissions import permission_mode
+        previous = {key: self.cfg[key] for key in ("permission_mode", "confirm_all_actions") if key in self.cfg}
+        self.cfg["permission_mode"] = mode
+        self.cfg["confirm_all_actions"] = mode == "ask"
+        try:
+            save_config(self.cfg)
+        except OSError:
+            for key in ("permission_mode", "confirm_all_actions"):
+                self.cfg.pop(key, None)
+            self.cfg.update(previous)
+            self.permission_button.set_mode(permission_mode(self.cfg))
+            self.append_message("Jarvis", tr("Ошибка сохранения config.json."), "#a5b9dc")
+            return
+        toggle = getattr(getattr(self, "settings_panel", None), "confirm", None)
+        if toggle is not None:
+            blocked = toggle.blockSignals(True)
+            toggle.setChecked(mode == "ask")
+            toggle.blockSignals(blocked)
 
     def _provider_status_text(self):
         """Show configuration state, not an unverified claim of API connectivity."""
@@ -5215,7 +5248,15 @@ class MainWindow(QMainWindow):
         # Explicit risky operations still present a dialog even when the
         # general confirmation toggle is disabled.
         risk = "⚠" in str(description)
-        if not risk and not force and not self.cfg.get("confirm_all_actions", False):
+        # 0.4.4v: the chat picker's mode. Full access asks nothing for what was started on this PC (each such
+        # action is written into the chat); a Telegram command still asks on the PC for its ⚠ steps.
+        from luxai.ui_permissions import needs_confirmation, permission_mode, ran_without_asking
+        mode = permission_mode(self.cfg)
+        queue = getattr(self, "_command_queue", None) or ()
+        remote = isinstance(queue[0] if queue else None, dict) and bool(queue[0].get("origin"))
+        if not needs_confirmation(mode, risky=risk, force=force, remote=remote):
+            if mode == "full" and (risk or force):
+                self.append_message("Jarvis", ran_without_asking(description, reply_language(self.cfg)), "#e5a46b")
             return True
         dialog = QMessageBox(self)
         accent = theme_colors(self.cfg.get("ui_theme", "dark"), self.cfg.get("ui_accent", "#3978f6"))["accent"]

@@ -1,3 +1,16 @@
+## 0.4.4v — Permission picker in the chat (2026-12-04)
+
+New: next to «+» in the chat bar, a picker for how Jarvis confirms actions (`luxai/ui_permissions.py`):
+- **Ask permission** (`ask`) — before every action (the old «confirm also ordinary actions» setting);
+- **Confirm for me** (`auto`, the default) — ordinary actions at once, only ⚠ ones ask (as before);
+- **Full access** (`full`, shown in orange) — nothing asks; each action that would have asked is written into
+  the chat instead. Turning it on needs its own window («Turn on full access?») that lists what it allows
+  (files, programs and commands, internet and messages) and the risks; Cancel is the default button.
+Commands from Telegram (PC Control) keep asking on the PC for ⚠ steps even under full access, as that extension
+promises. Saved as `permission_mode` in config.json (validated; an old `confirm_all_actions: true` means «ask»);
+the settings toggle «confirm also ordinary actions» and the picker follow each other. Themed for dark and light,
+texts in ru/en/ro. Tests: `tests/test_permission_modes_044v.py` (13).
+
 ## 0.4.4u — Eighth re-check of the eighth audit (2026-12-04)
 
 The eighth re-check of 0.4.4t: 21 fixed, 1 partly, 1 open (08), 2 log observations. Fixed:

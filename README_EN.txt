@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4u — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4v — UPDATE 2026-12-04
+
+0.4.4v: Next to «+» in the chat there is a new button: how Jarvis confirms actions. «Ask
+permission» (always), «Confirm for me» (only risky ones, as before) or «Full access» (asks nothing;
+each such action is written into the chat). Full access turns on only after a confirmation window;
+commands from Telegram still ask on the PC.
 
 0.4.4u: Eighth re-check of the eighth audit. When a meeting is recovered, a line counts as already
 saved only when the very same words were said at the same moment (another number or a «not» is no

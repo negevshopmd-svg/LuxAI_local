@@ -22,6 +22,9 @@ DARK = {
     "scroll": "#272c34",
     "selection": "#242a34",
     "black": "#0b0d11",
+    "permfull": "#f0883e",
+    "permdangerbg": "#4a2526",
+    "permdangertext": "#ff9f97",
 }
 
 LIGHT = {
@@ -38,6 +41,9 @@ LIGHT = {
     "scroll": "#cbd5e1",
     "selection": "#dce9ff",
     "black": "#f5f7fb",
+    "permfull": "#c2410c",
+    "permdangerbg": "#fde4e2",
+    "permdangertext": "#b42318",
 }
 
 
@@ -233,6 +239,98 @@ QPushButton#ChatSendButton {
 QPushButton#ChatSendButton:disabled {
     background: $selection;
     color: $muted;
+}
+QPushButton#PermissionModeButton {
+    background: transparent;
+    color: $muted;
+    border: none;
+    border-radius: 15px;
+    padding: 0 10px 0 8px;
+    font-size: 12px;
+}
+QPushButton#PermissionModeButton[full="true"] {
+    color: $permfull;
+}
+QPushButton#PermissionModeButton:hover {
+    background: $hover;
+}
+QFrame#PermissionMenu {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QLabel#PermissionMenuTitle {
+    color: $muted;
+    font-size: 12px;
+    padding: 2px 12px 6px 12px;
+}
+QPushButton#PermissionOption {
+    background: transparent;
+    border: none;
+    border-radius: 10px;
+    text-align: left;
+    padding: 0;
+}
+QPushButton#PermissionOption:hover, QPushButton#PermissionOption:focus {
+    background: $hover;
+}
+QLabel#PermissionOptionTitle {
+    color: $text;
+    font-size: 13px;
+    font-weight: 600;
+}
+QLabel#PermissionOptionDetail {
+    color: $muted;
+    font-size: 12px;
+}
+QLabel#PermissionOptionTitle[full="true"], QLabel#PermissionOptionDetail[full="true"] {
+    color: $permfull;
+}
+QDialog#FullAccessDialog {
+    background: $surface;
+}
+QLabel#FullAccessTitle {
+    color: $text;
+    font-size: 18px;
+    font-weight: 600;
+}
+QLabel#FullAccessText {
+    color: $muted;
+    font-size: 13px;
+}
+QFrame#FullAccessItems {
+    background: $control;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QLabel#FullAccessItemTitle {
+    color: $text;
+    font-size: 13px;
+    font-weight: 600;
+}
+QLabel#FullAccessItemText {
+    color: $muted;
+    font-size: 12px;
+}
+QPushButton#FullAccessCancel {
+    background: $control;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 18px;
+    padding: 0 18px;
+}
+QPushButton#FullAccessCancel:hover {
+    background: $hover;
+}
+QPushButton#FullAccessConfirm {
+    background: $permdangerbg;
+    color: $permdangertext;
+    border: 1px solid $permdangerbg;
+    border-radius: 18px;
+    padding: 0 18px;
+}
+QPushButton#FullAccessConfirm:hover {
+    border-color: $permdangertext;
 }
 QLabel#SidebarBrand {
     color: $text;

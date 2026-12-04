@@ -54,6 +54,7 @@ def _color(role="default", widget=None):
         "danger": "#b91c1c" if light else "#fb8d8d",
         "success": "#15803d" if light else "#80c99b",
         "warning": "#a16207" if light else "#e5bd69",
+        "permission": "#c2410c" if light else "#f0883e",  # full access (chat permission picker)
     }.get(role, "#334155" if light else "#d9e2ef")
 
 

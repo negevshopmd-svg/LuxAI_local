@@ -304,7 +304,7 @@ Whisper (локально)|||Whisper (local)|||Whisper (local)
 Прослушать пример|||Preview voice|||Ascultă exemplul
 Обычные голосовые действия выполняются сразу. Сон, выключение, скрипты и опасные действия требуют разрешения.|||Ordinary voice actions run immediately. Sleep, shutdown, scripts and risky actions require approval.|||Comenzile vocale obișnuite se execută imediat. Repausul, oprirea, scripturile și acțiunile riscante necesită confirmare.
 Подтверждать также обычные действия|||Confirm ordinary actions too|||Confirmă și acțiunile obișnuite
-Необязательная настройка: спрашивать разрешение даже для открытия приложений, сайтов и документов. Опасные действия всегда требуют подтверждения.|||Optional: request permission even to open apps, websites and documents. Risky actions always require confirmation.|||Opțional: solicită permisiune și pentru deschiderea aplicațiilor, site-urilor și documentelor. Acțiunile riscante necesită întotdeauna confirmare.
+Необязательная настройка: спрашивать разрешение даже для открытия приложений, сайтов и документов. Опасные действия спрашивают, пока в чате не выбран «Полный доступ».|||Optional: request permission even to open apps, websites and documents. Risky actions ask unless «Full access» is chosen in the chat.|||Opțional: solicită permisiune și pentru deschiderea aplicațiilor, site-urilor și documentelor. Acțiunile riscante întreabă, dacă în chat nu e ales «Acces complet».
 Слова «да»|||Yes words|||Cuvinte pentru „da”
 Варианты голосового подтверждения через запятую.|||Voice confirmation variants separated by commas.|||Variante de confirmare vocală separate prin virgule.
 Слова «нет»|||No words|||Cuvinte pentru „nu”

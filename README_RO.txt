@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4u — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4v — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4v: Lângă „+” în chat e un buton nou: cum confirmă Jarvis acțiunile. „Cere permisiunea”
+(întreabă mereu), „Confirmă în locul meu” (doar acțiunile periculoase, ca până acum) sau „Acces
+complet” (nu mai întreabă nimic; fiecare astfel de acțiune e scrisă în chat). Accesul complet se
+pornește doar după o fereastră de confirmare; comenzile din Telegram tot întreabă pe PC.
 
 0.4.4u: A opta reverificare a auditului al optulea. La recuperarea unei ședințe, o replică e
 considerată deja salvată doar dacă are exact aceleași cuvinte în același moment (o cifră sau un

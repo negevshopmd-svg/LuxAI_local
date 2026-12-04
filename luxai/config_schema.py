@@ -35,7 +35,7 @@ _NUMBER_FIELDS = {  # name: (kind, lowest, highest)
     "online_timeout": (int, 35, 120), "ui_transparency": (int, 0, 35), "microphone_device": (int, -1, 1000),
 }
 _DICT_FIELDS = ("extensions", "extensions_meta")
-_CHOICE_FIELDS = {"ui_language": ("ru", "ro", "en")}
+_CHOICE_FIELDS = {"ui_language": ("ru", "ro", "en"), "permission_mode": ("ask", "auto", "full")}
 
 
 def validate_config(data: dict) -> list[str]:
