@@ -1,3 +1,19 @@
+## 0.4.4q — Fourth re-check of the eighth audit (2026-12-04)
+
+The fourth re-check of 0.4.4p: 19 fixed, 3 partly, 1 open (08), 2 log observations. Fixed:
+- **09 (high)** meeting notes: (a) a read that returns less than the file size promises (an I/O error) is a
+  failed piece («unreadable»), never silence — a recording that could not be read ended as «no speech» and its
+  audio was cleaned up; it is now «not heard» and kept. (b) A piece still missing at the end stays in
+  `deferred.json` (`Transcriber.kept`) until the notes are saved or the audio is set aside, so a finish that is
+  cut off by a second crash tries it again at the next start. `step` split (`_read_piece`).
+- **13** `_ArrayPlayer`: the callback gives the device silence until the start was confirmed under the cancel
+  lock (`_live`) — a driver that asked for samples before start() returned got the first samples of a reply
+  that was stopped meanwhile; a wait that runs out (the driver stops asking) is a failure, not a played reply.
+- **19** clipboard history: version 1 and an explicit `items` key are required; a missing key or another version
+  is an unknown structure — copied aside, never read as an empty history.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8d_fixes_044q.py` (8);
+the fake audio streams of two older test files now ask for sound on their own thread, like a real driver.
+
 ## 0.4.4p — Third re-check of the eighth audit (2026-12-03)
 
 The third re-check of 0.4.4o: 18 fixed, 4 partly, 1 open (08), 2 log observations. Fixed:

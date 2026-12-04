@@ -251,6 +251,7 @@ class Transcriber:
         # recording is kept, and the notes say they are incomplete.
         self.failed: list[tuple[str, float, str]] = []
         self.deferred: list[tuple[str, int, int]] = []  # (source, first sample, end sample) to try again at the end
+        self.kept: list[tuple[str, int, int]] = []  # still missing at the end: on disk until the notes exist
         self.write_errors = 0           # audit 8 #10: transcript.jsonl lines that could not be written
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
@@ -294,25 +295,33 @@ class Transcriber:
             return False
         source, start, end = self.deferred[0]
         piece = read_samples(self.folder / f"{source}.wav", start, end - start)
-        if len(piece) < end - start:
-            # audit 8 re-check 2 #09: a piece that cannot be read back is missing, not done
-            error = "unreadable"
-        else:
-            error = self._transcribe(piece, start / RATE, source)
-        if error is not None:
-            self.failed.append((source, start / RATE, error))
+        # audit 8 re-check 2 #09: a piece that cannot be read back in full is missing, not done
+        error = "unreadable" if len(piece) < end - start else self._transcribe(piece, start / RATE, source)
         self.deferred.pop(0)
-        self._save_deferred()
+        if error is not None:
+            self._record_failed(source, start, end, error)
+        else:
+            self._save_deferred()
         return True
 
+    def _record_failed(self, source: str, start: int, end: int, error: str):
+        """A piece still missing at the end. It stays in deferred.json («kept») until the notes are saved or the
+        audio is set aside (audit 8 re-check 4 #09): when finishing is cut off (a second crash), the next start
+        tries it again instead of going on after the last saved line without it."""
+        self.failed.append((source, start / RATE, error))
+        self.kept.append((source, start, end))
+        self._save_deferred()
+
     def _save_deferred(self):
-        """The pieces still to try again are kept next to the tracks: a recording recovered after a crash goes
-        on from the last saved line, so without this file a piece before that line was skipped for good."""
+        """The pieces still to try again (and those still missing) are kept next to the tracks: a recording
+        recovered after a crash goes on from the last saved line, so without this file a piece before that line
+        was skipped for good."""
         path = self.folder / DEFERRED_FILE
+        pieces = self.deferred + self.kept
         try:
-            if self.deferred:
+            if pieces:
                 from luxai.atomic_io import atomic_write_text
-                atomic_write_text(path, json.dumps([list(piece) for piece in self.deferred]))
+                atomic_write_text(path, json.dumps([list(piece) for piece in pieces]))
             else:
                 path.unlink(missing_ok=True)
         except OSError:
@@ -321,7 +330,7 @@ class Transcriber:
         return True
 
     def load_deferred(self):
-        """Recovery: the pieces a crashed session still had to try again."""
+        """Recovery: the pieces a crashed session still had to try again (or had not read at all)."""
         try:
             rows = json.loads((self.folder / DEFERRED_FILE).read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -334,8 +343,20 @@ class Transcriber:
                 source, start, end = str(row[0]), int(row[1]), int(row[2])
             except (TypeError, ValueError, IndexError):
                 continue
-            if source in self.done and 0 <= start < end:
+            if source in self.done and 0 <= start < end and (source, start, end) not in self.deferred:
                 self.deferred.append((source, start, end))
+
+    def _read_piece(self, path: Path, source: str, ready: int, final: bool):
+        """(end, error) of the next piece of ``source``: transcribed when it holds speech."""
+        wanted = min(ready, int(WINDOW_SECONDS * RATE))
+        audio = read_samples(path, self.done[source], wanted)
+        if len(audio) < wanted:
+            # audit 8 re-check 4 #09: the file size says the sound is there and the read gave less (an I/O error):
+            # a failed piece — never «silence», which ended as «no speech» and the audio was deleted
+            return wanted, "unreadable"
+        end = cut_point(audio, final and ready <= WINDOW_SECONDS * RATE)
+        piece = audio[:end]
+        return end, (self._transcribe(piece, self.done[source] / RATE, source) if voiced(piece) else None)
 
     def step(self, final: bool = False) -> bool:
         """One piece of the source that is most behind. False when nothing was ready."""
@@ -346,30 +367,25 @@ class Transcriber:
             ready = available_samples(path) - self.done[source]
             if ready <= 0 or (not final and ready < WINDOW_SECONDS * RATE):
                 continue
-            audio = read_samples(path, self.done[source], min(ready, int(WINDOW_SECONDS * RATE)))
-            if not len(audio):
-                continue
-            end = cut_point(audio, final and ready <= WINDOW_SECONDS * RATE)
-            piece, offset = audio[:end], self.done[source] / RATE
-            if voiced(piece):
-                error = self._transcribe(piece, offset, source)
-                if error is not None:
-                    # audit 8 #09: the position moves on only after the piece was read (or found silent). While
-                    # recording, the same piece is tried again later (the model may still be loading); at the
-                    # end, a piece that still fails is recorded as missing instead of silently dropped.
-                    self._retries[source] += 1
-                    if not final and self._retries[source] < 3:
+            end, error = self._read_piece(path, source, ready, final)
+            if error is not None:
+                # audit 8 #09: the position moves on only after the piece was read (or found silent). While
+                # recording, the same piece is tried again later (the model may still be loading); at the
+                # end, a piece that still fails is recorded as missing instead of silently dropped.
+                self._retries[source] += 1
+                if not final and self._retries[source] < 3:
+                    return False
+                start = self.done[source]
+                if final:
+                    self._record_failed(source, start, start + end, error)
+                else:  # the recording goes on; this piece is tried once more at the end
+                    self.deferred.append((source, start, start + end))
+                    if not self._save_deferred():
+                        # audit 8 re-check 3 #09: the position moves past a failed piece only once the list
+                        # that brings it back is ON DISK — otherwise a crash now would skip it for good. The
+                        # piece stays where it is (tried again next time, and at the end at the latest).
+                        self.deferred.pop()
                         return False
-                    if final:
-                        self.failed.append((source, offset, error))
-                    else:  # the recording goes on; this piece is tried once more at the end
-                        self.deferred.append((source, self.done[source], self.done[source] + end))
-                        if not self._save_deferred():
-                            # audit 8 re-check 3 #09: the position moves past a failed piece only once the list
-                            # that brings it back is ON DISK — otherwise a crash now would skip it for good. The
-                            # piece stays where it is (tried again next time, and at the end at the latest).
-                            self.deferred.pop()
-                            return False
             self._retries[source] = 0
             self.done[source] += end
             return True

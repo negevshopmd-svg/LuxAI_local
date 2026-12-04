@@ -203,7 +203,11 @@ class ClipboardHistory:
         in place of the list was read as «empty» and replaced). Rows that are not valid items are skipped and
         counted in ``dropped``: the caller keeps a copy of the file before a save replaces it."""
         payload = json.loads(data.decode("utf-8"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("items", []), list):
+        # audit 8 re-check 4 #19: the format written by ``to_bytes`` always has version 1 and an «items» list. A
+        # missing key or another version is a structure this Jarvis does not know — kept, never read as «empty».
+        if not isinstance(payload, dict) or payload.get("version") != 1 or "items" not in payload:
+            raise DamagedHistory("the saved history has an unknown structure")
+        if not isinstance(payload["items"], list):
             raise DamagedHistory("the saved history has no list of items")
         items, dropped = [], 0
         for row in payload.get("items", []):

@@ -223,14 +223,17 @@ class VoiceTests(unittest.TestCase):
         def make(**kwargs):
             stream = _Stream(**kwargs)
 
-            def start():
-                stream.started = True
+            def run():
                 out = np.empty((100, 1), dtype=np.float32)
                 try:
                     while True:
                         kwargs["callback"](out, 100, None, None)
                 except Exception:
                     kwargs["finished_callback"]()
+
+            def start():  # the driver asks for sound on its own thread, after start() returned
+                stream.started = True
+                threading.Thread(target=run, daemon=True).start()
             stream.start = start
             return stream
         with mock.patch("sounddevice.OutputStream", make), mock.patch("sounddevice.play") as play:

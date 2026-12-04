@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.4p — UPDATE 2026-12-03
+LUXAI LOCAL (JARVIS) 0.4.4q — UPDATE 2026-12-04
+
+0.4.4q: Fourth re-check of the eighth audit. A read error in a recording is no longer taken for
+«no speech» (the audio is kept), and unrecognised pieces stay listed until the notes are saved; a
+stopped voice reply no longer gives even its first samples to the speaker; a clipboard history with
+an unknown structure is kept in a copy.
 
 0.4.4p: Third re-check of the eighth audit. Piper voice and WAV replies each play on their own
 audio stream: a stopped reply no longer starts late. Stopping meeting notes still writes them when

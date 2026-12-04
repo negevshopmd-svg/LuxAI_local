@@ -117,10 +117,19 @@ class _ArrayPlayer:
         self.position = 0
         self.finished = threading.Event()
         self._aborted = threading.Event()
+        self._live = threading.Event()  # set only after the start was confirmed under the cancel lock
         self._stream = None
 
     def _callback(self, outdata, frames, time_info, status):
         import sounddevice as sd
+        if self._aborted.is_set():
+            outdata[:] = 0
+            raise sd.CallbackStop
+        if not self._live.is_set():
+            # audit 8 re-check 4 #13: the driver may ask for sound before start() returned — the reply is given
+            # only once it is confirmed that it was not stopped meanwhile; until then the device gets silence
+            outdata[:] = 0
+            return
         chunk = self.audio[self.position:self.position + frames]
         count = len(chunk)
         outdata[:count] = chunk
@@ -170,6 +179,7 @@ class _ArrayPlayer:
             if not cancelled:
                 self._stream = stream
                 _active_stream = self
+                self._live.set()  # from now on the callback gives the reply (a Stop now aborts this stream)
                 barge_in_ready.set()
         if cancelled:  # «stop» came while the device was starting
             self._aborted.set()
@@ -177,13 +187,19 @@ class _ArrayPlayer:
             return False
         return True
 
-    def wait(self) -> None:
+    def wait(self) -> bool:
         """Until the sound has played (or Stop). Bounded by the length of the audio + a margin: a driver that
-        stops calling back never keeps the speech worker for ever."""
+        stops calling back never keeps the speech worker for ever. True only when the whole reply was given to
+        the device (audit 8 re-check 4 #13: a wait that ran out used to count as a played reply)."""
         deadline = time.monotonic() + len(self.audio) / self.sample_rate + self.WAIT_MARGIN_SECONDS
         while not self.finished.wait(0.1):
-            if self._aborted.is_set() or time.monotonic() > deadline:
-                break
+            if self._aborted.is_set():
+                return False
+            if time.monotonic() > deadline:
+                VoiceManager._log("Playback: the audio device stopped asking for sound — the reply was cut off.")
+                self._aborted.set()
+                return False
+        return not self._aborted.is_set() and self.position >= len(self.audio)
 
     def abort(self) -> None:
         self._aborted.set()
@@ -208,10 +224,10 @@ def _play_array(audio, sample_rate, cancel_token) -> bool:
     if not player.start():
         return False
     try:
-        player.wait()
+        played = player.wait()
     finally:
         player.close()
-    return not _was_cancelled(cancel_token)
+    return played and not _was_cancelled(cancel_token)
 
 
 def _run_bounded(work, seconds: float, name: str) -> tuple[bool, BaseException | None]:

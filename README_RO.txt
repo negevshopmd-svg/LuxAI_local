@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.4p — ACTUALIZARE 2026-12-03
+LUXAI LOCAL 0.4.4q — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4q: A patra reverificare a auditului al optulea. O eroare de citire a înregistrării nu mai e
+luată drept „fără vorbire” (sunetul se păstrează), iar bucățile nerecunoscute rămân notate până se
+salvează rezumatul; un răspuns vocal oprit nu mai trimite nici primele mostre la difuzor; un istoric
+de clipboard cu structură necunoscută e păstrat într-o copie.
 
 0.4.4p: A treia reverificare a auditului al optulea. Vocea Piper și răspunsurile WAV au fiecare
 fluxul audio propriu: un răspuns oprit nu mai pornește târziu. Oprirea unei ședințe scrie rezumatul

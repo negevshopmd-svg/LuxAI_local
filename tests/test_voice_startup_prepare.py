@@ -53,7 +53,17 @@ class VoicePreparationTests(unittest.TestCase):
                 streams.append(self)
 
             def start(self):
-                self.kwargs["finished_callback"]()  # played at once
+                # like a real driver: the sound is asked for on the audio thread, after start() returned
+                # (0.4.4q: the reply is given only once the start is confirmed — before that, silence)
+                def run():
+                    out = np.zeros((64, self.kwargs["channels"]), dtype=np.float32)
+                    try:
+                        while True:
+                            self.kwargs["callback"](out, 64, None, None)
+                    except Exception:
+                        pass
+                    self.kwargs["finished_callback"]()
+                threading.Thread(target=run, daemon=True).start()
 
             def stop(self):
                 pass
