@@ -19,6 +19,7 @@ from __future__ import annotations
 import datetime as _dt
 import difflib
 import json
+import math
 import re
 import struct
 import threading
@@ -239,8 +240,31 @@ def transcript_text(lines: list[Line], language: str, two_sources: bool) -> str:
 # --- transcribing as it goes --------------------------------------------------------------------------
 
 DEFERRED_FILE = "deferred.json"  # pieces to try again at the end (kept for a recovery after a crash)
-REREAD_SECONDS = 3.0      # a line read again after a recovery starts within this of the saved one…
-REREAD_SIMILARITY = 0.85  # …and says nearly the same: it is not added twice
+REREAD_SECONDS = 3.0  # the index of saved lines (recovery) groups them by this many seconds of start time
+
+
+def _words(text: str) -> tuple[str, ...]:
+    """What a line says, without case and punctuation: «Începem, acum.» and «începem acum» are the same."""
+    return tuple(re.findall(r"\w+", str(text).casefold()))
+
+
+def same_reading(saved: Line, line: Line) -> bool:
+    """``line`` is ``saved`` read again (audit 8 re-check 8 #09): the times overlap (at least half of the shorter
+    line) and the WORDS are the same. Only punctuation and case may differ — a «similar» text with another number,
+    date or a «not» is a different line (12 vs 20 boxes was merged away as 96 % alike). A duplicate is kept rather
+    than a line lost."""
+    overlap = min(saved.end, line.end) - max(saved.start, line.start)
+    shorter = min(saved.end - saved.start, line.end - line.start)
+    return overlap >= 0.5 * max(0.0, shorter) and _words(saved.text) == _words(line.text)
+
+
+def finite_line(start, end, source, text) -> Line | None:
+    """A line from transcript.jsonl, or None when its times are not finite non-negative numbers (a huge value
+    became inf and stopped the recovery — audit 8 re-check 8 #09). An end before the start is set to the start."""
+    start, end = float(start), float(end)
+    if not (math.isfinite(start) and math.isfinite(end)) or start < 0 or start > 3600 * MAX_HOURS * 2:
+        return None
+    return Line(start, max(start, min(end, start + 3600.0)), str(source), str(text))
 # audit 8 re-check 6 #09: how far each track is CONFIRMED on disk — every piece before it has its lines in
 # transcript.jsonl or is listed in deferred.json. A recovery goes on from here, not from the last saved line (a
 # piece whose first line failed and whose second was saved used to hide the first one for good).
@@ -403,19 +427,19 @@ class Transcriber:
 
     def remember_saved(self, lines: list[Line]):
         """Recovery: the lines already in transcript.jsonl. Audio read again (audit 8 re-check 7 #09: from the start
-        when no position was confirmed) gives the same speech at the same moment, maybe worded a little differently
-        — such a line is not added (nor written) a second time."""
+        when no position was confirmed) gives the same speech at the same moment — such a line (``same_reading``)
+        is not added (nor written) a second time. Lines with times that are not finite are left out."""
         for line in lines:
-            slot = int(float(line.start) // REREAD_SECONDS)
+            if not (math.isfinite(line.start) and math.isfinite(line.end)):
+                continue
+            slot = int(line.start // REREAD_SECONDS)
             self._saved.setdefault((line.source, slot), []).append(line)
 
     def _already_saved(self, line: Line) -> bool:
-        if not self._saved:
+        if not self._saved or not math.isfinite(line.start):
             return False
-        slot = int(float(line.start) // REREAD_SECONDS)
-        text = line.text.casefold()
-        return any(abs(other.start - line.start) < REREAD_SECONDS and
-                   difflib.SequenceMatcher(None, other.text.casefold(), text).ratio() >= REREAD_SIMILARITY
+        slot = int(line.start // REREAD_SECONDS)
+        return any(same_reading(other, line)
                    for index in (slot - 1, slot, slot + 1) for other in self._saved.get((line.source, index), ()))
 
     def _read_piece(self, path: Path, source: str, ready: int, final: bool):
@@ -555,9 +579,11 @@ def load_lines(folder: Path) -> list[Line]:
         for row in (Path(folder) / "transcript.jsonl").read_text(encoding="utf-8").splitlines():
             try:
                 data = json.loads(row)
-                lines.append(Line(float(data["start"]), float(data["end"]), str(data["source"]), str(data["text"])))
-            except (ValueError, KeyError, TypeError):
+                line = finite_line(data["start"], data["end"], data["source"], data["text"])
+            except (ValueError, KeyError, TypeError, OverflowError):
                 continue
+            if line is not None:
+                lines.append(line)
     except OSError:
         pass
     return lines

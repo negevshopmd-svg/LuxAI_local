@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4t — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4u — UPDATE 2026-12-04
+
+0.4.4u: Eighth re-check of the eighth audit. When a meeting is recovered, a line counts as already
+saved only when the very same words were said at the same moment (another number or a «not» is no
+longer lost); damaged times in the transcript no longer stop the recovery.
 
 0.4.4t: Seventh re-check of the eighth audit. A meeting recording without a position confirmed on
 disk is read again from the beginning after a crash (not from the last saved line), and lines

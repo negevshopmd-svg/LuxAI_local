@@ -1,3 +1,14 @@
+## 0.4.4u — Eighth re-check of the eighth audit (2026-12-04)
+
+The eighth re-check of 0.4.4t: 21 fixed, 1 partly, 1 open (08), 2 log observations. Fixed:
+- **09** meeting recovery (a regression of 0.4.4t): a line read again is the saved one only when the times
+  OVERLAP (at least half of the shorter line) and the WORDS are the same — only case and punctuation may differ
+  (`same_reading`). The 0.4.4t filter (start within 3 s, ≥ 85 % alike) merged «Trebuie livrate 12 cutii.» into
+  «…20 cutii.» (96 % alike): a quantity, a date or a «not» could vanish from recovered notes. A duplicate is kept
+  rather than a line lost. Times in `transcript.jsonl` must be finite non-negative numbers (`finite_line`; an end
+  before the start is set to the start): a huge value became inf and stopped the recovery with ValueError.
+Still open: **08** (four long functions — a separate refactor). Tests: `tests/test_recheck8h_fixes_044u.py` (6).
+
 ## 0.4.4t — Seventh re-check of the eighth audit (2026-12-04)
 
 The seventh re-check of 0.4.4s: 21 fixed, 1 partly, 1 open (08), 2 log observations. Fixed:

@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4t — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4u — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4u: A opta reverificare a auditului al optulea. La recuperarea unei ședințe, o replică e
+considerată deja salvată doar dacă are exact aceleași cuvinte în același moment (o cifră sau un
+„nu” diferit nu se mai pierde); timpii deteriorați din transcriere nu mai opresc recuperarea.
 
 0.4.4t: A șaptea reverificare a auditului al optulea. O ședință fără poziție confirmată pe disc
 se recitește de la început după o cădere (nu de la ultima replică salvată), iar replicile deja
