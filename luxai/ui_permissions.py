@@ -8,13 +8,14 @@ Three modes, kept in config.json as ``permission_mode``:
 - ``full`` — full access: nothing asks. Each action that would have asked is written into the chat instead.
   Commands that come from Telegram (PC Control) keep asking on the PC for ⚠ steps, as that extension promises.
 
-Turning on full access needs a confirmation in its own window that lists what it allows.
+Turning on full access needs a confirmation in a card drawn over the window that lists what it allows.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from luxai.icons import set_button_icon, set_label_icon
@@ -129,6 +130,7 @@ class PermissionButton(QPushButton):
         self._mode = mode if mode in MODES else DEFAULT_MODE
         self._language = normalize_language(get_ui_language())
         self._menu = None
+        self._overlay = None
         self.clicked.connect(self.open_menu)
         self._refresh()
 
@@ -163,7 +165,16 @@ class PermissionButton(QPushButton):
     def _choose(self, mode: str):
         if mode == self._mode:
             return
-        if mode == "full" and not FullAccessDialog.confirm(self.window(), self._language):
+        if mode == "full":  # only after «Confirm» in the card drawn over the window
+            self._overlay = FullAccessOverlay(self._language, self.window())
+            self._overlay.finished.connect(lambda accepted: accepted and self._apply("full"))
+            self._overlay.open()
+            return
+        self._apply(mode)
+
+    def _apply(self, mode: str):
+        self._overlay = None
+        if mode == self._mode:
             return
         self._mode = mode
         self._refresh()
@@ -278,18 +289,27 @@ class PermissionMenu(QWidget):
                 row.setFocus()
 
 
-class FullAccessDialog(QDialog):
-    """«Turn on full access?» — what it allows, the risks, Cancel (default) / Confirm."""
+class FullAccessOverlay(QWidget):
+    """«Turn on full access?» drawn INSIDE the Jarvis window (like ChatGPT): the window is dimmed and a card sits
+    in the middle. It is part of the app — no separate window to drag around. A click beside the card, Esc or
+    «Cancel» closes it without changing anything; «Confirm» turns full access on. ``finished(bool)`` reports it."""
+    finished = Signal(bool)
 
-    def __init__(self, language=None, parent=None):
+    CARD_WIDTH = 540
+    DIM = QColor(0, 0, 0, 150)
+
+    def __init__(self, language=None, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setObjectName("FullAccessDialog")
+        self.setObjectName("FullAccessOverlay")
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._done = False
         language = normalize_language(language or get_ui_language())
-        self.setWindowTitle(_pick(_DIALOG["title"], language))
-        self.setModal(True)
-        self.setMinimumWidth(500)
-        self.setMaximumWidth(560)
-        outer = QVBoxLayout(self)
+        self.card = QFrame(self)
+        self.card.setObjectName("FullAccessCard")
+        self.card.setFixedWidth(self.CARD_WIDTH)
+        self.card.setAccessibleName(_pick(_DIALOG["title"], language))
+        outer = QVBoxLayout(self.card)
         outer.setContentsMargins(22, 20, 22, 18)
         outer.setSpacing(12)
         head = QHBoxLayout()
@@ -297,10 +317,8 @@ class FullAccessDialog(QDialog):
         warning = QLabel()
         set_label_icon(warning, "circle-alert", size=20, role="permission")
         head.addWidget(warning)
-        title = QLabel(_pick(_DIALOG["title"], language))
-        title.setObjectName("FullAccessTitle")
-        title.setTextFormat(Qt.TextFormat.PlainText)
-        head.addWidget(title, 1)
+        self.title = self._text(_pick(_DIALOG["title"], language), "FullAccessTitle")
+        head.addWidget(self.title, 1)
         outer.addLayout(head)
         outer.addWidget(self._text(_pick(_DIALOG["intro"], language), "FullAccessText"))
         box = QFrame()
@@ -326,19 +344,19 @@ class FullAccessDialog(QDialog):
         buttons.addStretch(1)
         self.cancel_button = QPushButton(_pick(_DIALOG["cancel"], language))
         self.cancel_button.setObjectName("FullAccessCancel")
-        self.cancel_button.clicked.connect(self.reject)
+        self.cancel_button.clicked.connect(lambda: self.finish(False))
         self.confirm_button = QPushButton(_pick(_DIALOG["confirm"], language))
         self.confirm_button.setObjectName("FullAccessConfirm")
         set_button_icon(self.confirm_button, "circle-alert", size=15, role="danger")
-        self.confirm_button.clicked.connect(self.accept)
+        self.confirm_button.clicked.connect(lambda: self.finish(True))
         for button in (self.cancel_button, self.confirm_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setMinimumHeight(36)
+            button.setAutoDefault(False)
             buttons.addWidget(button)
         outer.addLayout(buttons)
-        self.cancel_button.setDefault(True)  # Enter does not turn it on by accident
-        self.cancel_button.setFocus()
-        self.resize(530, self.heightForWidth(530) if self.hasHeightForWidth() else self.sizeHint().height())
+        if parent is not None:
+            parent.installEventFilter(self)
 
     @staticmethod
     def _text(text: str, name: str) -> QLabel:
@@ -348,7 +366,67 @@ class FullAccessDialog(QDialog):
         label.setWordWrap(True)
         return label
 
-    @classmethod
-    def confirm(cls, parent=None, language=None) -> bool:
-        dialog = cls(language, parent)
-        return dialog.exec() == QDialog.DialogCode.Accepted
+    def open(self):
+        """Cover the whole window, put the card in the middle and give it the keyboard (Cancel first)."""
+        self._fit()
+        self.show()
+        self.raise_()
+        self.cancel_button.setFocus()
+
+    def _fit(self):
+        parent = self.parentWidget()
+        if parent is not None:
+            self.setGeometry(parent.rect())
+        width = min(self.CARD_WIDTH, max(320, self.width() - 32))
+        self.card.setFixedWidth(width)
+        height = self.card.layout().totalHeightForWidth(width) if self.card.layout().hasHeightForWidth() \
+            else self.card.sizeHint().height()
+        height = min(height, max(200, self.height() - 32))
+        self.card.setFixedHeight(height)
+        self.card.move(max(0, (self.width() - width) // 2), max(0, (self.height() - height) // 2))
+
+    def eventFilter(self, watched, event):
+        if watched is self.parentWidget() and event.type() == QEvent.Type.Resize:
+            self._fit()
+        return False
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self.DIM)
+
+    def mousePressEvent(self, event):
+        if not self.card.geometry().contains(event.position().toPoint()):
+            self.finish(False)  # a click beside the card closes it, like a menu
+        event.accept()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self.finish(False)
+            return
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            focused = self.focusWidget()
+            if focused in (self.cancel_button, self.confirm_button):
+                focused.click()
+            return
+        event.accept()  # nothing typed here reaches the chat behind
+
+    def focusNextPrevChild(self, next_child):
+        """Tab stays on the two buttons; the chat behind cannot be reached while this is open."""
+        target = self.confirm_button if self.focusWidget() is self.cancel_button else self.cancel_button
+        target.setFocus(Qt.FocusReason.TabFocusReason)
+        return True
+
+    def finish(self, accepted: bool):
+        if self._done:
+            return
+        self._done = True
+        parent = self.parentWidget()
+        if parent is not None:
+            parent.removeEventFilter(self)
+        self.hide()
+        self.finished.emit(bool(accepted))
+        self.close()

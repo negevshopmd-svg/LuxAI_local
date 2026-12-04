@@ -286,8 +286,13 @@ QLabel#PermissionOptionDetail {
 QLabel#PermissionOptionTitle[full="true"], QLabel#PermissionOptionDetail[full="true"] {
     color: $permfull;
 }
-QDialog#FullAccessDialog {
+QWidget#FullAccessOverlay {
+    background: transparent;
+}
+QFrame#FullAccessCard {
     background: $surface;
+    border: 1px solid $border;
+    border-radius: 16px;
 }
 QLabel#FullAccessTitle {
     color: $text;

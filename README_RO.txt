@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.4v — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4w — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4w: Confirmarea pentru „Acces complet” apare acum în interiorul ferestrei Jarvis (fundalul se
+întunecă), nu într-o fereastră separată; un clic pe lângă ea sau Esc o închide.
 
 0.4.4v: Lângă „+” în chat e un buton nou: cum confirmă Jarvis acțiunile. „Cere permisiunea”
 (întreabă mereu), „Confirmă în locul meu” (doar acțiunile periculoase, ca până acum) sau „Acces

@@ -1,3 +1,11 @@
+## 0.4.4w — Full access confirmed inside the window (2026-12-04)
+
+«Turn on full access?» is no longer a separate window (with its own title bar, movable): it is a card drawn
+INSIDE the Jarvis window over a dimmed background, like ChatGPT (`FullAccessOverlay`). A click beside the card,
+Esc or «Cancel» closes it without changing anything; «Confirm» turns full access on. It follows the window
+size, Tab stays on its two buttons and nothing typed reaches the chat behind it. Tests: `test_permission_modes_044v`
+(15, the card's own behaviour included).
+
 ## 0.4.4v — Permission picker in the chat (2026-12-04)
 
 New: next to «+» in the chat bar, a picker for how Jarvis confirms actions (`luxai/ui_permissions.py`):

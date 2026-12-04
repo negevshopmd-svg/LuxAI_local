@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4v — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4w — UPDATE 2026-12-04
+
+0.4.4w: The «Full access» confirmation now appears inside the Jarvis window (the background is
+dimmed), not as a separate window; a click beside it or Esc closes it.
 
 0.4.4v: Next to «+» in the chat there is a new button: how Jarvis confirms actions. «Ask
 permission» (always), «Confirm for me» (only risky ones, as before) or «Full access» (asks nothing;

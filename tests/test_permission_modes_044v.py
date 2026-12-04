@@ -65,23 +65,73 @@ class PickerTests(unittest.TestCase):
     def setUp(self):
         qt_app()
 
-    def test_full_access_needs_the_dialog(self):
+    def host(self):
+        from PySide6.QtWidgets import QVBoxLayout, QWidget
         from luxai import ui_permissions as up
-        button = up.PermissionButton("auto")
+        window = QWidget()
+        window.resize(900, 640)
+        button = up.PermissionButton("auto", window)
+        QVBoxLayout(window).addWidget(button)
+        window.show()
+        self.addCleanup(window.close)
+        return window, button
+
+    def overlay(self, window):
+        from luxai import ui_permissions as up
+        found = window.findChildren(up.FullAccessOverlay)
+        return found[-1] if found else None
+
+    def test_full_access_needs_the_card_inside_the_window(self):
+        window, button = self.host()
         changes = []
         button.mode_changed.connect(changes.append)
-        with mock.patch.object(up.FullAccessDialog, "confirm", return_value=False) as asked:
-            button._choose("full")
-        asked.assert_called_once()
-        self.assertEqual((button.mode, changes), ("auto", []))  # Cancel changes nothing
-        with mock.patch.object(up.FullAccessDialog, "confirm", return_value=True):
-            button._choose("full")
+        button._choose("full")
+        card = self.overlay(window)
+        self.assertIsNotNone(card)  # drawn INSIDE the window: no separate window to drag
+        self.assertIs(card.parentWidget(), window)
+        self.assertFalse(card.isWindow())
+        self.assertEqual(card.geometry(), window.rect())
+        self.assertTrue(card.cancel_button.hasFocus() or not card.isActiveWindow())
+        self.assertEqual((button.mode, changes), ("auto", []))  # nothing changes before Confirm
+        card.cancel_button.click()
+        self.assertEqual((button.mode, changes), ("auto", []))
+        button._choose("full")
+        self.overlay(window).confirm_button.click()
         self.assertEqual((button.mode, changes), ("full", ["full"]))
         self.assertTrue(button.property("full"))
-        with mock.patch.object(up.FullAccessDialog, "confirm") as asked:
-            button._choose("ask")  # a safer mode needs no dialog
-        asked.assert_not_called()
+        button._choose("ask")  # a safer mode needs no card
         self.assertEqual(changes, ["full", "ask"])
+
+    def test_a_click_beside_the_card_or_esc_closes_it(self):
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        window, button = self.host()
+        button._choose("full")
+        card = self.overlay(window)
+        answers = []
+        card.finished.connect(answers.append)
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        self.assertEqual(answers, [False])
+        self.assertEqual(button.mode, "auto")
+        button._choose("full")
+        card = self.overlay(window)
+        card.finished.connect(answers.append)
+        QTest.mouseClick(card.card, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))  # on the card itself: stays
+        self.assertEqual(answers, [False])
+        QTest.keyClick(card, Qt.Key.Key_Escape)
+        self.assertEqual(answers, [False, False])
+        self.assertEqual(button.mode, "auto")
+
+    def test_the_card_follows_the_window_size(self):
+        window, button = self.host()
+        button._choose("full")
+        card = self.overlay(window)
+        window.resize(700, 500)
+        qt_app().processEvents()
+        self.assertEqual(card.geometry(), window.rect())
+        inner = card.card.geometry()
+        self.assertTrue(card.rect().contains(inner))
+        self.assertLessEqual(abs(inner.center().x() - card.rect().center().x()), 2)
 
     def test_the_menu_lists_three_modes_and_reports_the_choice(self):
         from luxai import ui_permissions as up
@@ -100,18 +150,21 @@ class PickerTests(unittest.TestCase):
         for language in ("ru", "en", "ro"):
             button.set_language(language)
             seen.add(button.text())
-            dialog = up.FullAccessDialog(language)
-            self.assertTrue(dialog.windowTitle())
-            self.assertTrue(dialog.cancel_button.isDefault())  # Enter never turns full access on
+            card = up.FullAccessOverlay(language)
+            self.assertTrue(card.title.text())
+            self.assertTrue(card.card.accessibleName())
         self.assertEqual(seen, {"Полный доступ", "Full access", "Acces complet"})
 
-    def test_the_dialog_answers(self):
-        from luxai import ui_permissions as up
-        from PySide6.QtWidgets import QDialog
-        with mock.patch.object(up.FullAccessDialog, "exec", return_value=QDialog.DialogCode.Accepted):
-            self.assertTrue(up.FullAccessDialog.confirm(None, "ro"))
-        with mock.patch.object(up.FullAccessDialog, "exec", return_value=QDialog.DialogCode.Rejected):
-            self.assertFalse(up.FullAccessDialog.confirm(None, "ro"))
+    def test_tab_stays_on_the_two_buttons(self):
+        window, button = self.host()
+        button._choose("full")
+        card = self.overlay(window)
+        card.cancel_button.setFocus()
+        self.assertTrue(card.focusNextPrevChild(True))
+        self.assertIs(card.focusWidget(), card.confirm_button)
+        card.focusNextPrevChild(True)
+        self.assertIs(card.focusWidget(), card.cancel_button)
+        card.finish(False)
 
 
 class ConfirmActionTests(unittest.TestCase):
