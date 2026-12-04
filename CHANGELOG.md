@@ -1,3 +1,18 @@
+## 0.4.4x — The updater asks Jarvis to close (2026-12-04)
+
+Found by measuring: the updater ended an elevated Jarvis (admin mode) with `schtasks /End`; Windows then sends
+WM_CLOSE to its windows and TERMINATES the process about 0.35 s later. A clean exit takes ~0.2 s, so whenever
+something was still finishing the process was killed: its last saves were cut and the session had no «closed
+normally» line (0.4.4s and 0.4.4v — no crash: no Windows error event, no faulthandler trace).
+- `luxai/quit_signal.py`: Jarvis owns a named event per installation folder (`Local\LuxAI-Jarvis-quit-<hash>`,
+  Medium integrity label so the non-elevated updater can set it; interactive users may only wait/set). A daemon
+  thread waits on it; `MainWindow._quit_for_update` closes open dialogs and quits like «Quit» in the tray
+  (extensions stopped, settings flushed), writing «closing: the updater asked» into the session log.
+- `Update.close_jarvis`: asks first and waits up to 12 s; only a Jarvis that does not close (or one older than
+  0.4.4x) goes the old way, and a forced stop is written into `logs/fatal_error.log` («Updater: … stopped by
+  force»), so it is never taken for a crash.
+Tests: `tests/test_quit_signal_044x.py` (11, a real event set from another process included).
+
 ## 0.4.4w — Full access confirmed inside the window (2026-12-04)
 
 «Turn on full access?» is no longer a separate window (with its own title bar, movable): it is a card drawn

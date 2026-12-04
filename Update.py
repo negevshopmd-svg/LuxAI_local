@@ -1566,6 +1566,62 @@ def _task_running(name: str = TASK_NAME) -> bool:
     return any(word in line for word in ("Running", "Выполняется", "execu", "Wird ausgef"))
 
 
+QUIT_EVENT_PREFIX = "Local\\LuxAI-Jarvis-quit-"  # the same name as luxai/quit_signal.py (checked by a test)
+GRACEFUL_CLOSE_SECONDS = 12.0
+
+
+def quit_event_name() -> str:
+    return QUIT_EVENT_PREFIX + hashlib.sha1(str(ROOT).casefold().encode("utf-8")).hexdigest()[:16]
+
+
+def _ask_jarvis_to_quit() -> bool:
+    """Set this folder's quit event (a Jarvis 0.4.4x or later listens, also when it runs elevated).
+    False when nobody listens: an older Jarvis, or none running."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenEventW.restype = ctypes.c_void_p
+    kernel.OpenEventW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+    kernel.SetEvent.argtypes = [ctypes.c_void_p]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel.OpenEventW(0x0002 | 0x00100000, 0, quit_event_name())  # EVENT_MODIFY_STATE | SYNCHRONIZE
+    if not handle:
+        return False
+    try:
+        return bool(kernel.SetEvent(handle))
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def _jarvis_running(ours) -> bool:
+    return bool(_jarvis_pids(kill=False)) or bool(ours and _task_running(ours))
+
+
+def _wait_graceful_close(ours, seconds: float = GRACEFUL_CLOSE_SECONDS) -> bool:
+    """Ask Jarvis to close itself and wait for it. True when it closed on its own (0.4.4x: «schtasks /End»
+    terminates it ~0.35 s after WM_CLOSE, which cut its last saves and left no «closed normally» line)."""
+    import time
+    if not _ask_jarvis_to_quit():
+        return False
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        time.sleep(0.4)
+        if not _jarvis_running(ours):
+            return True
+    return False
+
+
+def _log_forced_close(reason: str) -> None:
+    """One line in the session log, so a forced stop is never taken for a crash."""
+    import datetime
+    try:
+        with open(ROOT / "logs" / "fatal_error.log", "a", encoding="utf-8") as handle:
+            handle.write(f"=== Updater: {reason} {datetime.datetime.now().isoformat(timespec='seconds')} ===\n")
+    except OSError:
+        pass
+
+
 def close_jarvis() -> int:
     """Close a running Jarvis of THIS folder before files and libraries are replaced (audit #5, #6).
 
@@ -1578,6 +1634,14 @@ def close_jarvis() -> int:
     import time
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     ours = our_admin_task()
+    if _wait_graceful_close(ours):
+        report("Jarvis s-a închis singur pentru actualizare.",
+               "Jarvis закрылся сам для обновления.",
+               "Jarvis closed itself for the update.")
+        time.sleep(1.0)  # let Windows release the files
+        return 1
+    if _jarvis_running(ours):
+        _log_forced_close("Jarvis did not close on request - stopped by force")
     if ours:
         try:
             subprocess.run(["schtasks", "/End", "/TN", ours], capture_output=True, timeout=15,

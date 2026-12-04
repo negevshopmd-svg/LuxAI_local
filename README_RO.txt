@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4w — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4x — ACTUALIZARE 2026-12-04
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4x: La actualizare, Jarvis e rugat să se închidă singur (ca „Ieșire” din tray) și are
+timp să-și termine salvările; doar dacă nu se închide în 12 secunde e oprit forțat, iar jurnalul
+spune clar asta.
 
 0.4.4w: Confirmarea pentru „Acces complet” apare acum în interiorul ferestrei Jarvis (fundalul se
 întunecă), nu într-o fereastră separată; un clic pe lângă ea sau Esc o închide.

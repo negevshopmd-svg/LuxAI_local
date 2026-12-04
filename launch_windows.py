@@ -35,6 +35,11 @@ def enable_native_crash_log():
         faulthandler.enable(file=_native_log_handle, all_threads=True)
         import atexit
         atexit.register(_mark_native_log, "closed normally")
+        try:  # 0.4.4x: «closing: the updater asked» goes into the same session frame
+            from luxai import quit_signal
+            quit_signal.set_session_marker(_mark_native_log)
+        except Exception:
+            pass
     except (OSError, RuntimeError, ValueError):
         pass
 

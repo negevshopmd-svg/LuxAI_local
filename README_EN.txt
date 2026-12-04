@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4w — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4x — UPDATE 2026-12-04
+
+0.4.4x: During an update Jarvis is asked to close itself (like «Quit» in the tray) and has time to
+finish its saves; only when it does not close within 12 seconds is it stopped by force, and the log
+says so plainly.
 
 0.4.4w: The «Full access» confirmation now appears inside the Jarvis window (the background is
 dimmed), not as a separate window; a click beside it or Esc closes it.

@@ -268,6 +268,7 @@ class AudioDiagnosticsWorker(QThread):
 
 class MainWindow(QMainWindow):
     command_hotkey = Signal(str)
+    quit_requested = Signal()  # 0.4.4x: the updater asks this Jarvis to close (luxai/quit_signal.py)
     local_ai_checked = Signal()
     command_editor_plan_ready = Signal(object, object, str)
     attachment_reply_ready = Signal(int, object, str)
@@ -1966,6 +1967,24 @@ class MainWindow(QMainWindow):
     def quit_from_tray(self):
         self._quitting = True
         self.close()
+
+    def _quit_for_update(self):
+        """The updater asked (0.4.4x): close like «Quit» in the tray — extensions stopped, settings flushed —
+        instead of being terminated by «schtasks /End» about 0.35 s after WM_CLOSE. An open dialog (a
+        confirmation, a message) is closed first: its own event loop would otherwise keep Jarvis running."""
+        from luxai import quit_signal
+        quit_signal.note("closing: the updater asked")
+        if self.pending_confirmation_dialog is not None:
+            self.pending_confirmation_result = False
+        for _ in range(8):
+            modal = QApplication.activeModalWidget()
+            if modal is None:
+                break
+            if hasattr(modal, "reject"):
+                modal.reject()
+            else:
+                modal.close()
+        self.quit_from_tray()
 
     def sync_prefix(self, enabled):
         # Keep both controls synchronized without restarting/blocking the audio thread.
@@ -5412,7 +5431,19 @@ def main():
     app.setStyleSheet(build_styles())
     window = MainWindow()
     window.show()
+    _listen_for_quit_requests(window)
     return app.exec()
+
+
+def _listen_for_quit_requests(window):
+    """0.4.4x: the updater sets this folder's quit event instead of terminating Jarvis (luxai/quit_signal.py)."""
+    from luxai import quit_signal
+    handle = quit_signal.create(BASE)
+    if not handle:
+        return
+    window._quit_event = handle  # kept for the life of the process: closing it would remove the name
+    window.quit_requested.connect(window._quit_for_update)
+    quit_signal.watch(handle, window.quit_requested.emit)
 
 
 if __name__ == "__main__":
