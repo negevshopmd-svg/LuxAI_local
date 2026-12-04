@@ -1598,18 +1598,20 @@ def _jarvis_running(ours) -> bool:
     return bool(_jarvis_pids(kill=False)) or bool(ours and _task_running(ours))
 
 
-def _wait_graceful_close(ours, seconds: float = GRACEFUL_CLOSE_SECONDS) -> bool:
-    """Ask Jarvis to close itself and wait for it. True when it closed on its own (0.4.4x: «schtasks /End»
-    terminates it ~0.35 s after WM_CLOSE, which cut its last saves and left no «closed normally» line)."""
+def _wait_graceful_close(ours, seconds: float = GRACEFUL_CLOSE_SECONDS) -> str:
+    """Ask Jarvis to close itself and wait for it (0.4.4x: «schtasks /End» terminates it ~0.35 s after WM_CLOSE,
+    which cut its last saves and left no «closed normally» line). «closed»: it closed on its own; «stayed»: it was
+    asked and is still running after ``seconds``; «not_asked»: nothing listens (none running, or a Jarvis older
+    than 0.4.4x)."""
     import time
     if not _ask_jarvis_to_quit():
-        return False
+        return "not_asked"
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         time.sleep(0.4)
         if not _jarvis_running(ours):
-            return True
-    return False
+            return "closed"
+    return "stayed"
 
 
 def _log_forced_close(reason: str) -> None:
@@ -1634,14 +1636,18 @@ def close_jarvis() -> int:
     import time
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     ours = our_admin_task()
-    if _wait_graceful_close(ours):
+    outcome = _wait_graceful_close(ours)
+    if outcome == "closed":
         report("Jarvis s-a închis singur pentru actualizare.",
                "Jarvis закрылся сам для обновления.",
                "Jarvis closed itself for the update.")
         time.sleep(1.0)  # let Windows release the files
         return 1
-    if _jarvis_running(ours):
-        _log_forced_close("Jarvis did not close on request - stopped by force")
+    if outcome == "stayed":
+        _log_forced_close(f"Jarvis did not close within {GRACEFUL_CLOSE_SECONDS:.0f} s of the request - "
+                          "stopped by force")
+    elif _jarvis_running(ours):  # 0.4.4y: a Jarvis before 0.4.4x cannot be asked — said so, not «did not close»
+        _log_forced_close("this Jarvis cannot be asked to close (a version before 0.4.4x) - stopped by force")
     if ours:
         try:
             subprocess.run(["schtasks", "/End", "/TN", ours], capture_output=True, timeout=15,

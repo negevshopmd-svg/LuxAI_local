@@ -1,3 +1,11 @@
+## 0.4.4y — The forced-stop line says why (2026-12-05)
+
+Checked live after installing 0.4.4x: the elevated Jarvis, asked by a non-elevated process, closed itself in
+0.24 s with «closing: the updater asked» and «closed normally» in the log. The same update showed a wrong line:
+0.4.4w could not be asked (it had no event yet), yet the log said «did not close on request». `_wait_graceful_close`
+now returns «closed» / «stayed» / «not_asked», and the line names the real reason: «did not close within 12 s of
+the request» or «this Jarvis cannot be asked to close (a version before 0.4.4x)». Tests: `test_quit_signal_044x` (12).
+
 ## 0.4.4x — The updater asks Jarvis to close (2026-12-04)
 
 Found by measuring: the updater ended an elevated Jarvis (admin mode) with `schtasks /End`; Windows then sends

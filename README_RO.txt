@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.4x — ACTUALIZARE 2026-12-04
+LUXAI LOCAL 0.4.4y — ACTUALIZARE 2026-12-05
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4y: Când actualizarea trebuie totuși să oprească forțat Jarvis, jurnalul spune motivul
+corect (nu s-a închis la timp, sau e o versiune care încă nu putea fi rugată).
 
 0.4.4x: La actualizare, Jarvis e rugat să se închidă singur (ca „Ieșire” din tray) și are
 timp să-și termine salvările; doar dacă nu se închide în 12 secunde e oprit forțat, iar jurnalul

@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4x — UPDATE 2026-12-04
+LUXAI LOCAL (JARVIS) 0.4.4y — UPDATE 2026-12-05
+
+0.4.4y: When the updater still has to stop Jarvis by force, the log gives the right reason (it
+did not close in time, or it is a version that could not be asked yet).
 
 0.4.4x: During an update Jarvis is asked to close itself (like «Quit» in the tray) and has time to
 finish its saves; only when it does not close within 12 seconds is it stopped by force, and the log
