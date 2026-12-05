@@ -269,6 +269,7 @@ class AudioDiagnosticsWorker(QThread):
 class MainWindow(QMainWindow):
     command_hotkey = Signal(str)
     quit_requested = Signal()  # 0.4.4x: the updater asks this Jarvis to close (luxai/quit_signal.py)
+    show_requested = Signal()  # 0.4.4z: run_windows.bat clicked while this Jarvis already runs (e.g. in the tray)
     local_ai_checked = Signal()
     command_editor_plan_ready = Signal(object, object, str)
     attachment_reply_ready = Signal(int, object, str)
@@ -5432,7 +5433,11 @@ def main():
     window = MainWindow()
     window.show()
     _listen_for_quit_requests(window)
-    return app.exec()
+    result = app.exec()
+    # 0.4.4z: the window is gone; the process may not linger without it (luxai/quit_signal.exit_watchdog)
+    from luxai import quit_signal
+    quit_signal.exit_watchdog()
+    return result
 
 
 def _listen_for_quit_requests(window):
@@ -5444,6 +5449,11 @@ def _listen_for_quit_requests(window):
     window._quit_event = handle  # kept for the life of the process: closing it would remove the name
     window.quit_requested.connect(window._quit_for_update)
     quit_signal.watch(handle, window.quit_requested.emit)
+    shown = quit_signal.create(BASE, "show")
+    if shown:
+        window._show_event = shown
+        window.show_requested.connect(window.show_from_tray)
+        quit_signal.watch(shown, window.show_requested.emit)
 
 
 if __name__ == "__main__":

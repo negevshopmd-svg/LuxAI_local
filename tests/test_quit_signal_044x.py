@@ -180,5 +180,91 @@ class UpdaterSideTests(unittest.TestCase):
         self.assertEqual(self.forced_line("not_asked", False), "")  # nothing running: nothing to log
 
 
+WATCHDOG_CHILD = r"""
+import sys, threading, time
+sys.path.insert(0, sys.argv[1])
+from luxai import quit_signal
+log = open(sys.argv[2], "a", encoding="utf-8") if sys.argv[3] == "log" else None
+marks = []
+quit_signal.set_session_marker(lambda event: (log.write("=== " + event + " ===\n"), log.flush()) if log else None, log)
+
+def background_work_that_never_ends():
+    threading.Event().wait()
+
+threading.Thread(target=background_work_that_never_ends, name="StuckWorker").start()  # NOT a daemon
+quit_signal.exit_watchdog(1.5)
+"""
+
+
+class ExitWatchdogTests(unittest.TestCase):
+    """0.4.4z: a Jarvis whose window closed but whose process stayed (a background thread that never ended) kept
+    the admin task «Running» for a day; run_windows.bat then started nothing."""
+
+    def run_child(self, mode):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "fatal_error.log"
+            script = Path(folder) / "child.py"
+            script.write_text(WATCHDOG_CHILD, encoding="utf-8")
+            result = subprocess.run([sys.executable, str(script), str(REPO), str(log), mode], timeout=60,
+                                    capture_output=True, text=True)
+            return result.returncode, log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_a_process_held_by_a_thread_ends_and_names_the_thread(self):
+        code, text = self.run_child("log")
+        self.assertNotEqual(code, 0)  # it ended (the test would time out otherwise), not normally
+        self.assertIn("=== window closed - exiting ===", text)
+        self.assertIn("Timeout", text)  # faulthandler's dump of every thread
+        self.assertIn("background_work_that_never_ends", text)  # the culprit is named
+
+    def test_without_a_log_it_still_ends(self):
+        code, _text = self.run_child("none")
+        self.assertNotEqual(code, 0)
+
+
+class ShowRequestTests(unittest.TestCase):
+    def test_each_kind_has_its_own_name(self):
+        from luxai import quit_signal
+        import Update
+        self.assertNotEqual(quit_signal.event_name("C:/x", "show"), quit_signal.event_name("C:/x", "quit"))
+        self.assertEqual(quit_signal.event_name(Update.ROOT, "quit"), Update.quit_event_name())
+        with self.assertRaises(ValueError):
+            quit_signal.event_name("C:/x", "format")
+
+    @unittest.skipUnless(WINDOWS, "named events are Windows objects")
+    def test_run_windows_bat_check_shows_a_running_jarvis(self):
+        """«python -m luxai.quit_signal show» (what run_windows.bat runs) reaches a listening Jarvis of the same
+        folder: exit code 0, and the window is asked to come up; 1 when nobody listens."""
+        from luxai import quit_signal
+        command = [sys.executable, "-m", "luxai.quit_signal", "show"]
+        self.assertEqual(subprocess.run(command, cwd=REPO, timeout=60).returncode, 1)
+        handle = quit_signal.create(REPO, "show")
+        self.addCleanup(quit_signal._kernel().CloseHandle, handle)
+        heard, stop = threading.Event(), threading.Event()
+        self.addCleanup(stop.set)
+        quit_signal.watch(handle, heard.set, stop)
+        self.assertEqual(subprocess.run(command, cwd=REPO, timeout=60).returncode, 0)
+        self.assertTrue(heard.wait(5))
+        self.assertEqual(subprocess.run(command[:-1] + ["anything"], cwd=REPO, timeout=60).returncode, 1)
+
+    def test_jarvis_listens_for_both(self):
+        import main
+        created = []
+        window = SimpleNamespace(quit_requested=mock.Mock(), show_requested=mock.Mock(),
+                                 _quit_for_update=object(), show_from_tray=object())
+        with mock.patch("luxai.quit_signal.create", side_effect=lambda root, kind="quit": created.append(kind) or 7),                 mock.patch("luxai.quit_signal.watch") as watch:
+            main._listen_for_quit_requests(window)
+        self.assertEqual(created, ["quit", "show"])
+        window.show_requested.connect.assert_called_once_with(window.show_from_tray)
+        self.assertEqual(watch.call_count, 2)
+
+    def test_run_windows_bat_asks_before_starting_the_task(self):
+        text = (REPO / "run_windows.bat").read_bytes()
+        self.assertTrue(all(byte < 128 for byte in text))
+        body = text.decode("ascii")
+        show = body.index("-m luxai.quit_signal show")
+        self.assertLess(show, body.index('schtasks /Run /TN "%ADMIN_TASK%"'))
+        self.assertLess(show, body.index('start "" "%JARVIS_EXE%"'))
+
+
 if __name__ == "__main__":
     unittest.main()

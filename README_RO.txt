@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.4y — ACTUALIZARE 2026-12-05
+LUXAI LOCAL 0.4.4z — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.4z: Dacă Jarvis rulează deja (și ascuns în tray), run_windows.bat îi deschide fereastra. Un
+Jarvis a cărui fereastră s-a închis nu mai poate rămâne pornit fără fereastră (era motivul pentru
+care nu mai pornea nimic): după 20 de secunde se oprește și notează în jurnal ce l-a ținut.
 
 0.4.4y: Când actualizarea trebuie totuși să oprească forțat Jarvis, jurnalul spune motivul
 corect (nu s-a închis la timp, sau e o versiune care încă nu putea fi rugată).

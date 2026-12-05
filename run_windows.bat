@@ -50,6 +50,9 @@ rem The task XML has the path XML-encoded (an & becomes &amp;): the same check a
 rem settings switch decodes it, instead of a raw text search (audit 8 #22).
 set "ADMIN_OK=1"
 if exist ".venv\Scripts\python.exe" ".venv\Scripts\python.exe" -c "import sys; from luxai.admin_mode import task_belongs_here; sys.exit(0 if task_belongs_here(sys.argv[1]) else 1)" "%ADMIN_TASK%" >nul 2>&1 && set "ADMIN_OK=0"
+rem 0.4.4z: a Jarvis that already runs (also hidden in the tray) shows its window; the task alone
+rem would ignore a second start silently.
+if exist ".venv\Scripts\python.exe" ".venv\Scripts\python.exe" -m luxai.quit_signal show >nul 2>&1 && exit /b 0
 if "%ADMIN_OK%"=="0" (
     schtasks /Run /TN "%ADMIN_TASK%" >nul 2>&1
     if not errorlevel 1 exit /b 0

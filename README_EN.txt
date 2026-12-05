@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.4y — UPDATE 2026-12-05
+LUXAI LOCAL (JARVIS) 0.4.4z — UPDATE 2026-12-06
+
+0.4.4z: When Jarvis already runs (also hidden in the tray), run_windows.bat opens its window. A
+Jarvis whose window closed can no longer stay running without one (the reason nothing started):
+after 20 seconds it ends and writes into the log what held it.
 
 0.4.4y: When the updater still has to stop Jarvis by force, the log gives the right reason (it
 did not close in time, or it is a version that could not be asked yet).

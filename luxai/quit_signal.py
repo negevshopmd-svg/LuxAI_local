@@ -27,17 +27,49 @@ WAIT_OBJECT_0 = 0
 EVENT_SDDL = "D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x100002;;;IU)S:(ML;;NW;;;ME)"
 
 _marker = None  # launch_windows' session log writer («=== Jarvis … closing: … ===»)
+_log_file = None  # the same open logs/fatal_error.log (for the exit watchdog's thread dump)
+EXIT_WATCHDOG_SECONDS = 20.0
 
 
-def event_name(root) -> str:
+KINDS = ("quit", "show")  # 0.4.4z «show»: run_windows.bat opens the window of a Jarvis that already runs
+
+
+def event_name(root, kind: str = "quit") -> str:
     """The same folder hash as the single-instance mutex in launch_windows.py."""
+    if kind not in KINDS:
+        raise ValueError(kind)
     digest = hashlib.sha1(str(Path(root)).casefold().encode("utf-8")).hexdigest()[:16]
-    return "Local\\LuxAI-Jarvis-quit-" + digest
+    return f"Local\\LuxAI-Jarvis-{kind}-" + digest
 
 
-def set_session_marker(marker) -> None:
-    global _marker
+def set_session_marker(marker, log_file=None) -> None:
+    global _marker, _log_file
     _marker = marker
+    _log_file = log_file
+
+
+def exit_watchdog(seconds: float = EXIT_WATCHDOG_SECONDS) -> None:
+    """After the window closed (0.4.4z). The process must not outlive its window: one was found a day later
+    still running with no window at all — Python was waiting for a background thread that never ended, so the
+    admin task stayed «Running» and run_windows.bat silently started nothing. When the process has not ended
+    within ``seconds``, the stack of EVERY thread goes into logs/fatal_error.log (so the one that held it is
+    named) and the process ends. A normal exit cancels nothing: the process is simply gone before the timer."""
+    note("window closed - exiting")
+    log = _log_file
+    if log is not None:
+        try:
+            import faulthandler
+            faulthandler.dump_traceback_later(seconds, exit=True, file=log)
+            return
+        except (OSError, RuntimeError, ValueError):
+            pass
+
+    def stop_anyway():  # no log file (main.py started without the launcher): end without the dump
+        import time
+        time.sleep(seconds)
+        os._exit(1)
+
+    threading.Thread(target=stop_anyway, daemon=True, name="JarvisExitWatchdog").start()
 
 
 def note(event: str) -> None:
@@ -69,7 +101,7 @@ def _kernel():
     return kernel
 
 
-def create(root):
+def create(root, kind: str = "quit"):
     """The event this Jarvis listens on (auto-reset, not set), or None when it cannot be made (not Windows, or
     the name is taken by something else). Falls back to the default security when the label cannot be set."""
     if os.name != "nt":
@@ -87,19 +119,25 @@ def create(root):
         attributes = None
     try:
         handle = kernel.CreateEventW(ctypes.byref(attributes) if attributes is not None else None, 0, 0,
-                                     event_name(root))
+                                     event_name(root, kind))
     finally:
         if descriptor.value:
             kernel.LocalFree(descriptor)
     return handle or None
 
 
-def request(root) -> bool:
-    """Ask the Jarvis of ``root`` to close. False when none listens (not running, or a version before 0.4.4x)."""
+def request(root, kind: str = "quit") -> bool:
+    """Ask the Jarvis of ``root`` to close («quit») or to show its window («show»). False when none listens (not
+    running, or a version before 0.4.4x / 0.4.4z)."""
     if os.name != "nt":
         return False
     kernel = _kernel()
-    handle = kernel.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, 0, event_name(root))
+    handle = kernel.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, 0, event_name(root, kind))
+    if handle and kind == "show":
+        try:  # the user clicked run_windows.bat: that click lets Jarvis come to the front
+            ctypes.windll.user32.AllowSetForegroundWindow(-1)  # ASFW_ANY
+        except (AttributeError, OSError):
+            pass
     if not handle:
         return False
     try:
@@ -121,3 +159,12 @@ def watch(handle, on_quit, stop: threading.Event | None = None) -> threading.Thr
     thread = threading.Thread(target=run, daemon=True, name="JarvisQuitSignal")
     thread.start()
     return thread
+
+
+if __name__ == "__main__":
+    # run_windows.bat: «python -m luxai.quit_signal show» — exit code 0 when a running Jarvis was asked to show its
+    # window (then nothing else is started), 1 when none listens.
+    import sys
+    wanted = sys.argv[1] if len(sys.argv) > 1 else ""
+    folder = Path(__file__).resolve().parents[1]
+    sys.exit(0 if wanted in KINDS and request(folder, wanted) else 1)

@@ -1,3 +1,21 @@
+## 0.4.4z — Jarvis never lingers without a window; run_windows.bat shows a running one (2026-12-06)
+
+Reported: run_windows.bat flashed a console and nothing started. Found: the Jarvis started a day earlier (admin
+mode) was still running with NO window at all (no main window, no tray icon — only Qt's hidden helper windows):
+its window had closed but the process never ended, Python waiting for a background thread. The admin task stayed
+«Running» (MultipleInstancesPolicy IgnoreNew), so every new start was ignored silently. It was stopped and a
+fresh Jarvis started.
+- `quit_signal.exit_watchdog` (called when the event loop ends): if the process is still alive 20 s after its
+  window closed, faulthandler writes the stack of EVERY thread into `logs/fatal_error.log` (so the thread that
+  held it is named) and the process ends. «window closed - exiting» marks the moment in the session log.
+- run_windows.bat first runs `python -m luxai.quit_signal show`: a Jarvis that already runs (also one hidden in
+  the tray) shows and raises its window (`show_requested` → `show_from_tray`; the clicking process allows the
+  foreground switch); only when none listens is the task / a new process started. The same per-folder named
+  events as 0.4.4x («quit» / «show»).
+Not reproduced live: which thread held the old process (it ran elevated, its stacks could not be read) — the
+watchdog's dump will name it if it happens again. Tests: `test_quit_signal_044x` (18; a real child process held
+by a thread included).
+
 ## 0.4.4y — The forced-stop line says why (2026-12-05)
 
 Checked live after installing 0.4.4x: the elevated Jarvis, asked by a non-elevated process, closed itself in
