@@ -657,6 +657,8 @@ def steam_activity(download: dict | None, language: str) -> Activity | None:
     from luxai.steam_activity import human_bytes, human_eta, human_rate
     appid = str(download.get("appid", ""))
     name = download.get("name") or f"Steam {appid}"
+    if download.get("workshop"):
+        name = f"{name} · Workshop"  # 0.4.5h: the game's mods, not the game itself
     total = float(download.get("total") or 0)
     progress = min(1.0, float(download.get("downloaded") or 0) / total) if total > 0 else None
     phase = str(download.get("phase", "downloading"))

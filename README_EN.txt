@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.5g — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5h — UPDATE 2026-12-06
+
+0.4.5h: Steam sync: Workshop mod updates (e.g. RimWorld) no longer stay stuck at «0%» — the island
+shows them as «Game · Workshop» and clears them when Steam is done; at start, long-finished
+downloads are not announced again.
 
 0.4.5g: The «/» list lights one row: the mouse moves the choice (and the explanation on the right).
 

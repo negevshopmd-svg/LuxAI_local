@@ -18,11 +18,16 @@ from pathlib import Path
 LINE = re.compile(r"^\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\] (.*)$")
 STARTED = re.compile(r"AppID (\d+) update started : download (\d+)/(\d+), store \d+/\d+, reuse \d+/\d+, delta \d+/\d+, "
                      r"stage (\d+)/(\d+)")
-CHANGED = re.compile(r"AppID (\d+) App update changed : (.*)$")
+# 0.4.5h: Workshop (mod) updates write «Workshop update changed» — they were not recognised, and the island stayed
+# at «preparing 0 %» for good (RimWorld's mods, finished in a second)
+CHANGED = re.compile(r"AppID (\d+) (App|Workshop) update changed : (.*)$")
 RATE = re.compile(r"Current download rate: ([\d.]+) Mbps")
 FINISHED = re.compile(r"AppID (\d+) finished update")
 CANCELED = re.compile(r"AppID (\d+) update canceled")
 SUSPENDED = re.compile(r"AppID (\d+) state changed : .*\(Suspended\)")
+# Steam's scheduler closes EVERY update with this line — a Workshop update has no «finished update» line at all
+SCHEDULER = re.compile(r"AppID (\d+) scheduler finished : (removed from|staying in) schedule \(result ([^,]+)")
+STALE_SECONDS = 600  # no line for this long: Steam was closed or the log stopped
 TAIL_ON_START = 300_000  # bytes of the log read at start: enough to find a download that is already running
 
 
@@ -72,6 +77,7 @@ class SteamDownloads:
             size = path.stat().st_size
         except OSError:
             return
+        first_look = self.offset is None
         if self.offset is None or size < self.offset:
             self.offset = max(0, size - TAIL_ON_START) if self.offset is None else 0  # first look / log rotated
             self._partial = ""
@@ -94,6 +100,8 @@ class SteamDownloads:
             lines.pop(0)  # we started in the middle of a line
         for line in lines:
             self.feed(line.rstrip("\r"))
+        if skip_first or first_look:
+            self.done = []  # 0.4.5h: what finished BEFORE Jarvis started is not announced again at every start
 
     def feed(self, line: str):
         match = LINE.match(line)
@@ -119,15 +127,27 @@ class SteamDownloads:
             if found and app is not None and found.group(1) == app["appid"]:
                 self._advance(when)
                 if kind == "finished":
-                    self.done.append({"appid": app["appid"], "total": app["total"], "seconds": when - app["started"]})
-                    self.app = None
+                    self._finish(when)
                 else:
                     app["phase"], app["rate"] = "paused", 0.0
                 return
+        scheduled = SCHEDULER.search(body)
+        if scheduled and app is not None and scheduled.group(1) == app["appid"]:
+            self._advance(when)
+            removed, result = scheduled.group(2) == "removed from", scheduled.group(3).strip()
+            if removed and result == "No Error":
+                self._finish(when)
+            elif removed:
+                self.app = None  # given up (an error): nothing more will come for it
+            else:
+                app["phase"], app["rate"] = "paused", 0.0  # «staying in schedule (result Suspended)»
+            return
         changed = CHANGED.search(body)
         if changed and app is not None and changed.group(1) == app["appid"]:
             self._advance(when)
-            phase = phase_of(changed.group(2))
+            if changed.group(2) == "Workshop":
+                app["workshop"] = True
+            phase = phase_of(changed.group(3))
             if phase == "stopped":
                 app["phase"], app["rate"] = ("paused" if app["phase"] != "finished" else "finished"), 0.0
                 return
@@ -139,6 +159,12 @@ class SteamDownloads:
             elif phase == "downloading" and app.pop("complete", False):
                 app["downloaded"] = app.pop("estimate", app["downloaded"])  # it went on downloading after all
             app["phase"] = phase
+
+    def _finish(self, when: float):
+        app = self.app
+        self.done.append({"appid": app["appid"], "total": app["total"], "seconds": when - app["started"],
+                          "workshop": bool(app.get("workshop"))})
+        self.app = None
 
     def _advance(self, when: float):
         """Bytes downloaded since the last line, at the last known rate."""
@@ -160,10 +186,13 @@ class SteamDownloads:
             downloaded = min(app["total"], downloaded + app["rate"] * max(0.0, min(now - app["at"], 180)))
         left = max(0.0, app["total"] - downloaded)
         eta = left / app["rate"] if app["rate"] > 0 and app["phase"] == "downloading" else None
-        stale = app["phase"] == "downloading" and now - app["at"] > 600  # Steam closed or the log stopped
+        quiet = now - app["at"] > STALE_SECONDS
+        if quiet and app["phase"] == "preparing":
+            return None  # 0.4.5h: «preparing» with nothing more for 10 min is over (a paused one stays: Steam keeps it)
+        stale = app["phase"] == "downloading" and quiet  # Steam closed or the log stopped
         return {"appid": app["appid"], "phase": "paused" if stale else app["phase"], "downloaded": downloaded,
                 "total": app["total"], "rate": 0.0 if stale else app["rate"], "eta": None if stale else eta,
-                "complete": bool(app.get("complete"))}
+                "complete": bool(app.get("complete")), "workshop": bool(app.get("workshop"))}
 
     def take_done(self) -> list[dict]:
         done, self.done = self.done, []

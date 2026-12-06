@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.5g — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5h — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5h: Sincronizarea cu Steam: actualizările de moduri din Workshop (de ex. RimWorld) nu mai rămân
+blocate la „0%” — insula le arată ca „Joc · Workshop” și le închide când Steam termină; la pornire
+nu mai anunță din nou descărcări terminate demult.
 
 0.4.5g: În lista „/” e luminat un singur rând: mouse-ul mută alegerea (și explicația din dreapta).
 

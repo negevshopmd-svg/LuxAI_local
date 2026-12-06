@@ -1,3 +1,18 @@
+## 0.4.5h — Steam sync: Workshop updates, the scheduler's end line (2026-12-06)
+
+Reported: the island showed «RimWorld 0 %» while Steam said the update was finished. Found in the user's real
+`content_log.txt`: it was a WORKSHOP (mods) update — Steam writes «Workshop update changed» (not «App update
+changed») and closes it only with «scheduler finished : removed from schedule», with no «finished update» line.
+Neither was recognised, so the island stayed at «preparing 0 %» for good.
+- `luxai/steam_activity.py`: both «App» and «Workshop» state lines; the scheduler's end line finishes an update
+  (result «No Error»), drops it (another result: given up) or pauses it («staying in schedule», Suspended); a
+  finished update is announced once (a game's «finished update» + its scheduler line count as one).
+- What finished BEFORE Jarvis started is no longer announced again at every start (the log's tail is replayed).
+- «Preparing» with no line for 10 minutes is no longer shown; a paused download stays (Steam keeps it queued).
+- The island names mods: «RimWorld · Workshop».
+Replayed over the user's whole log: 270 updates seen to their end (221 before), none left open at the end
+(RimWorld before). Tests: `tests/test_steam_workshop_045h.py` (6, the user's own RimWorld lines).
+
 ## 0.4.5g — One lit row in the slash list (2026-12-06)
 
 Reported: in the «/» list the first row stayed lit while another one was lit under the mouse — two looked chosen.
