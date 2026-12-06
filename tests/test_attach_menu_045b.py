@@ -86,5 +86,65 @@ class MainWindowTests(unittest.TestCase):
         tray.add_paths.assert_called_once()
 
 
+class SecondClickTests(unittest.TestCase):
+    """0.4.5d: with the menu open, a click on its own button closes it (the click used to open it again)."""
+
+    def setUp(self):
+        qt_app()
+
+    def press(self, popup, widget):
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
+        point = widget.mapToGlobal(widget.rect().center())
+        local = popup.mapFromGlobal(point)
+        event = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(local), QPointF(point), Qt.MouseButton.LeftButton,
+                            Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        qt_app().sendEvent(popup, event)
+
+    def host(self):
+        from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+        window = QWidget()
+        window.setGeometry(100, 500, 700, 200)
+        row = QHBoxLayout(window)
+        plus, other = QPushButton("+"), QPushButton("other")
+        row.addWidget(plus)
+        row.addWidget(other)
+        window.show()
+        qt_app().processEvents()
+        self.addCleanup(window.close)
+        return window, plus, other
+
+    def check(self, make):
+        from PySide6.QtCore import Qt
+        window, plus, other = self.host()
+        menu = make(window)
+        menu.show_above(plus)
+        self.press(menu, plus)
+        self.assertTrue(menu.testAttribute(Qt.WidgetAttribute.WA_NoMouseReplay))  # the button does not get it
+        self.assertFalse(menu.isVisible())
+        menu = make(window)
+        menu.show_above(plus)
+        self.press(menu, other)
+        self.assertFalse(menu.testAttribute(Qt.WidgetAttribute.WA_NoMouseReplay))  # elsewhere: a normal click
+        self.assertFalse(menu.isVisible())
+
+    def test_plus_menu(self):
+        from luxai.ui_attach_menu import AttachMenu
+        self.check(lambda window: AttachMenu("en", window))
+
+    def test_permission_menu(self):
+        from luxai.ui_permissions import PermissionMenu
+        self.check(lambda window: PermissionMenu("auto", "en", window))
+
+    def test_a_press_inside_is_not_a_close(self):
+        from luxai.ui_attach_menu import AttachMenu
+        window, plus, _other = self.host()
+        menu = AttachMenu("en", window)
+        menu.show_above(plus)
+        self.press(menu, menu.items[0])
+        self.assertTrue(menu.isVisible())
+        menu.close()
+
+
 if __name__ == "__main__":
     unittest.main()

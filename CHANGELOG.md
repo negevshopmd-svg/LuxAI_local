@@ -1,3 +1,13 @@
+## 0.4.5d — A second click on «+» closes its menu (2026-12-06)
+
+Reported: with the «+» menu open, clicking «+» again opened it again instead of closing it. The press outside
+closed the popup and Qt then replayed it to the button, which opened a new menu. `close_on_outside_press`
+(`luxai/ui_attach_menu.py`): a press on the popup's own button closes it WITHOUT replaying the press
+(`WA_NoMouseReplay`); a press anywhere else still reaches what is under it. The permission menu has the same fix.
+Found while testing it: the menus were placed before their real height was known — the permission menu came out
+~28 px lower and covered its own button. `place_above` now places them again once shown. Tests: 3 more in
+`tests/test_attach_menu_045b.py`.
+
 ## 0.4.5c — Slash commands in the chat (2026-12-06)
 
 Type «/» in the chat and a list of Jarvis' OWN commands opens above the message field (`luxai/ui_slash.py`): it

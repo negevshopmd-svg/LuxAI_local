@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5c — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5d — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5d: Un al doilea clic pe „+” (sau pe butonul de permisiuni) închide meniul, nu îl redeschide.
 
 0.4.5c: Comenzi cu slash în chat: scrie „/” și alege din listă (/mic, /quiet, /screenshot, /ocr,
 /captions, /notes, /settings, /full și altele); săgețile aleg, Enter rulează, Esc închide. Sunt și în

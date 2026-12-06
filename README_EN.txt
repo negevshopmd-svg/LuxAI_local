@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5c — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5d — UPDATE 2026-12-06
+
+0.4.5d: A second click on «+» (or on the permission button) closes the menu instead of reopening it.
 
 0.4.5c: Slash commands in the chat: type «/» and pick from the list (/mic, /quiet, /screenshot, /ocr,
 /captions, /notes, /settings, /full and more); the arrows choose, Enter runs, Esc closes. They are in

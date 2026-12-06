@@ -21,6 +21,45 @@ ITEMS = (
 )
 
 
+def close_on_outside_press(popup: QWidget, event) -> bool:
+    """A press outside a popup menu closes it (True: handled). When the press is on the button that opened it
+    (0.4.5d), the press is NOT replayed to that button — otherwise the same click opened the menu again at once,
+    instead of closing it."""
+    if popup.rect().contains(event.position().toPoint()):
+        return False
+    anchor = getattr(popup, "anchor", None)
+    if anchor is not None and anchor.isVisible():
+        local = anchor.mapFromGlobal(event.globalPosition().toPoint())
+        if anchor.rect().contains(local):
+            popup.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay, True)
+    popup.close()
+    return True
+
+
+def place_above(popup: QWidget, anchor: QWidget, *, dx: int, gap: int, width: int) -> None:
+    """Show ``popup`` just above ``anchor`` (below when there is no room), kept on the anchor's screen. Placed
+    again once shown (0.4.5d): before that its height is only a guess — the permission menu came out ~28 px
+    lower than planned and covered its own button."""
+    popup.anchor = anchor
+
+    def spot(size):
+        top_left = anchor.mapToGlobal(QPoint(0, 0))
+        x, y = top_left.x() + dx, top_left.y() - size.height() - gap
+        screen = anchor.screen() or QApplication.primaryScreen()
+        if screen is not None:
+            area = screen.availableGeometry()
+            if y < area.top():
+                y = top_left.y() + anchor.height() + gap
+            x = max(area.left() + 4, min(x, area.right() - size.width() - 4))
+            y = max(area.top() + 4, min(y, area.bottom() - size.height() - 4))
+        return QPoint(x, y)
+
+    popup.adjustSize()
+    popup.move(spot(popup.sizeHint().expandedTo(QSize(width, 0))))
+    popup.show()
+    popup.move(spot(popup.size()))
+
+
 def _pick(texts, language) -> str:
     return texts[{"ru": 0, "en": 1, "ro": 2}[normalize_language(language or get_ui_language())]]
 
@@ -83,20 +122,12 @@ class AttachMenu(QWidget):
         self.close()
         self.chosen.emit(key)
 
+    def mousePressEvent(self, event):
+        if not close_on_outside_press(self, event):
+            super().mousePressEvent(event)
+
     def show_above(self, anchor: QWidget):
         """Left-aligned with ``anchor``, just above it (below when there is no room), kept on its screen."""
-        self.adjustSize()
-        size = self.sizeHint().expandedTo(QSize(self.WIDTH, 0))
-        top_left = anchor.mapToGlobal(QPoint(0, 0))
-        x, y = top_left.x() - 4, top_left.y() - size.height() - 8
-        screen = anchor.screen() or QApplication.primaryScreen()
-        if screen is not None:
-            area = screen.availableGeometry()
-            if y < area.top():
-                y = top_left.y() + anchor.height() + 8
-            x = max(area.left() + 4, min(x, area.right() - size.width() - 4))
-            y = max(area.top() + 4, min(y, area.bottom() - size.height() - 4))
-        self.move(x, y)
-        self.show()
+        place_above(self, anchor, dx=-4, gap=8, width=self.WIDTH)
         if self.items:
             self.items[0].setFocus()

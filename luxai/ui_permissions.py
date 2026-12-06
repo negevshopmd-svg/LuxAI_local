@@ -12,10 +12,10 @@ Turning on full access needs a confirmation in a card drawn over the window that
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from luxai.icons import set_button_icon, set_label_icon
@@ -269,21 +269,15 @@ class PermissionMenu(QWidget):
         self.close()
         self.chosen.emit(mode)
 
+    def mousePressEvent(self, event):
+        from luxai.ui_attach_menu import close_on_outside_press
+        if not close_on_outside_press(self, event):  # 0.4.5d: a second click on the button closes it
+            super().mousePressEvent(event)
+
     def show_above(self, anchor: QWidget):
         """Open just above ``anchor`` (below it when there is no room), kept on the anchor's screen."""
-        self.adjustSize()
-        size = self.sizeHint().expandedTo(QSize(self.WIDTH, 0))
-        top_left = anchor.mapToGlobal(QPoint(0, 0))
-        x, y = top_left.x() - 6, top_left.y() - size.height() - 6
-        screen = anchor.screen() or QApplication.primaryScreen()
-        if screen is not None:
-            area = screen.availableGeometry()
-            if y < area.top():
-                y = top_left.y() + anchor.height() + 6
-            x = max(area.left() + 4, min(x, area.right() - size.width() - 4))
-            y = max(area.top() + 4, min(y, area.bottom() - size.height() - 4))
-        self.move(x, y)
-        self.show()
+        from luxai.ui_attach_menu import place_above
+        place_above(self, anchor, dx=-6, gap=6, width=self.WIDTH)
         for row in self.rows:  # the keyboard starts on the mode in force
             if row.mode == self.current:
                 row.setFocus()
