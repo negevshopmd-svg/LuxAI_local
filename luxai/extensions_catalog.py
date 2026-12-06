@@ -282,12 +282,19 @@ PLUGINS: tuple[Plugin, ...] = (
                  options=(("precise", L("Точная (large-v3-turbo)", "Precise (large-v3-turbo)", "Precis (large-v3-turbo)")),
                           ("fast", L("Быстрая (small)", "Fast (small)", "Rapid (small)")))),
          Setting("film_ahead", "choice", L("Готовить вперёд", "Prepare ahead", "Pregătește înainte"), "180",
-                 hint=L("Для YouTube готовится до минуты уже загруженного звука. Объём загрузки выбирает YouTube. "
-                        "Для других фильмов отдельная загрузка звука может добавить трафик; на паузе готовится до минуты.",
-                        "For YouTube, Jarvis prepares up to a minute of buffered audio. YouTube controls the buffer. "
-                        "For other films, the separate audio request may use extra bandwidth; on pause it prepares up to a minute.",
-                        "Pentru YouTube, Jarvis pregătește până la un minut de audio deja încărcat. YouTube decide cât încarcă. "
-                        "La alte filme, cererea audio separată poate folosi trafic în plus; pe pauză se pregătește până la un minut."),
+                 hint=L("На YouTube и на сайтах с фильмами (kinogo и др.) готовится звук, который плеер уже загрузил, — "
+                        "обычно до минуты вперёд; сколько загрузить, решает сайт. Если плеер отдаёт видео одним файлом, "
+                        "Jarvis загружает звук отдельно на выбранное время (больше трафика); на паузе — до минуты. "
+                        "После обновления Jarvis перезапустите браузер, чтобы расширение обновилось.",
+                        "On YouTube and on film sites (kinogo etc.) Jarvis prepares the audio the player has already "
+                        "loaded — usually up to a minute ahead; the site decides how much it loads. When the player plays "
+                        "one video file, Jarvis loads the audio separately for the chosen time (more traffic); on pause up "
+                        "to a minute. After a Jarvis update, restart the browser so the extension updates too.",
+                        "Pe YouTube și pe site-urile cu filme (kinogo etc.) Jarvis pregătește sunetul pe care playerul "
+                        "l-a încărcat deja — de obicei până la un minut înainte; cât încarcă decide site-ul. Când playerul "
+                        "redă un singur fișier video, Jarvis încarcă sunetul separat pe timpul ales (mai mult trafic); pe "
+                        "pauză până la un minut. După o actualizare Jarvis repornește browserul, ca să se actualizeze și "
+                        "extensia."),
                  options=(("600", L("10 минут", "10 minutes", "10 minute")),
                           ("180", L("3 минуты", "3 minutes", "3 minute")),
                           ("60", L("1 минута", "1 minute", "1 minut")))),

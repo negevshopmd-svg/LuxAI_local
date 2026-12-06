@@ -204,30 +204,17 @@ function setWanted(next) {
     docs.clear();
     waiting.clear();
   }
-  if (!!next !== !!wanted) setPlayerHook(!!next);
   wanted = next;
 }
 
-// The hook that reads a player's buffered audio is always present only on YouTube (it must see the start of
-// the audio track). On other sites it is registered only while Jarvis shows captions, for pages opened from
-// then on, and removed again when they are turned off: with captions off no other site is touched.
-const HOOK_ID = "jarvis-buffer-audio";
-let hookChange = Promise.resolve();
-function setPlayerHook(on) {
-  hookChange = hookChange.then(async () => {
-    const present = (await chrome.scripting.getRegisteredContentScripts({ ids: [HOOK_ID] })).length > 0;
-    if (on && !present) {
-      await chrome.scripting.registerContentScripts([{
-        id: HOOK_ID, js: ["youtube_audio.js"], matches: ["http://*/*", "https://*/*"],
-        excludeMatches: ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"],
-        allFrames: true, runAt: "document_start", world: "MAIN", persistAcrossSessions: false,
-      }]);
-    } else if (!on && present) {
-      await chrome.scripting.unregisterContentScripts({ ids: [HOOK_ID] });
-    }
-  }).catch(() => { /* an older browser without dynamic MAIN-world scripts: YouTube still works */ });
-}
-setPlayerHook(false); // a restarted worker starts from «captions off» until Jarvis says otherwise
+// The hook that reads a player's buffered audio (youtube_audio.js) is in the manifest for every http(s) page
+// since 1.13: it must see the start of the audio track, so a hook registered only once captions were on missed
+// every page opened before (proved on kinogo). It sends nothing until Jarvis asks. The dynamic copy older
+// versions registered is removed once (it lives until the browser restarts).
+const OLD_HOOK_ID = "jarvis-buffer-audio";
+chrome.scripting.getRegisteredContentScripts({ ids: [OLD_HOOK_ID] })
+  .then((found) => found.length ? chrome.scripting.unregisterContentScripts({ ids: [OLD_HOOK_ID] }) : null)
+  .catch(() => { /* nothing registered, or an older browser */ });
 
 function usesLiveAudio(url) {
   try {

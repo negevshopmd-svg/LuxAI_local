@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.5h — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5i — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5i: Subtitrările filmelor pregătite din timp merg acum pe orice site (kinogo etc.), nu doar pe
+YouTube: Jarvis traduce sunetul deja încărcat de player, iar video-ul așteaptă primele rânduri.
+Repornește o dată browserul după actualizare, ca să se încarce extensia Jarvis 1.13.
 
 0.4.5h: Sincronizarea cu Steam: actualizările de moduri din Workshop (de ex. RimWorld) nu mai rămân
 blocate la „0%” — insula le arată ca „Joc · Workshop” și le închide când Steam termină; la pornire

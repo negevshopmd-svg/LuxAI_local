@@ -1,3 +1,24 @@
+## 0.4.5i — film captions in advance on every site, not only YouTube (2026-12-06)
+
+Reported: «Prepare ahead» (film captions in advance, the video waits for the first lines) worked only on YouTube.
+Tested live with Edge, a temporary profile and the extension on kinogo (player in a cinemar.cc iframe, hls.js /
+MediaSource): the hook that reads the audio the player has ALREADY loaded (`youtube_audio.js`) was in the manifest
+only for YouTube; elsewhere the worker registered it only after Jarvis said «captions on», for pages opened from
+then on. A page opened before — or any page in a freshly started browser — never had it (`hook: false` in the
+player frame), so Jarvis could only fetch the film separately with FFmpeg: it works on kinogo but downloads the
+video too (13–35 s for 30 s of film at a jump), too slow to stay ahead or to let the video start.
+- Extension 1.13.0: the hook is in the manifest for every http(s) page and frame from its start, like on YouTube.
+  It still sends nothing until Jarvis asks (captions on, the tab in front); with captions off the newest audio
+  only stays in the page's memory. Two copies in one page (the old dynamic registration lives until the browser
+  restarts) wrap the player once; the worker removes the old registration.
+- Proved live after the change: a fresh Edge opened straight on a kinogo film → the hook is in the player frame,
+  the extension holds the film at 0:00 until audio arrives, the audio reaches the bridge and decodes (0–61 s, the
+  player's own buffer); ads before the film (12–15 s) are never held.
+- The «Prepare ahead» hint no longer says «YouTube only» (ru/en/ro) and asks to restart the browser after an update.
+Not tested live: the user's own Jarvis preparing a kinogo film end to end (its captions were off during the test;
+the bridge was a logging copy on another port). Tests: `tests/test_film_any_site_045i.py`
+(+ `tests/js/double_hook_harness.js`), `tests/test_seek_and_duplicates_043m.py` updated.
+
 ## 0.4.5h — Steam sync: Workshop updates, the scheduler's end line (2026-12-06)
 
 Reported: the island showed «RimWorld 0 %» while Steam said the update was finished. Found in the user's real

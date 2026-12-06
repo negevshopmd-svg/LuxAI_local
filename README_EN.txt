@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.5h — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5i — UPDATE 2026-12-06
+
+0.4.5i: Film captions in advance now work on any site (kinogo etc.), not only on YouTube: Jarvis
+translates the audio the player has already loaded, and the video waits for the first lines.
+Restart the browser once after the update so the Jarvis extension 1.13 loads.
 
 0.4.5h: Steam sync: Workshop mod updates (e.g. RimWorld) no longer stay stuck at «0%» — the island
 shows them as «Game · Workshop» and clears them when Steam is done; at start, long-finished

@@ -164,11 +164,12 @@ class ExtensionCodeTests(unittest.TestCase):
         self.assertIn("SEEK_JUMP = 10", content)
         self.assertIn('tryOpening(video, "seek")', content)
         self.assertIn("seekAllowedAt = performance.now() + 4000", content)
-        # Risk 1: the player hook is permanent only on YouTube, elsewhere only while captions are on.
+        # Risk 1 (changed in 1.13, 0.4.5i): the player hook is on every http(s) page from its start — one
+        # registered only once captions were on missed every page opened before. It sends nothing unasked.
         hook = next(item for item in manifest["content_scripts"] if item["js"] == ["youtube_audio.js"])
-        self.assertEqual(hook["matches"], ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"])
-        self.assertIn("scripting", manifest["permissions"])
-        self.assertIn("registerContentScripts", background)
+        self.assertEqual(hook["matches"], ["http://*/*", "https://*/*"])
+        self.assertIn("scripting", manifest["permissions"])  # removes the dynamic copy of older versions
+        self.assertNotIn("registerContentScripts([", background)
         self.assertIn("unregisterContentScripts", background)
         # Risk 2: audio only from a MediaSource player that is followed.
         self.assertIn("!/^blob:/i.test(packet.src)", content)

@@ -4,8 +4,19 @@
 // Only NEW audio is sent (numbered pieces); Jarvis rebuilds the window and asks for the whole window again
 // only when a piece is missing. Before, the whole window (up to 2 MB) was resent every time: a real YouTube
 // test moved 34 MB to Jarvis in two minutes for about 2.4 MB of audio.
+// Extension 1.13: present on EVERY http(s) page and frame from its start (film sites play inside an iframe, e.g.
+// kinogo -> cinemar.cc). Before, it was registered outside YouTube only once Jarvis said «captions on», so a
+// page opened before that never had it and its film could not be prepared ahead. It still sends nothing
+// until Jarvis asks; with captions off the newest audio only stays in this page's memory.
 (() => {
   if (!window.MediaSource || !window.SourceBuffer) return;
+  // Once per page: the dynamic copy registered by an older worker may still be present until the browser restarts.
+  if (window.__jarvisBufferHook) return;
+  try {
+    Object.defineProperty(window, "__jarvisBufferHook", { value: true });
+  } catch (error) {
+    return;
+  }
   const add = MediaSource.prototype.addSourceBuffer;
   const append = SourceBuffer.prototype.appendBuffer;
   const createURL = URL.createObjectURL;
