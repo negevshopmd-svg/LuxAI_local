@@ -209,7 +209,7 @@ QPushButton#AttachmentAddButton {
     background: transparent;
     color: $text;
     border: none;
-    border-radius: 17px;
+    border-radius: 10px;
     padding: 0;
     margin: 0;
     min-width: 34px;
@@ -218,8 +218,25 @@ QPushButton#AttachmentAddButton {
     max-height: 34px;
     font-size: 25px;
 }
-QPushButton#AttachmentAddButton:hover, QPushButton#AttachmentChipRemove:hover {
+QPushButton#AttachmentAddButton:hover {
+    background: $composerhover;
+}
+QPushButton#AttachmentAddButton:pressed {
+    background: $composerpress;
+}
+QPushButton#AttachmentChipRemove:hover {
     background: $hover;
+}
+QPushButton#ChatSendButton:hover {
+    background: $accenthover;
+}
+QLabel#HoverHint {
+    background: $control;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
 }
 QFrame#AttachmentTray QLabel#Muted {
     background: transparent;
@@ -303,7 +320,7 @@ QPushButton#PermissionModeButton[full="true"] {
     color: $permfull;
 }
 QPushButton#PermissionModeButton:hover {
-    background: $hover;
+    background: $composerhover;
 }
 QFrame#PermissionMenu {
     background: $surface;
@@ -1072,6 +1089,11 @@ QLabel#ExtCounter {
 """
     # A clearly visible scroll handle (the old one was nearly invisible).
     css = css.replace("$barhandle", mix_colors(p["control"], p["muted"], 0.45))
+    # 0.4.5e: the chat bar's buttons show the mouse (a lighter rounded square), like chat assistants do. Replaced
+    # BEFORE the palette keys: «$accent» would otherwise eat the start of «$accenthover».
+    css = css.replace("$composerhover", mix_colors(p["control"], p["text"], 0.12))
+    css = css.replace("$composerpress", mix_colors(p["control"], p["text"], 0.20))
+    css = css.replace("$accenthover", mix_colors(accent, "#ffffff", 0.14))
     for key, value in p.items():
         css = css.replace("$" + key, value)
     css = css.replace("$font_family", font_stack(font_family))

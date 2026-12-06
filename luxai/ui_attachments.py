@@ -155,7 +155,6 @@ class AttachmentTray(QFrame):
         self.setAcceptDrops(True)
         self.setStyleSheet("""
             QFrame#AttachmentTray {background: transparent; border: none;}
-            QPushButton#AttachmentAddButton {background: transparent; border: none;}
             QListWidget#AttachmentFiles {background: transparent; border: none;}
         """)
         outer = QVBoxLayout(self)

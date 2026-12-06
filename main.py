@@ -1104,6 +1104,17 @@ class MainWindow(QMainWindow):
         self.send.setFixedSize(36, 36)
         self.send.clicked.connect(self.submit_command)
         self.attachment_tray.controls.addWidget(self.send)
+        # 0.4.5e: a quick label above the chat bar's buttons while the mouse is on them («Add» over «+»)
+        from luxai.ui_hover_hint import HoverHint
+
+        def word(ru, en, ro):
+            return lambda: {"ru": ru, "en": en, "ro": ro}[normalize_language(get_ui_language())]
+        self._hover_hints = [
+            HoverHint(self.attachment_tray.add_button, word("Добавить", "Add", "Adaugă")),
+            HoverHint(self.send, word("Отправить", "Send", "Trimite")),
+            HoverHint(self.permission_button, word("Изменить разрешения", "Change permissions",
+                                                   "Schimbă permisiunile")),
+        ]
         layout.addWidget(frame, 1)
         # The composer is a separate surface beneath the chat history, not a
         # second nested card inside the history container.

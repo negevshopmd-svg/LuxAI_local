@@ -1,3 +1,17 @@
+## 0.4.5e — The chat bar's buttons react to the mouse (2026-12-06)
+
+Reported: «when I put the mouse on + nothing happens». Cause: the attachment tray's OWN style sheet set the «+»
+background to transparent — a widget's (or an ancestor's) style sheet always wins over the application's, so
+the theme's :hover rule never applied. That rule is gone; the theme's applies.
+- «+» is a rounded square (10 px) that turns lighter under the mouse and darker when pressed (`$composerhover`,
+  `$composerpress`: the bar colour mixed with the text colour, dark and light themes); the permission button gets
+  the same hover; the send button turns a lighter accent (`$accenthover`, replaced BEFORE the palette keys so
+  «$accent» does not eat its start).
+- `luxai/ui_hover_hint.py`: a small label above a button after 0.35 s on it — «Add» over «+», «Send», «Change
+  permissions» — drawn inside the window, gone on leave or click; it replaces the late system tooltip.
+Not checked live: real mouse hover (Qt follows the real cursor; moving it would move the user's mouse).
+Tests: `tests/test_hover_hint_045e.py` (5).
+
 ## 0.4.5d — A second click on «+» closes its menu (2026-12-06)
 
 Reported: with the «+» menu open, clicking «+» again opened it again instead of closing it. The press outside
