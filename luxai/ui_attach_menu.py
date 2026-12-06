@@ -6,7 +6,7 @@ closes it. Same look as the permission menu next to it (``ui_permissions.Permiss
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from luxai.icons import set_label_icon
@@ -58,6 +58,49 @@ def place_above(popup: QWidget, anchor: QWidget, *, dx: int, gap: int, width: in
     popup.move(spot(popup.sizeHint().expandedTo(QSize(width, 0))))
     popup.show()
     popup.move(spot(popup.size()))
+
+
+class RowKeys(QObject):
+    """Keyboard and mouse choice in a popup menu (0.4.5f). Nothing looks chosen when the menu opens: the first row
+    used to get the keyboard focus, which the style drew like the mouse — it looked picked and stayed lit while the
+    mouse was on another row. Now only the row under the mouse is lit; ↑/↓ light a row («current»), Enter / Space
+    run it, Esc closes; moving the mouse onto a row clears the keyboard's."""
+
+    def __init__(self, popup: QWidget, rows):
+        super().__init__(popup)
+        self.popup = popup
+        self.rows = list(rows)
+        self.index = -1
+        for row in self.rows:
+            row.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the popup itself takes the keys
+            row.installEventFilter(self)
+
+    def mark(self, index: int):
+        self.index = index
+        for position, row in enumerate(self.rows):
+            row.setProperty("current", position == index)
+            row.style().unpolish(row)
+            row.style().polish(row)
+
+    def key(self, event) -> bool:
+        key = event.key()
+        count = len(self.rows)
+        if key in (Qt.Key.Key_Down, Qt.Key.Key_Up) and count:
+            step = 1 if key == Qt.Key.Key_Down else -1
+            self.mark((self.index + step) % count if self.index >= 0 else (0 if step > 0 else count - 1))
+            return True
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and self.index >= 0:
+            self.rows[self.index].click()
+            return True
+        if key == Qt.Key.Key_Escape:
+            self.popup.close()
+            return True
+        return False
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.Type.Enter and self.index >= 0:
+            self.mark(-1)
+        return False
 
 
 def _pick(texts, language) -> str:
@@ -116,6 +159,7 @@ class AttachMenu(QWidget):
             item.clicked.connect(lambda _checked=False, chosen=key: self._choose(chosen))
             outer.addWidget(item)
             self.items.append(item)
+        self.keys = RowKeys(self, self.items)
         self.adjustSize()
 
     def _choose(self, key: str):
@@ -126,8 +170,12 @@ class AttachMenu(QWidget):
         if not close_on_outside_press(self, event):
             super().mousePressEvent(event)
 
+    def keyPressEvent(self, event):
+        if not self.keys.key(event):
+            super().keyPressEvent(event)
+
     def show_above(self, anchor: QWidget):
-        """Left-aligned with ``anchor``, just above it (below when there is no room), kept on its screen."""
+        """Left-aligned with ``anchor``, just above it (below when there is no room), kept on its screen. Nothing is
+        chosen yet (0.4.5f)."""
         place_above(self, anchor, dx=-4, gap=8, width=self.WIDTH)
-        if self.items:
-            self.items[0].setFocus()
+        self.setFocus()

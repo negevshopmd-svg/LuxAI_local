@@ -263,6 +263,8 @@ class PermissionMenu(QWidget):
             row.clicked.connect(lambda _checked=False, chosen=mode: self._pick(chosen))
             outer.addWidget(row)
             self.rows.append(row)
+        from luxai.ui_attach_menu import RowKeys
+        self.keys = RowKeys(self, self.rows)  # 0.4.5f: nothing looks chosen until the mouse or an arrow picks
         self.adjustSize()
 
     def _pick(self, mode: str):
@@ -278,9 +280,11 @@ class PermissionMenu(QWidget):
         """Open just above ``anchor`` (below it when there is no room), kept on the anchor's screen."""
         from luxai.ui_attach_menu import place_above
         place_above(self, anchor, dx=-6, gap=6, width=self.WIDTH)
-        for row in self.rows:  # the keyboard starts on the mode in force
-            if row.mode == self.current:
-                row.setFocus()
+        self.setFocus()  # the mode in force has its check mark; no row is lit until the mouse or an arrow picks
+
+    def keyPressEvent(self, event):
+        if not self.keys.key(event):
+            super().keyPressEvent(event)
 
 
 class FullAccessOverlay(QWidget):

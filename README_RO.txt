@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5e — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5f — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5f: Meniurile „+” și de permisiuni se deschid fără niciun rând ales; se luminează doar rândul de
+sub mouse (sau cel ales cu săgețile).
 
 0.4.5e: Butoanele de jos din chat reacționează la mouse: „+” se luminează într-un pătrat rotunjit
 și deasupra apare „Adaugă”; la fel butonul de trimitere și cel de permisiuni.

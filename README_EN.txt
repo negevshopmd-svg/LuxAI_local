@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5e — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5f — UPDATE 2026-12-06
+
+0.4.5f: The «+» and permission menus open with no row chosen; only the row under the mouse (or the
+one picked with the arrows) is lit.
 
 0.4.5e: The chat bar's buttons react to the mouse: «+» lights up as a rounded square with «Add» above
 it; the send and permission buttons do too.

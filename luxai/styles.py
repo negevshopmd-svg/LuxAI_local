@@ -297,7 +297,7 @@ QPushButton#AttachMenuItem {
     text-align: left;
     padding: 0;
 }
-QPushButton#AttachMenuItem:hover, QPushButton#AttachMenuItem:focus {
+QPushButton#AttachMenuItem:hover, QPushButton#AttachMenuItem[current="true"] {
     background: $hover;
 }
 QLabel#AttachMenuTitle {
@@ -339,7 +339,7 @@ QPushButton#PermissionOption {
     text-align: left;
     padding: 0;
 }
-QPushButton#PermissionOption:hover, QPushButton#PermissionOption:focus {
+QPushButton#PermissionOption:hover, QPushButton#PermissionOption[current="true"] {
     background: $hover;
 }
 QLabel#PermissionOptionTitle {

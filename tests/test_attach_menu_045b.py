@@ -146,5 +146,62 @@ class SecondClickTests(unittest.TestCase):
         menu.close()
 
 
+class NothingChosenTests(unittest.TestCase):
+    """0.4.5f: when a menu opens no row looks chosen (the first one did, and stayed lit under the mouse elsewhere)."""
+
+    def setUp(self):
+        qt_app()
+
+    def check(self, menu, rows):
+        from PySide6.QtCore import QEvent, Qt
+        from PySide6.QtGui import QKeyEvent
+        from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
+        window = QWidget()
+        window.setGeometry(100, 500, 600, 200)
+        layout = QVBoxLayout(window)
+        anchor = QPushButton("+")
+        layout.addWidget(anchor)
+        window.show()
+        self.addCleanup(window.close)
+        menu.setParent(window, menu.windowFlags())
+        menu.show_above(anchor)
+        qt_app().processEvents()
+        self.assertFalse(any(row.hasFocus() for row in rows))
+        self.assertFalse(any(row.property("current") for row in rows))
+        chosen = []
+        menu.chosen.connect(chosen.append)
+
+        def key(code):
+            menu.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, code, Qt.KeyboardModifier.NoModifier))
+        key(Qt.Key.Key_Down)
+        self.assertEqual([bool(row.property("current")) for row in rows], [True] + [False] * (len(rows) - 1))
+        key(Qt.Key.Key_Up)
+        self.assertTrue(rows[-1].property("current"))  # wraps around
+        menu.keys.eventFilter(rows[0], QEvent(QEvent.Type.Enter))  # the mouse comes onto a row
+        self.assertFalse(any(row.property("current") for row in rows))
+        key(Qt.Key.Key_Return)
+        self.assertEqual(chosen, [])  # nothing picked by the keyboard: Enter does nothing
+        key(Qt.Key.Key_Down)
+        key(Qt.Key.Key_Return)
+        return chosen
+
+    def test_plus_menu(self):
+        from luxai.ui_attach_menu import AttachMenu
+        menu = AttachMenu("en")
+        self.assertEqual(self.check(menu, menu.items), ["files"])
+
+    def test_permission_menu(self):
+        from luxai.ui_permissions import PermissionMenu
+        menu = PermissionMenu("full", "en")
+        self.assertEqual(self.check(menu, menu.rows), ["ask"])
+
+    def test_the_style_lights_only_hover_and_the_keyboard_row(self):
+        from luxai.styles import build_styles
+        css = build_styles("dark", "#f97316")
+        self.assertNotIn("AttachMenuItem:focus", css)
+        self.assertNotIn("PermissionOption:focus", css)
+        self.assertIn('QPushButton#AttachMenuItem[current="true"]', css)
+
+
 if __name__ == "__main__":
     unittest.main()

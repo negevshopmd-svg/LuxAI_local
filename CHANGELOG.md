@@ -1,3 +1,12 @@
+## 0.4.5f — Nothing looks chosen when a menu opens (2026-12-06)
+
+Reported: the «+» menu opened with its first row already lit, and it stayed lit while the mouse was on another
+row. The first row got the keyboard focus on open, and the style drew `:focus` like `:hover`. Now
+(`RowKeys` in `luxai/ui_attach_menu.py`, used by the «+» and the permission menus): the rows take no focus, only
+the row under the mouse is lit; ↑/↓ light a row (property `current`), Enter / Space run it, Esc closes; moving the
+mouse onto a row clears the keyboard's. The permission menu keeps its check mark on the mode in force.
+Tests: 3 more in `tests/test_attach_menu_045b.py`.
+
 ## 0.4.5e — The chat bar's buttons react to the mouse (2026-12-06)
 
 Reported: «when I put the mouse on + nothing happens». Cause: the attachment tray's OWN style sheet set the «+»
