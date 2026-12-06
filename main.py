@@ -312,6 +312,14 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(icon("jarvis"))
         self.resize(1120, 720)
         self.setMinimumSize(900, 600)
+        # 0.4.5a: where the window was and how big is kept (luxai/window_state.py); written a second after the
+        # last move/resize on a worker, and once more on close.
+        from luxai.background import LatestWorker
+        self._window_state_writer = LatestWorker("JarvisWindowState")
+        self._window_state_timer = QTimer(self)
+        self._window_state_timer.setSingleShot(True)
+        self._window_state_timer.setInterval(1000)
+        self._window_state_timer.timeout.connect(self._save_window_state)
         self.cfg = load_config()
         set_ui_language(self.cfg.get("ui_language", "ru"))
         self.agent = LocalAgent(self.cfg)
@@ -5349,11 +5357,43 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, "OCR", str(e))
 
+    def _remember_window_state(self):
+        """A move or resize: saved a second after the last one (a drag does not write on every pixel)."""
+        timer = getattr(self, "_window_state_timer", None)
+        if timer is not None and self.isVisible() and not self.isMinimized():
+            timer.start()
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        self._remember_window_state()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._remember_window_state()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._remember_window_state()
+
+    def _save_window_state(self, *, now: bool = False):
+        if not self.isVisible() or self.isMinimized():
+            return
+        from luxai import window_state
+        state = window_state.snapshot(self)  # read on the Qt thread; written on the worker
+        if now:
+            window_state.write(state)  # closing: the worker may not get to run any more
+        else:
+            self._window_state_writer.submit(lambda: window_state.write(state))
+
     def closeEvent(self, event):
         # Auto-save has a short debounce while typing. Flush before both a
         # real close and minimize-to-tray so the final change survives.
         if hasattr(self, "settings_panel"):
             self.settings_panel.flush_auto_save()
+        if getattr(self, "_window_state_timer", None) is not None:
+            self._window_state_timer.stop()
+            self._save_window_state(now=True)  # 0.4.5a: where it was, for the next start
         if (
             not self._quitting
             and self.cfg.get("minimize_to_tray", False)
@@ -5431,6 +5471,8 @@ def main():
     app.setFont(QFont("Onest", 10))
     app.setStyleSheet(build_styles())
     window = MainWindow()
+    from luxai import window_state
+    window_state.restore(window)  # 0.4.5a: where it was (only when that place is still on a screen)
     window.show()
     _listen_for_quit_requests(window)
     result = app.exec()

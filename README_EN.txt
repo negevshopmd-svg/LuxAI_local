@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.4z — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5a — UPDATE 2026-12-06
+
+0.4.5a: Jarvis remembers where its window was and how big (and whether it was maximized): the
+next start opens it there. When that place is no longer on any screen, it opens in the middle.
 
 0.4.4z: When Jarvis already runs (also hidden in the tray), run_windows.bat opens its window. A
 Jarvis whose window closed can no longer stay running without one (the reason nothing started):

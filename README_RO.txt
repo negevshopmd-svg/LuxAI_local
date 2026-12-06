@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.4z — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5a — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5a: Jarvis ține minte unde era fereastra și ce mărime avea (și dacă era pe tot ecranul): la
+următoarea pornire apare tot acolo. Dacă locul acela nu mai e pe niciun ecran, apare în mijloc.
 
 0.4.4z: Dacă Jarvis rulează deja (și ascuns în tray), run_windows.bat îi deschide fereastra. Un
 Jarvis a cărui fereastră s-a închis nu mai poate rămâne pornit fără fereastră (era motivul pentru

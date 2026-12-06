@@ -1,3 +1,15 @@
+## 0.4.5a — The window comes back where it was (2026-12-06)
+
+Asked for: put the window on the left half, close Jarvis, start it again — it should be there. Until now every
+start used 1120×720 wherever Windows put it.
+- `luxai/window_state.py`: `.luxai_data/window_state.json` (not config.json) keeps the window's rectangle (its
+  normal one when maximized) and whether it was maximized. Written a second after the last move/resize on a
+  worker (`LatestWorker`, never on every pixel of a drag), and once more on close; restored before the window is
+  shown. Used only when enough of it is still on a screen that exists now (an unplugged monitor, a lower
+  resolution or a damaged/hostile file give the default placement). Qt's `saveGeometry()` is not used: with two
+  real windows it put Jarvis' frameless window back 32 px lower and shorter.
+Tests: `tests/test_window_state_045a.py` (10; two real Windows processes — the left half comes back exactly).
+
 ## 0.4.4z — Jarvis never lingers without a window; run_windows.bat shows a running one (2026-12-06)
 
 Reported: run_windows.bat flashed a console and nothing started. Found: the Jarvis started a day earlier (admin
