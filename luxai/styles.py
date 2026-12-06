@@ -273,7 +273,7 @@ QListWidget#SlashList::item {
     border-radius: 7px;
     font-size: 13px;
 }
-QListWidget#SlashList::item:selected, QListWidget#SlashList::item:hover {
+QListWidget#SlashList::item:selected {
     background: $hover;
     color: $text;
 }

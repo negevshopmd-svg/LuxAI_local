@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5f — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5g — UPDATE 2026-12-06
+
+0.4.5g: The «/» list lights one row: the mouse moves the choice (and the explanation on the right).
 
 0.4.5f: The «+» and permission menus open with no row chosen; only the row under the mouse (or the
 one picked with the arrows) is lit.

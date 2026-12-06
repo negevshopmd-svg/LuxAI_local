@@ -1,3 +1,11 @@
+## 0.4.5g — One lit row in the slash list (2026-12-06)
+
+Reported: in the «/» list the first row stayed lit while another one was lit under the mouse — two looked chosen.
+The list now has ONE lit row: the mouse moves the selection (`itemEntered` → current item, mouse tracking on), the
+style no longer lights `::item:hover` separately, and the explanation on the right follows. The first row is still
+chosen when the list opens, so «/cle» + Enter runs /clear at once. Tests: 2 more in
+`tests/test_slash_commands_045c.py`.
+
 ## 0.4.5f — Nothing looks chosen when a menu opens (2026-12-06)
 
 Reported: the «+» menu opened with its first row already lit, and it stayed lit while the mouse was on another

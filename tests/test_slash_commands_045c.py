@@ -173,5 +173,35 @@ class MainWindowTests(unittest.TestCase):
         start.assert_called_once()
 
 
+class OneLitRowTests(unittest.TestCase):
+    """0.4.5g: only one row is lit — the mouse moves the selection instead of lighting a second row."""
+
+    def setUp(self):
+        qt_app()
+
+    def test_the_mouse_moves_the_selection_and_the_explanation(self):
+        from PySide6.QtWidgets import QWidget
+        from luxai.ui_slash import SlashList
+        window = QWidget()
+        window.resize(700, 500)
+        window.show()
+        self.addCleanup(window.close)
+        panel = SlashList(window)
+        panel.fill(["help", "clear", "mic"], "en")
+        panel.show_above(window)
+        self.assertEqual(panel.current(), "help")  # Enter right after «/» runs the first one, as before
+        panel.list.itemEntered.emit(panel.list.item(2))  # the mouse comes onto «/mic»
+        self.assertEqual(panel.current(), "mic")
+        self.assertEqual(len(panel.list.selectedItems()), 1)
+        self.assertEqual(panel.hint.text(), "Turn the microphone on or off")
+        self.assertTrue(panel.list.hasMouseTracking())
+
+    def test_the_style_has_no_separate_hover_light(self):
+        from luxai.styles import build_styles
+        css = build_styles("dark", "#f97316")
+        self.assertNotIn("SlashList::item:hover", css)
+        self.assertIn("QListWidget#SlashList::item:selected", css)
+
+
 if __name__ == "__main__":
     unittest.main()

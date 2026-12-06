@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5f — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5g — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5g: În lista „/” e luminat un singur rând: mouse-ul mută alegerea (și explicația din dreapta).
 
 0.4.5f: Meniurile „+” și de permisiuni se deschid fără niciun rând ales; se luminează doar rândul de
 sub mouse (sau cel ales cu săgețile).

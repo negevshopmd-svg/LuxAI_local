@@ -82,6 +82,10 @@ class SlashList(QFrame):
         self.list.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the message field keeps the keyboard
         self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # 0.4.5g: ONE lit row. The mouse moves the selection (as in chat assistants): the first row used to stay lit
+        # while another one was lit under the mouse. Enter / Tab run the lit one; the explanation follows it.
+        self.list.setMouseTracking(True)
+        self.list.itemEntered.connect(self.list.setCurrentItem)
         layout.addWidget(self.list)
         self.hint = QLabel(parent)
         self.hint.setObjectName("SlashHint")
