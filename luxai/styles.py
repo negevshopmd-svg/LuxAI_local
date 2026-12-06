@@ -240,6 +240,57 @@ QPushButton#ChatSendButton:disabled {
     background: $selection;
     color: $muted;
 }
+QFrame#SlashMenu {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QListWidget#SlashList {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+QListWidget#SlashList::item {
+    color: $text;
+    padding: 0 10px;
+    border-radius: 7px;
+    font-size: 13px;
+}
+QListWidget#SlashList::item:selected, QListWidget#SlashList::item:hover {
+    background: $hover;
+    color: $text;
+}
+QLabel#SlashHint {
+    background: $control;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+QFrame#AttachMenu {
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QPushButton#AttachMenuItem {
+    background: transparent;
+    border: none;
+    border-radius: 9px;
+    text-align: left;
+    padding: 0;
+}
+QPushButton#AttachMenuItem:hover, QPushButton#AttachMenuItem:focus {
+    background: $hover;
+}
+QLabel#AttachMenuTitle {
+    color: $text;
+    font-size: 13px;
+}
+QLabel#AttachMenuShortcut {
+    color: $muted;
+    font-size: 12px;
+}
 QPushButton#PermissionModeButton {
     background: transparent;
     color: $muted;

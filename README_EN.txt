@@ -1,4 +1,11 @@
-LUXAI LOCAL (JARVIS) 0.4.5a — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5c — UPDATE 2026-12-06
+
+0.4.5c: Slash commands in the chat: type «/» and pick from the list (/mic, /quiet, /screenshot, /ocr,
+/captions, /notes, /settings, /full and more); the arrows choose, Enter runs, Esc closes. They are in
+the «+» menu too.
+
+0.4.5b: The chat's «+» now opens a tidy rounded menu, as in chat assistants: «Add files or photos»
+(also Ctrl+U) and «Add folder».
 
 0.4.5a: Jarvis remembers where its window was and how big (and whether it was maximized): the
 next start opens it there. When that place is no longer on any screen, it opens in the middle.

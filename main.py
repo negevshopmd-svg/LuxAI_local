@@ -1082,6 +1082,17 @@ class MainWindow(QMainWindow):
         self.permission_button = PermissionButton(permission_mode(self.cfg))
         self.permission_button.mode_changed.connect(self._set_permission_mode)
         self.attachment_tray.controls.insertWidget(1, self.permission_button)
+        # 0.4.5c: «/» in the message field opens Jarvis' slash commands (luxai/ui_slash.py)
+        from luxai.ui_slash import SlashController
+        self.slash = SlashController(self.command, composer, self, lambda: self.cfg.get("ui_language"))
+        self.slash.chosen.connect(self._run_slash)
+        # 0.4.5b: Ctrl+U in the chat = «Add files or photos» (as shown in the + menu)
+        from PySide6.QtGui import QKeySequence, QShortcut
+        from luxai.ui_attach_menu import FILES_SHORTCUT
+        attach_shortcut = QShortcut(QKeySequence(FILES_SHORTCUT), composer)
+        attach_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        attach_shortcut.activated.connect(self._pick_chat_files)
+        self._attach_shortcut = attach_shortcut
         self.cancel_attachment = QPushButton(tr("Отменить чтение"))
         set_button_icon(self.cancel_attachment, "x")
         self.cancel_attachment.clicked.connect(lambda: self.run_command("cancel task"))
@@ -1121,18 +1132,67 @@ class MainWindow(QMainWindow):
             self.command.release_pasted_files(paths)
 
     def _pick_chat_attachments(self):
-        """«+» offers files or a whole folder."""
-        from PySide6.QtGui import QCursor
-        menu = QMenu(self)
-        files_action = menu.addAction(icon("file-text"), tr("Файлы…"))
-        folder_action = menu.addAction(icon("folder"), tr("Папку…"))
-        chosen_action = menu.exec(QCursor.pos())
-        if chosen_action is folder_action:
+        """«+» offers files or a whole folder — a rounded card above the button (0.4.5b, luxai/ui_attach_menu.py)."""
+        from luxai.ui_attach_menu import AttachMenu
+        menu = AttachMenu(None, self)
+        # the file dialog opens once the card is gone (never from inside the closing popup)
+        menu.chosen.connect(lambda key: QTimer.singleShot(0, lambda: self._attach_menu_chosen(key)))
+        self._attach_menu = menu
+        menu.show_above(self.attachment_tray.add_button)
+
+    def _attach_menu_chosen(self, key):
+        if key == "folder":
             folder = QFileDialog.getExistingDirectory(self, tr("Добавить папку"), "")
             if folder:
                 self.attachment_tray.add_paths([folder])
-        elif chosen_action is files_action:
+        elif key == "files":
             self._pick_chat_files()
+        elif key == "slash" and getattr(self, "slash", None) is not None:
+            self.slash.start()
+
+    def _slash_handlers(self):
+        """0.4.5c: what each «/command» does — only things Jarvis already does (luxai/ui_slash.py)."""
+        def runtime(method):
+            def call():
+                engine = getattr(self, "extensions_runtime", None)
+                answer = getattr(engine, method)() if engine is not None else None
+                if isinstance(answer, str) and answer.strip():
+                    self.append_message("Jarvis", answer, "#a5b9dc")
+            return call
+
+        def toggle(widget):
+            return lambda: widget.setChecked(not widget.isChecked())
+
+        def permission(mode):
+            return lambda: self.permission_button._choose(mode)
+
+        from luxai.ui_slash import help_text
+        return {
+            "help": lambda: self.append_message("Jarvis", help_text(), "#a5b9dc"),
+            "clear": self.log.clear,
+            "cancel": lambda: self.run_command("cancel task"),
+            "mic": lambda: self.toggle_microphone_from_header(not self.settings_panel.mic.isChecked()),
+            "quiet": toggle(self.home_quiet),
+            "screenshot": self.screen_action,
+            "ocr": self.ocr_action,
+            "captions": runtime("toggle_captions"),
+            "notes": runtime("toggle_meeting"),
+            "home": lambda: self.show_page(0),
+            "commands": lambda: self.show_page(1),
+            "extensions": lambda: self.show_page(5),
+            "settings": lambda: self.show_page(4),
+            "ask": permission("ask"),
+            "auto": permission("auto"),
+            "full": permission("full"),
+            "restart-mic": self.restart_microphone,
+            "diagnostics": self.export_diagnostics,
+            "quit": self.quit_from_tray,
+        }
+
+    def _run_slash(self, name):
+        handler = self._slash_handlers().get(name)
+        if handler is not None:
+            handler()
 
     def _pick_chat_files(self):
         chosen, _ = QFileDialog.getOpenFileNames(

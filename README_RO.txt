@@ -1,5 +1,12 @@
-LUXAI LOCAL 0.4.5a — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5c — ACTUALIZARE 2026-12-06
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5c: Comenzi cu slash în chat: scrie „/” și alege din listă (/mic, /quiet, /screenshot, /ocr,
+/captions, /notes, /settings, /full și altele); săgețile aleg, Enter rulează, Esc închide. Sunt și în
+meniul „+”.
+
+0.4.5b: Butonul „+” din chat deschide acum un meniu rotunjit, ca în asistenții de chat: „Adaugă
+fișiere sau fotografii” (și Ctrl+U) și „Adaugă un folder”.
 
 0.4.5a: Jarvis ține minte unde era fereastra și ce mărime avea (și dacă era pe tot ecranul): la
 următoarea pornire apare tot acolo. Dacă locul acela nu mai e pe niciun ecran, apare în mijloc.

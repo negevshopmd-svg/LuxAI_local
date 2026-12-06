@@ -1,3 +1,22 @@
+## 0.4.5c — Slash commands in the chat (2026-12-06)
+
+Type «/» in the chat and a list of Jarvis' OWN commands opens above the message field (`luxai/ui_slash.py`): it
+narrows while typing (those starting with the letters first), ↑/↓ move, Enter or Tab run, Esc closes, a click runs,
+and the highlighted command's explanation stands on its right. The list is drawn inside the window, so the field
+keeps the keyboard; Enter runs the command instead of sending «/…» as a message. «Slash commands» is the third
+item of the «+» menu. Every command calls something Jarvis already does (`MainWindow._slash_handlers`):
+/help, /clear, /cancel, /mic, /quiet, /screenshot, /ocr, /captions, /notes, /home, /commands, /extensions,
+/settings, /ask, /auto, /full (still through its confirmation card), /restart-mic, /diagnostics, /quit.
+ru/en/ro, dark and light. Released together with 0.4.5b (the + card). Tests: `tests/test_slash_commands_045c.py` (12).
+
+## 0.4.5b — A proper «+» menu in the chat (2026-12-06)
+
+The chat's «+» opened the plain system menu («Файлы…», «Папку…»). Now it is a rounded card just above the button
+(`luxai/ui_attach_menu.py`, the same look as the permission menu): «Add files or photos  Ctrl+U» and «Add folder»,
+each with its icon; hover and keyboard focus are highlighted, a click beside it or Esc closes it, and the file
+dialog opens only once the card is gone. Ctrl+U in the chat opens «Add files or photos» directly. Themed for dark
+and light, ru/en/ro. Tests: `tests/test_attach_menu_045b.py` (5).
+
 ## 0.4.5a — The window comes back where it was (2026-12-06)
 
 Asked for: put the window on the left half, close Jarvis, start it again — it should be there. Until now every

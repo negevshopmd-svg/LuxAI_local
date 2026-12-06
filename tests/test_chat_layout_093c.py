@@ -27,6 +27,7 @@ class ChatPageHost(QWidget):
     _attachment_loading_changed = main.MainWindow._attachment_loading_changed
     _refresh_attachment_route = main.MainWindow._refresh_attachment_route
     _set_permission_mode = main.MainWindow._set_permission_mode
+    _run_slash = main.MainWindow._run_slash
 
     def __init__(self):
         super().__init__()
@@ -37,6 +38,7 @@ class ChatPageHost(QWidget):
         self.messages = []
         self._attachment_dialogs = []
         self._pick_chat_attachments = mock.Mock()
+        self._pick_chat_files = mock.Mock()
         self.submit_command = mock.Mock()
         self.run_command = mock.Mock()
         outer = QVBoxLayout(self)
