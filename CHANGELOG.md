@@ -1,3 +1,14 @@
+## 0.4.5l — no dark line along the sides of the «New command» page (2026-12-07)
+
+Reported (with crops): a thin line and dark strips along the sides of the cards of «Новая команда».
+The editor shown inside the Commands page still painted its separate-window look — a black panel with a
+1 px frame and rounded corners behind the cards (`QDialog#CommandEditorDialog`). Inside the page it now
+paints nothing of its own (property `embedded`, a transparent scroll viewport); as a separate window it keeps
+its panel. Checked over a bright probe background for the editor and the Commands list: nothing is painted
+around the cards any more; the other dialogs with a frame are floating cards, where the frame belongs.
+Not tested live: the user's window after the update (Jarvis runs as administrator, its page cannot be
+switched from outside). Tests: `tests/test_editor_edges_045l.py`.
+
 ## 0.4.5k — «New command» works like Luxify: actions edited in their row, launch cards, new events (2026-12-07)
 
 Reported (with screenshots, and «look at Luxify yourself»): make the command editor as comfortable as

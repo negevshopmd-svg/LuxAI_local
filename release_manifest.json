@@ -1,18 +1,18 @@
 {
  "format": 1,
- "version": "0.4.5k",
+ "version": "0.4.5l",
  "files": {
   ".gitattributes": "b4c7e9dbd4197e980d7a975f43a75d559750022ba697f96fe4685ce0282a08e2",
   ".github/workflows/ocr-windows.yml": "b41bcc35aea906f8737fcfe55cd9f904ed854e8c51bf46b6fdd4e5af842f1160",
   ".github/workflows/routing-check.yml": "976532e6e6001662d5e80f1be14e0d07de2c53b9e9049ad4da8ded62c99f8dea",
   ".gitignore": "b4dacaa33590a01683cdabd3b65badd9cfe4101803a2ca91cee4093319fa74f2",
-  "CHANGELOG.md": "34a300711aa2172d03fb7dd2ec6157940cbd73660e9792eaa65170b4b53c151d",
+  "CHANGELOG.md": "34e784baec5331327e22de32c22f2e53ffd6b785c8e99825f364c71e403fbb50",
   "CLAUDE.md": "298b5aefbd30aaf3303cf67bb1f552be814710207bbcdca92ef347e59c888365",
   "PROJECT_HANDOFF.md": "59a640673bdffca128e06dd50490898b6ecc8b5c7fcec2fda9c31df416bed6f2",
   "README.md": "77940a0bdd385321c3d82c8510f70444e8939f53299e2b206177e2957bd375c0",
-  "README_EN.txt": "8f0c52b5b2f393b0f5ff7a5b01116223d7169d361d1ff6432a557a1b52da385d",
-  "README_RO.txt": "49058c5acf7d98f6460344d9f13ce5f64aafe43717ebf02bd1124c9d1a590a66",
-  "README_RU.txt": "b1eb630838cbf5717ed098cbebfab3da9a51658509322a1b6deb178495b737a3",
+  "README_EN.txt": "f65e2633964143ecd0dc646c7cd9bab8184ba0b8bf05781656697c00e59894f0",
+  "README_RO.txt": "f43651f24930ada418da7adde248c980aebb418090ea287bcbfb1f0210ec025e",
+  "README_RU.txt": "202a80db44229e606e7e0ff18b0acb7bc25b21b29243e8094a6239a442887d1a",
   "Update.bat": "1b5c820396729eeffcb267bb9b06fb18c3e6874f5f81d62a8cdb90bfc592c237",
   "Update.py": "3cb5ac16048286c3b965b0869082a5ad077c450c9607c1f78b7884c380b1e5b4",
   "assets/fonts/FuzzyBubbles-Bold.ttf": "f18fa58c66cf2540800f10ae4c9ae315c89149c41ace2a394c5efca7354c4ea8",
@@ -317,7 +317,7 @@
   "luxai/ui_browser_extension.py": "7d14fdd7eda584efce66d0f450acf5ca8f6c350603a51f5846d2f72e63e4c2b5",
   "luxai/ui_chat_composer.py": "1e41e3f58efeb79715f00db55dd089011f683b01d95fdba33ad55864a2986d33",
   "luxai/ui_clipboard.py": "686cf34d2a55c452adb79f223e093f9e03dfb203aa0a22cf9d0a2168895fd134",
-  "luxai/ui_command_editor.py": "57c92d0157ea2eca86005731171aefdf28da63e2fbe60f53b969c5bfabc98af8",
+  "luxai/ui_command_editor.py": "6257a7f9895b009878ce7eaddf16c7944d2d5ab1a53a03e496ba1a9298c7beac",
   "luxai/ui_command_fields.py": "e45e3634c447c3efad4edb97d02c5f0368e19859816dbe05aaae60b02a44bb42",
   "luxai/ui_command_menu.py": "6dc997d35f5b9c418be3930946a3e6f5dbf1515ba754832b10323112b05d9b0e",
   "luxai/ui_command_tree.py": "6459a14f18d1714f6bed5cf0779c217024398ee15f576467cd4ab755a1fdf60b",
@@ -362,7 +362,7 @@
   "main.py": "2752003583092a94529bbe09fe7cac43d303a9899416f1baec79907eb2ae3b37",
   "requirements.txt": "bf8a5c428740634f171f681dfc6669de5bdbe3841bb0eb58175464ed8ff69893",
   "run_windows.bat": "38048be3ab9cdfcde40c432b423ae879160befcbf5cfd55d334e6d48f39bd48a",
-  "runtime_cleanup_manifest.json": "d9cdf0cc333cdf3e8c5566c47492d92d8d022e7c85634e8b718e28eeeaf587ac",
+  "runtime_cleanup_manifest.json": "6a5b67338748e5c8c61f1d047e226a07c68832e38689313cc4fda8bc41091568",
   "scripts/fetch_updater.py": "d44d9513470be50b6ed80bd9daaea4860b796bf2090724e1317440f865692493",
   "scripts/install_windows.ps1": "51e5eb8d1ed562b9e71512adfa8830ea556e609cc9b05d35652252f22e9eeace",
   "scripts/release_signature.py": "511c5264b69f3974b8cfca902d2c8b023bd856a408d201cd513efbf72cd1a064",
@@ -463,6 +463,7 @@
   "tests/test_discord_short_intents.py": "b726dd324c51deaa82c36447786a3654cbb95fe7e801ae1bf4d167bebb09b313",
   "tests/test_discord_window_selection.py": "72eda8adf0a1e0be58e834ff0fbc229bbb87d1f642322795eb695a77004345b2",
   "tests/test_discord_window_visibility.py": "c188a4ac45b2aa5975df69ff112c000ce0dc995334e44b1db7d46c6ebd60e488",
+  "tests/test_editor_edges_045l.py": "89719535f126b587714f696980187f71a5ce6a89e05d693b4bd526d5e5561640",
   "tests/test_embedded_editor_041j.py": "6f8f2b677f329d0f9186eb5a7906da11ebc6d7cf52b3f66546bf9565630e66e6",
   "tests/test_extension_grid_044l.py": "d934054ca19de9a6166eb5869febfb0f798179abc837fdc6970c0e3ce8c9b2ff",
   "tests/test_extensions_040.py": "51ef89a3638ad524d1deb2a2b331978d1f251b4518e97a83367042e2b1b3df5f",
@@ -600,6 +601,6 @@
   "tests/test_windows_python_dependency_updates.py": "68afe560449ab27bd296bc6c6a12934d6914172fcc213ccacf8953ad71e5fb39",
   "tests/test_windows_startup.py": "8f4bac928de03456763cf42f734c39c11e281c4c27743b40a73548ef4a82f03d",
   "updater_config.json": "b2d180efa30a5e737ccb12f939c838f4094a695b0a3660435b6a2e31408b0552",
-  "version.txt": "ae15456a5e74fd3c09f844bab73fff23e6a9456af55bb6d59121416702baf416"
+  "version.txt": "3ee5a2b0dc340d880b5959260cb3dbcca11142d9d38675bf44c43b8393919ca3"
  }
 }

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5k — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5l — UPDATE 2026-12-07
+
+0.4.5l: The «New command» page no longer shows a dark line along its sides and between the cards.
 
 0.4.5k: «New command» works like Luxify's: an action is added at once and set up right in its
 row (a point picked with a click on the screen, «change action», rows are dragged). Hotkey,

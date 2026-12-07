@@ -790,6 +790,8 @@ class CommandEditor(QDialog):
         p = theme_colors(theme, accent, background)
         self.setStyleSheet(f"""
 QDialog#CommandEditorDialog {{ background: {p['bg']}; border: 1px solid {p['border']}; border-radius: 14px; }}
+QDialog#CommandEditorDialog[embedded="true"] {{ background: transparent; border: none; border-radius: 0; }}
+QScrollArea#CommandEditorScroll > QWidget#qt_scrollarea_viewport {{ background: transparent; border: none; }}
 QToolTip {{ background-color: #202939; color: #f8fafc; border: 1px solid #67758d;
             padding: 9px 12px; font-size: 12px; }}
 QWidget#EditorPlain, QWidget#CommandEditorBody, QScrollArea#CommandEditorScroll {{ background: transparent; border: none; }}
@@ -1318,6 +1320,13 @@ QFrame#CommandActionRow QLineEdit, QFrame#CommandActionRow QComboBox, QFrame#Com
             for widget in (*self._header_widgets, self._size_grip):
                 widget.hide()
             self.layout().setContentsMargins(0, 0, 0, 0)
+        # 0.4.5l: inside the page it paints nothing of its own — the window's black panel, 1 px frame and
+        # rounded corners showed as a dark line along the sides and dark strips between the cards
+        self.setProperty("embedded", self._embedded)
+        self.setAutoFillBackground(False)
+        self.main_scroll.viewport().setAutoFillBackground(False)
+        self.style().unpolish(self)
+        self.style().polish(self)
 
     def mousePressEvent(self, event):
         if (not getattr(self, "_embedded", False) and event.button() == Qt.MouseButton.LeftButton
