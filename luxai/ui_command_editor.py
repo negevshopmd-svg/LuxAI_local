@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QScrollArea, QSizeGrip, QSizePolicy, QTimeEdit, QToolButton,
     QSpinBox, QToolTip, QVBoxLayout, QWidget,
 )
+from luxai.ui_dialogs import MessageBox as QMessageBox, InputDialog as QInputDialog  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.action_catalog import CATALOG, validate_step
 from luxai.command_registry import APP_TARGETS, checked_command

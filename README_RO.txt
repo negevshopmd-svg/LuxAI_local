@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5m — ACTUALIZARE 2026-12-07
+LUXAI LOCAL 0.4.5n — ACTUALIZARE 2026-12-07
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5n: Întrebările și mesajele (ștergere, redenumire, «Acțiuni cu AI», erori, confirmări) apar ca
+un card în fereastra Jarvis, ca «Acces complet»: nu mai sunt ferestre separate, un clic alături le închide.
 
 0.4.5m: Fereastra «Rulare după program»: data pornește de azi (nu 01.01.2000), câmpul de dată
 și calendarul au aspectul aplicației, filele nu se mai taie.

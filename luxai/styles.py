@@ -405,6 +405,24 @@ QPushButton#FullAccessConfirm {
 QPushButton#FullAccessConfirm:hover {
     border-color: $permdangertext;
 }
+QPushButton#MessageConfirm {
+    /* 0.4.5n: message cards look like «Full access»; their «yes» button is the accent pill */
+    background: $accent;
+    color: #ffffff;
+    border: none;
+    border-radius: 18px;
+    padding: 0 18px;
+    font-weight: 600;
+}
+QPushButton#MessageConfirm:hover {
+    background: $focus;
+}
+QLabel#MessageMark {
+    background: transparent;
+}
+QPlainTextEdit#CardInput, QLineEdit#CardInput {
+    background: $field;
+}
 QLabel#SidebarBrand {
     color: $text;
 }

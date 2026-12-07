@@ -1,3 +1,23 @@
+## 0.4.5n — questions and messages are Jarvis cards, like «Full access» (2026-12-07)
+
+Reported (crops of «Удалить команду?» and «Действия с ИИ»): they looked bad — Windows dialogs with a green
+system title bar and «Yes / No», «OK / Cancel» in English; then: like «Full access», not separate windows,
+and a click beside them closes them.
+- `luxai/ui_dialogs.py`: `MessageBox` and `InputDialog` with the same calls as QMessageBox / QInputDialog
+  (question / information / warning / critical, the instance API Jarvis uses — text, note, icon, standard
+  and own buttons, default and escape button, clickedButton, buttons, buttonRole — and getText /
+  getMultiLineText). They are `ScrimDialog` cards over the dimmed Jarvis window: frameless, not movable, a
+  click beside the card or Esc answers «Нет» / «Отмена». The look of «Full access»: icon and title on one
+  row, the text muted, round buttons; «Да» is the accent pill, or red when the question deletes or
+  cannot be undone; buttons in the interface language (Да / Нет / OK / Отмена / Готово …).
+- Every module that showed one (main, extensions runtime, settings, updates, attachments, commands, the
+  editor, the picker, extensions, extension settings) now imports these under the Qt names — the
+  confirmation of an action (voice «да / нет» still answers it), «Удалить команду / папку?», rename and new
+  folder prompts, «Действия с ИИ», errors, the update question, the browser extension offer, OCR text.
+- `ScrimDialog` and its pieces moved from `ui_action_picker.py` to `ui_dialogs.py` (re-exported).
+Not tested live: the cards inside the user's Jarvis (rendered with the user's colours and font). Tests:
+`tests/test_message_cards_045n.py` (+ two older tests now patch the module name instead of Qt's class).
+
 ## 0.4.5m — the schedule card: date, calendar, tabs, header (2026-12-07)
 
 Reported (crops of «Запуск по расписанию»):

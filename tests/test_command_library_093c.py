@@ -73,10 +73,10 @@ class CommandLibrary093cTests(unittest.TestCase):
     def test_builtin_delete_is_confirmed_and_does_not_resurrect(self):
         original = self.registry.entries()[0]
         self.select(original["id"])
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+        with mock.patch("luxai.ui_commands.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             self.page.delete_selected()
         self.assertIn(original["id"], [record["id"] for record in self.registry.entries()])
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+        with mock.patch("luxai.ui_commands.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.page.delete_selected()
         self.assertNotIn(original["id"], [record["id"] for record in CommandRegistry(self.registry.path).entries()])
 
@@ -127,7 +127,7 @@ class CommandLibrary093cTests(unittest.TestCase):
         with mock.patch("luxai.ui_commands.QInputDialog.getText", return_value=("Renamed", True)):
             self.page._rename_group(self.group("Working set").data(0, GROUP_ROLE))
         self.assertEqual(next(item for item in self.registry.entries() if item["id"] == record["id"])["category"], "Renamed")
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+        with mock.patch("luxai.ui_commands.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             self.page._delete_group(self.group("Renamed").data(0, GROUP_ROLE))
         fresh = CommandRegistry(self.registry.path)
         kept = next(item for item in fresh.entries() if item["id"] == record["id"])
@@ -160,7 +160,7 @@ class CommandLibrary093cTests(unittest.TestCase):
         menu = self.page.build_context_menu(first)
         menu.popup(self.page.mapToGlobal(QPoint(0, 0)))
         self.app.processEvents()
-        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as confirm:
+        with mock.patch("luxai.ui_commands.QMessageBox.question", return_value=QMessageBox.StandardButton.No) as confirm:
             menu.setActiveAction(menu.actions()[-1])
             QTest.keyClick(menu, Qt.Key.Key_Return)
         confirm.assert_called_once()

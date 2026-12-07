@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
     QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
+from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.ui_i18n import tr, get_ui_language, translate_widgets
 from luxai.icons import icon, set_button_icon, set_label_icon
@@ -39,138 +40,10 @@ CATEGORY_ICONS = dict(CATEGORIES)
 SLEEP_MODES = (("Поставить на паузу", "pause"), ("Выключить звук", "mute"), ("Заблокировать экран", "lock"),
                ("Перевести в сон", "sleep"), ("Выключить компьютер", "shutdown"))
 
-# Geometry only; colours live in the application stylesheet so both themes match the main window.
-PICKER_CSS = """
-QDialog#ActionPickerDialog, QDialog#ActionOptionsDialog { background: transparent; }
-QFrame#PickerCard { border-radius: 16px; }
-QWidget#PickerActionArea, QScrollArea#ActionScroll, QWidget#PickerBody { background: transparent; border: none; }
-QLabel#PickerTitle { font-size: 20px; font-weight: 700; }
-QLabel#PickerSubtitle { font-size: 13px; }
-QLabel#PickerGroup { font-size: 12px; font-weight: 600; }
-QLabel#TileTitle { font-size: 14px; font-weight: 600; }
-QLabel#TileDescription { font-size: 12px; }
-QLabel#TileIcon { border-radius: 9px; }
-QLabel#PickerMark { border-radius: 12px; }
-QLabel#SystemBadge { border-radius: 6px; padding: 2px 7px; font-size: 11px; }
-QFrame#ActionTile { border-radius: 10px; }
-QFrame#PickerDivider { max-width: 1px; min-width: 1px; }
-QListWidget#ActionCategories { border: none; outline: none; font-size: 14px; }
-QListWidget#ActionCategories::item { border-radius: 10px; padding: 8px 8px; margin: 1px 0; }
-QLineEdit#ActionSearch { border-radius: 10px; padding: 9px 10px; font-size: 13px; }
-QPushButton#PickerClose { border: none; padding: 5px; background: transparent; }
-QPushButton#Primary, QPushButton#PickerCancel, QPushButton#PickerEmpty { border-radius: 10px; padding: 10px 22px; }
-"""
-
-
-class ScrimDialog(QDialog):
-    """A modal card in the middle of the Jarvis window, the window behind dimmed.
-
-    Not movable; a click outside the card (or Esc) rejects. Without a visible host window (tests,
-    a dialog opened before the main window) it is just the card."""
-
-    CARD_WIDTH = 760
-    CARD_HEIGHT: int | None = 560  # None: as tall as its content
-    DIM = QColor(0, 0, 0, 150)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setModal(True)
-        grid = QGridLayout(self)
-        grid.setContentsMargins(0, 0, 0, 0)
-        self.card = QFrame(self)
-        self.card.setObjectName("PickerCard")
-        self.card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        grid.addWidget(self.card, 0, 0, Qt.AlignmentFlag.AlignCenter)
-        self.setStyleSheet(PICKER_CSS)
-
-    def _host(self):
-        parent = self.parentWidget()
-        host = parent.window() if parent is not None else None
-        return host if host is not None and host is not self and host.isVisible() else None
-
-    def _fit(self):
-        host = self._host()
-        space = host.geometry() if host is not None else None
-        width = self.CARD_WIDTH if space is None else min(self.CARD_WIDTH, max(360, space.width() - 32))
-        self.card.setFixedWidth(width)
-        layout = self.card.layout()
-        if self.CARD_HEIGHT is not None:
-            height = self.CARD_HEIGHT
-        elif layout is not None and layout.hasHeightForWidth():
-            height = layout.totalHeightForWidth(width)
-        else:
-            height = self.card.sizeHint().height()
-        if space is not None:
-            height = min(height, max(260, space.height() - 32))
-        self.card.setFixedHeight(height)
-        if space is not None:
-            self.setGeometry(space)
-        else:
-            self.resize(width, height)
-
-    def showEvent(self, event):
-        pad_number_fields(self)
-        self._fit()
-        host = self._host()
-        if host is not None:
-            host.installEventFilter(self)
-        super().showEvent(event)
-
-    def hideEvent(self, event):
-        host = self._host()
-        if host is not None:
-            host.removeEventFilter(self)
-        super().hideEvent(event)
-
-    def eventFilter(self, watched, event):
-        if event.type() in (QEvent.Type.Resize, QEvent.Type.Move) and watched is self._host():
-            self._fit()
-        return False
-
-    def paintEvent(self, event):
-        if self._host() is not None:
-            QPainter(self).fillRect(self.rect(), self.DIM)
-
-    def mousePressEvent(self, event):
-        if not self.card.geometry().contains(event.position().toPoint()):
-            self.reject()  # a click beside the card closes it, like a menu
-            event.accept()
-            return
-        super().mousePressEvent(event)
-
-
-def pad_number_fields(root):
-    """Number, time and date fields draw their text in an inner line edit that the stylesheet padding
-    does not reach on Windows: «09:00» touched the left edge. Give that inner field a margin."""
-    from PySide6.QtWidgets import QAbstractSpinBox
-    for field in root.findChildren(QAbstractSpinBox):
-        inner = field.findChild(QLineEdit)
-        if inner is not None and inner.textMargins().left() < 6:
-            inner.setTextMargins(6, 0, 0, 0)
-
-
-def _close_button(callback):
-    close = QPushButton()
-    close.setObjectName("PickerClose")
-    set_button_icon(close, "x", size=18, role="muted")
-    close.setToolTip(tr("Закрыть"))
-    close.setAccessibleName(tr("Закрыть"))
-    close.setCursor(Qt.CursorShape.PointingHandCursor)
-    close.setFixedSize(32, 32)
-    close.clicked.connect(callback)
-    return close
-
-
-def _icon_box(name, *, box=36, size=19, object_name="TileIcon"):
-    mark = QLabel()
-    mark.setObjectName(object_name)
-    mark.setProperty("jarvisIconBoxSize", box)
-    mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    set_label_icon(mark, name, size=size, role="default")
-    mark.setFixedSize(box, box)
-    return mark
+# ScrimDialog and its pieces live in luxai.ui_dialogs (0.4.5n); imported here for the older callers.
+from luxai.ui_dialogs import (  # noqa: E402
+    PICKER_CSS, ScrimDialog, _close_button, _icon_box, pad_number_fields,
+)
 
 
 class ActionTile(QFrame):

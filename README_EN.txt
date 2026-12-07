@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5m — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5n — UPDATE 2026-12-07
+
+0.4.5n: Questions and messages (delete, rename, «Actions with AI», errors, confirmations) are a card
+inside the Jarvis window, like «Full access»: no separate windows, a click beside closes them.
 
 0.4.5m: The «Run on a schedule» card: the date starts from today (not 01.01.2000), the date field
 and the calendar match the app, and the tabs are no longer cut.

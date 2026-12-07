@@ -17,6 +17,7 @@ import webbrowser
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.icons import set_button_icon, set_label_icon
 from luxai.ui_home import ToggleSwitch

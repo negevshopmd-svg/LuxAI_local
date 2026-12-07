@@ -146,7 +146,7 @@ class SettingsUpdatesTests(unittest.TestCase):
         panel._on_check_finished("0.3.9g", "")
         quits = []
         panel.quit_requested.connect(lambda: quits.append(True))
-        with mock.patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.No), \
+        with mock.patch("luxai.settings_updates.QMessageBox.exec", return_value=QMessageBox.StandardButton.No), \
                 mock.patch.object(updates, "launch_updater_after_exit") as launch:
             panel.request_install()
         launch.assert_not_called()
@@ -157,11 +157,11 @@ class SettingsUpdatesTests(unittest.TestCase):
         panel._on_check_finished("0.3.9g", "")
         quits = []
         panel.quit_requested.connect(lambda: quits.append(True))
-        with mock.patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes), \
+        with mock.patch("luxai.settings_updates.QMessageBox.exec", return_value=QMessageBox.StandardButton.Yes), \
                 mock.patch.object(updates, "launch_updater_after_exit", side_effect=OSError("missing")):
             panel.request_install()
         self.assertEqual(quits, [])
-        with mock.patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes), \
+        with mock.patch("luxai.settings_updates.QMessageBox.exec", return_value=QMessageBox.StandardButton.Yes), \
                 mock.patch.object(updates, "launch_updater_after_exit") as launch:
             panel.request_install()
         launch.assert_called_once_with()

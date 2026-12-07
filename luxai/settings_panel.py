@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QProgressBar, QScrollArea, QSlider, QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QMessageBox, QDialog,
 )
+from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.voices import available_voices
 from luxai.voice_presets import VOICE_PRESETS

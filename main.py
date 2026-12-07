@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTextEdit, QFileDialog, QMessageBox,
     QStackedWidget, QFrame, QSizePolicy, QSystemTrayIcon, QMenu, QScrollArea
 )
+from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.agent import LocalAgent
 from luxai.voice import VoiceListener, speak

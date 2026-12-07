@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QVBoxLayout, QWidget,
     QHeaderView, QApplication,
 )
+from luxai.ui_dialogs import MessageBox as QMessageBox, InputDialog as QInputDialog  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 from luxai.command_registry import CommandRegistry, checked_command
 from luxai.ui_i18n import tr, get_ui_language
 from luxai.icons import icon, refresh_icons, set_button_icon, set_item_app_icon, set_item_icon

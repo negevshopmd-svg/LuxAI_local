@@ -1120,6 +1120,9 @@ X Y, например 100 200|||X Y, e.g. 100 200|||X Y, de ex. 100 200
 Один раз|||Once|||O dată
 Нет ввода {minutes} мин|||No input {minutes} min|||Fără activitate {minutes} min
 Заряд ниже {percent}%|||Battery below {percent}%|||Baterie sub {percent}%
+Повторить|||Retry|||Reîncearcă
+Прервать|||Abort|||Întrerupe
+Пропустить|||Skip|||Sari peste
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.
