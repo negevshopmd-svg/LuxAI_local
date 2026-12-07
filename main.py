@@ -3829,12 +3829,7 @@ class MainWindow(QMainWindow):
             return
         step = ctx["steps"][ctx["index"]]
         ctx["index"] += 1
-        if step["action"] in ("wait_seconds", "wait_minutes"):
-            count = int(step["target"])
-            milliseconds = count * (60000 if step["action"] == "wait_minutes" else 1000)
-            unit = "мин" if step["action"] == "wait_minutes" else "сек"
-            self.mic_status.setText(f"Пауза {count} {unit} (шаг {ctx['index']})")
-            self._schedule_macro_step(milliseconds, ctx)
+        if MainWindow._macro_flow_step(self, step, ctx):
             return
         if step["action"] == "research_notepad_facts":
             self.mic_status.setText("Получаю три факта из Википедии и проверяю Блокнот…")
@@ -3988,9 +3983,8 @@ class MainWindow(QMainWindow):
             ctx["messages"].append("Jarvis свёрнут в системный трей.")
             self._schedule_macro_step(0, ctx)
             return
-        if step["action"] in {
-            "display_info", "mouse_move", "mouse_right_click", "mouse_click",
-        }:
+        from luxai.action_catalog import WORKER_ACTIONS, confirmation_text
+        if step["action"] in WORKER_ACTIONS:
             threading.Thread(
                 target=self._macro_worker, args=(dict(step), ctx["index"]), kwargs={"context": ctx},
                 daemon=True, name="JarvisLocalMouseStep",
@@ -3998,18 +3992,19 @@ class MainWindow(QMainWindow):
             return
         if step["action"] in {
             "run_cmd", "run_powershell", "app_volume", "voice_female",
-            "sleep_pc",
+            "sleep_pc", "sleep_timer", "shutdown_pc", "restart_pc",
         }:
             from luxai.action_catalog import CATALOG
             title = CATALOG[step["action"]]["title"]
             detail = step["target"]
-            if step["action"] in ("run_cmd", "run_powershell", "sleep_pc") and not self.confirm_action(
+            question = confirmation_text(step) or (
                 "⚠ Подтвердите действие: " + title +
                 (("\n\n" + detail) if detail else "") +
                 ("\n\nЭто ваша вручную сохранённая команда. "
                  "Она может изменить систему или файлы."
-                 if step["action"] in ("run_cmd", "run_powershell") else "")
-            ):
+                 if step["action"] in ("run_cmd", "run_powershell") else ""))
+            if (step["action"] in ("run_cmd", "run_powershell", "sleep_pc") or confirmation_text(step)) \
+                    and not self.confirm_action(question):
                 ctx["messages"].append("Действие отменено.")
                 result = " ".join(ctx["messages"])
                 self._macro_context = None
@@ -4052,6 +4047,49 @@ class MainWindow(QMainWindow):
             self._resolved_command(ctx["text"], output)
             return
         # Schedule instead of recursion so UI remains responsive.
+        self._schedule_macro_step(0, ctx)
+
+    _PAUSES = {"wait_minutes": (60000, "мин"), "wait_seconds": (1000, "сек"), "wait_ms": (1, "мс")}
+
+    def _macro_flow_step(self, step, ctx):
+        """Pauses and «Run command»: steps that only change when or what runs next. True when handled."""
+        if step["action"] in MainWindow._PAUSES:
+            count = int(step["target"])
+            factor, unit = MainWindow._PAUSES[step["action"]]
+            self.mic_status.setText(f"Пауза {count} {unit} (шаг {ctx['index']})")
+            self._schedule_macro_step(count * factor, ctx)
+            return True
+        if step["action"] == "run_command":
+            MainWindow._insert_command_steps(self, step, ctx)
+            return True
+        return False
+
+    MAX_COMMAND_EXPANSIONS = 20
+
+    def _insert_command_steps(self, step, ctx):
+        """«Run command» (0.4.5j): the other command's actions run here, as the next steps of this one.
+
+        At most 20 such insertions per run, so a command that calls itself (directly or through
+        another) stops with a message instead of running forever."""
+        from luxai.action_catalog import CATALOG, validate_step
+        ctx["expansions"] = ctx.get("expansions", 0) + 1
+        entry = next((item for item in self.command_registry.entries() if item["id"] == step["target"]), None)
+        problem = ""
+        if ctx["expansions"] > MainWindow.MAX_COMMAND_EXPANSIONS:
+            problem = "Команды вызывают друг друга по кругу — остановлено."
+        elif entry is None:
+            problem = "Команда для шага «Запустить команду» не найдена (удалена?)."
+        elif not entry.get("enabled", True):
+            problem = f"Команда «{entry['title']}» выключена."
+        if problem:
+            ctx["messages"].append(f"Шаг {ctx['index']}: {problem}")
+            self._finish_visual_macro()
+            return
+        inner = entry.get("steps") or [{"action": entry["action"], "target": entry.get("target", ""),
+                                        "location": entry.get("location", "desktop"), "appid": entry.get("appid")}]
+        inner = [validate_step(item) if item.get("action") in CATALOG else dict(item) for item in inner]
+        ctx["steps"][ctx["index"]:ctx["index"]] = inner
+        self.mic_status.setText(f"Выполняю команду «{entry['title']}»…")
         self._schedule_macro_step(0, ctx)
 
     def _finish_visual_macro(self):

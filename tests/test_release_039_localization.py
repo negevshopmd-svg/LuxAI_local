@@ -23,9 +23,9 @@ class Release039LocalizationTests(unittest.TestCase):
 
     def test_new_editor_labels_options_and_feedback_follow_ui_language(self):
         for language, record, ready, weekday in (
-            ("ru", "Записать", "Добавьте название", "Пн"),
+            ("ru", "Запись", "Добавьте название", "Пн"),
             ("en", "Record", "Add a name", "Mon"),
-            ("ro", "Înregistrează", "Adaugă un nume", "Lu"),
+            ("ro", "Înregistrare", "Adaugă un nume", "Lu"),
         ):
             with self.subTest(language=language):
                 set_ui_language(language)

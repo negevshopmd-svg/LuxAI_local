@@ -455,7 +455,7 @@ class LocalAgent:
         "mouse_middle_click", "mouse_hold", "mouse_right_hold",
         "mouse_move", "key_sequence", "speak_text", "speak_ready", "speak_done",
         "voice_male", "voice_female", "play_mp3", "play_wav",
-        "volume_up", "volume_down", "app_volume", "lock_screen",
+        "volume_up", "volume_down", "set_volume", "app_volume", "lock_screen",
         "monitor_on", "monitor_off", "sleep_pc",
         "run_cmd", "run_powershell", "run_file", "open_first_result",
     })
@@ -539,6 +539,8 @@ class LocalAgent:
         action = plan.get("action")
         target = plan.get("target", "")
         answer = None
+        if action in ("open_program", "close_program"):  # 0.4.5j: any program by name, as by voice
+            action = "open_app" if action == "open_program" else "close_app"
         if action == "open_user_file":
             success, answer = open_user_file(
                 target, plan.get("location", "desktop"),

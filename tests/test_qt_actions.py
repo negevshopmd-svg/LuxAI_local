@@ -402,7 +402,7 @@ class QtActionTests(unittest.TestCase):
     def test_picker_opens_and_filters_categories(self):
         picker = ActionPicker()
         self.assertEqual(picker.windowTitle(), "Добавить действие")
-        self.assertEqual(picker.category_list.count(), 10)
+        self.assertEqual(picker.category_list.count(), 11)  # 0.4.5j: + «Экран»
         self.assertIn("open_app", picker._buttons)
         picker.category_list.setCurrentRow(2)
         self.assertIn("type_text", picker._buttons)

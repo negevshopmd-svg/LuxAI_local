@@ -346,7 +346,67 @@ def _do_app_volume(action, target):
     return "Громкость приложения изменена."
 
 
+def _do_screen_text(action, target):
+    from luxai import screen_text
+    if action == "ui_type_field":
+        return screen_text.type_into_field(target)
+    if action == "ui_hover_text":
+        return screen_text.hover_text(target)
+    if action in ("ui_wait_text", "ui_wait_gone"):
+        return screen_text.wait_for_text(target, present=action == "ui_wait_text")
+    button = "right" if action == "ui_right_click_text" else "left"
+    return screen_text.click_text(target, button=button, clicks=2 if action == "ui_double_click_text" else 1)
+
+
+def _do_switch_window(action, target):
+    _windows_only("Переключение окон доступно только на Windows")
+    from luxai.window_tools import switch_to_window
+    return switch_to_window(target)
+
+
+def _do_arrange_windows(action, target):
+    from luxai.window_layout import apply_layout
+    return apply_layout(target)
+
+
+def _do_sleep_timer(action, target):
+    from luxai import sleep_timer
+    return sleep_timer.start(target) if action == "sleep_timer" else sleep_timer.cancel()
+
+
+def _do_volume(action, target):
+    """Set the Windows volume, or move it by a percentage; the answer is what Windows reports now."""
+    _windows_only("Громкость Windows доступна только на Windows")
+    from luxai.windows_volume import windows_volume
+    if action == "set_volume":
+        return f"Громкость Windows: {windows_volume(int(target))}%."
+    if not target:  # older saved steps: two presses of the volume key
+        import pyautogui
+        pyautogui.press("volumeup" if action == "volume_up" else "volumedown", presses=2, interval=0.05)
+        return "Громкость увеличена." if action == "volume_up" else "Громкость уменьшена."
+    step = int(target) if action == "volume_up" else -int(target)
+    return f"Громкость Windows: {windows_volume(max(0, min(100, windows_volume() + step)))}%."
+
+
+def _do_power(action, target):
+    """Shut down / restart through Windows' own command with a short delay (``shutdown /a`` stops it)."""
+    _windows_only("Выключение доступно только на Windows")
+    flag = "/r" if action == "restart_pc" else "/s"
+    completed = subprocess.run(["shutdown.exe", flag, "/t", "5"], shell=False, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15, check=False,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if completed.returncode != 0:
+        raise OSError(f"Windows отказал (код {completed.returncode}).")
+    return "Компьютер перезагрузится через 5 секунд." if action == "restart_pc" else "Компьютер выключится через 5 секунд."
+
+
 _GENERAL_ACTIONS = {
+    "ui_click_text": _do_screen_text, "ui_double_click_text": _do_screen_text,
+    "ui_right_click_text": _do_screen_text, "ui_hover_text": _do_screen_text, "ui_type_field": _do_screen_text,
+    "ui_wait_text": _do_screen_text, "ui_wait_gone": _do_screen_text, "switch_window": _do_switch_window,
+    "arrange_windows": _do_arrange_windows, "sleep_timer": _do_sleep_timer, "sleep_timer_cancel": _do_sleep_timer,
+    "set_volume": _do_volume, "volume_up": _do_volume, "volume_down": _do_volume,
+    "shutdown_pc": _do_power, "restart_pc": _do_power,
     "close_window": _do_close_window, "display_info": _do_display_info,
     "open_recycle_bin": _do_open_recycle_bin, "empty_recycle_bin": _do_empty_recycle_bin,
     "visual_click": _do_visual_click, "noop": lambda action, target: "",
@@ -374,6 +434,48 @@ def _gui_hold(gui, target, button):
     return "Кнопка мыши временно удерживается."
 
 
+WHEEL_NOTCH = 120  # pyautogui.scroll() on Windows sends raw wheel units: one notch of the wheel is 120
+
+
+def _gui_scroll(gui, notches):
+    gui.scroll(int(notches) * WHEEL_NOTCH)
+    return "Прокрутка выполнена."
+
+
+def _gui_drag(gui, target):
+    start, end = target.split(">")
+    x1, y1 = (int(part) for part in start.split(","))
+    x2, y2 = (int(part) for part in end.split(","))
+    if not gui.onScreen(x1, y1) or not gui.onScreen(x2, y2):
+        raise ValueError("Координаты за пределами экрана")
+    gui.moveTo(x1, y1, duration=0.12)
+    gui.dragTo(x2, y2, duration=0.45, button="left")
+    return "Перетаскивание выполнено."
+
+
+def _gui_offset(gui, target, *, drag):
+    dx, dy = (int(part) for part in target.split(","))
+    x, y = gui.position()
+    if not gui.onScreen(x + dx, y + dy):
+        raise ValueError("Курсор вышел бы за пределы экрана")
+    if drag:
+        gui.dragRel(dx, dy, duration=0.45, button="left")
+        return "Перетаскивание выполнено."
+    gui.moveRel(dx, dy, duration=0.12)
+    return "Курсор сдвинут."
+
+
+_DIRECTIONS = {"mouse_move_up": (0, -1), "mouse_move_down": (0, 1),
+               "mouse_move_left": (-1, 0), "mouse_move_right": (1, 0)}
+
+
+def _gui_direction(action):
+    def move(gui, target):
+        sx, sy = _DIRECTIONS[action]
+        return _gui_offset(gui, f"{sx * int(target)},{sy * int(target)}", drag=False)
+    return move
+
+
 _KEYBOARD_MOUSE_ACTIONS = {
     "hotkey": lambda gui, target: (gui.hotkey(*HOTKEYS[target], interval=0.07), f"Нажато: {target.upper()}.")[1],
     # Validated characters only; no shell, scripts or arbitrary shortcuts.
@@ -385,12 +487,18 @@ _KEYBOARD_MOUSE_ACTIONS = {
     "mouse_click": lambda gui, target: (gui.click(), "Левый клик выполнен.")[1],
     "mouse_double_click": lambda gui, target: (gui.doubleClick(interval=0.14), "Двойной клик выполнен.")[1],
     "mouse_middle_click": lambda gui, target: (gui.click(button="middle"), "Клик колёсиком выполнен.")[1],
-    "mouse_scroll": lambda gui, target: (gui.scroll(int(target)), "Прокрутка выполнена.")[1],
+    "mouse_scroll": lambda gui, target: _gui_scroll(gui, int(target)),
+    "mouse_scroll_up": lambda gui, target: _gui_scroll(gui, int(target)),
+    "mouse_scroll_down": lambda gui, target: _gui_scroll(gui, -int(target)),
     "mouse_move": _gui_mouse_move,
+    "mouse_drag": _gui_drag,
+    "mouse_drag_by": lambda gui, target: _gui_offset(gui, target, drag=True),
+    "mouse_move_by": lambda gui, target: _gui_offset(gui, target, drag=False),
+    **{action: _gui_direction(action) for action in _DIRECTIONS},
+    "mouse_right_click_times": lambda gui, target: (gui.click(button="right", clicks=int(target), interval=0.15),
+                                                    "Правые клики выполнены.")[1],
     "mouse_hold": lambda gui, target: _gui_hold(gui, target, "left"),
     "mouse_right_hold": lambda gui, target: _gui_hold(gui, target, "right"),
-    "volume_up": lambda gui, target: (gui.press("volumeup", presses=2, interval=0.05), "Громкость увеличена.")[1],
-    "volume_down": lambda gui, target: (gui.press("volumedown", presses=2, interval=0.05), "Громкость уменьшена.")[1],
 }
 
 

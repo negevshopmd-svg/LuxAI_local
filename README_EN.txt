@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.5i — UPDATE 2026-12-06
+LUXAI LOCAL (JARVIS) 0.4.5j — UPDATE 2026-12-07
+
+0.4.5j: «Add action» looks like Luxify's: a card in the middle of the window that cannot be
+dragged and closes with a click beside it. It now has every Luxify action (click on text, type
+into a field, wait for text, mouse drags, sleep timer, arrange windows, run another command,
+shut down/restart the PC and more). The «New command» page is redone like Luxify's.
 
 0.4.5i: Film captions in advance now work on any site (kinogo etc.), not only on YouTube: Jarvis
 translates the audio the player has already loaded, and the video waits for the first lines.

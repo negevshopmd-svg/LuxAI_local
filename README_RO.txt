@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.5i — ACTUALIZARE 2026-12-06
+LUXAI LOCAL 0.4.5j — ACTUALIZARE 2026-12-07
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5j: «Adaugă acțiune» arată ca în Luxify: un card în mijlocul ferestrei, care nu se mută
+și se închide la un clic alături. Are acum toate acțiunile din Luxify (clic pe text, scrie în
+câmp, așteaptă text, trage cu mouse-ul, temporizator de somn, aranjare ferestre, rulează altă
+comandă, închide/repornește PC-ul ș.a.). Pagina «Comandă nouă» e refăcută ca în Luxify.
 
 0.4.5i: Subtitrările filmelor pregătite din timp merg acum pe orice site (kinogo etc.), nu doar pe
 YouTube: Jarvis traduce sunetul deja încărcat de player, iar video-ul așteaptă primele rânduri.

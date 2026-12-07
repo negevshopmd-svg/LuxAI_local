@@ -825,6 +825,195 @@ config.json был повреждён — настройки сброшены, �
 Не удалось вернуть прежний ключ API — проверьте ключи в настройках.|||Could not put the previous API key back — check the keys in Settings.|||Nu am putut pune la loc cheia API anterioară — verifică cheile în Setări.
 Одинаковая фраза|||Same phrase|||Aceeași frază
 Эту же фразу уже использует другая команда; сработает только одна из них. Измените фразу:|||Another command already uses this phrase; only one of them will run. Change the phrase:|||Altă comandă folosește deja această frază; va rula doar una dintre ele. Schimbă fraza:
+мс|||ms|||ms
+раз|||times|||ori
++ Добавить слово|||+ Add word|||+ Adaugă cuvânt
++ Добавить фразу|||+ Add phrase|||+ Adaugă frază
++ клавиша|||+ key|||+ tastă
++ по расписанию|||+ on schedule|||+ după program
++ по событию|||+ on event|||+ la eveniment
+Dota 2, Counter-Strike 2, War Thunder|||Dota 2, Counter-Strike 2, War Thunder|||Dota 2, Counter-Strike 2, War Thunder
+Jarvis называет текущее время|||Jarvis says the current time|||Jarvis spune ora curentă
+Jarvis спросит подтверждение при каждом запуске. Несохранённые данные будут потеряны.|||Jarvis asks for confirmation every time. Unsaved work will be lost.|||Jarvis cere confirmare de fiecare dată. Datele nesalvate se pierd.
+Telegram, Discord, Steam, браузеры, Блокнот и другие|||Telegram, Discord, Steam, browsers, Notepad and more|||Telegram, Discord, Steam, browsere, Notepad și altele
+Wikipedia → поиск @пользователя в Discord → черновик → подтверждение отправки|||Wikipedia → find the @user in Discord → draft → confirm sending|||Wikipedia → caută @utilizatorul în Discord → ciornă → confirmă trimiterea
+Wikipedia → три подтверждённых предложения → Блокнот → копировать|||Wikipedia → three checked sentences → Notepad → copy|||Wikipedia → trei propoziții verificate → Notepad → copiere
+X1,Y1, например 400,300|||X1,Y1, e.g. 400,300|||X1,Y1, de ex. 400,300
+X2,Y2, например 900,300|||X2,Y2, e.g. 900,300|||X2,Y2, de ex. 900,300
+Без фраз: запуск клавишей, по расписанию или событию|||No phrases: runs by key, schedule or event|||Fără fraze: pornește cu tastă, după program sau la eveniment
+Безвозвратно удалить файлы из корзины только после явного подтверждения|||Permanently delete the Recycle Bin files, only after explicit confirmation|||Șterge definitiv fișierele din Coșul de reciclare, doar după confirmare
+Блокирует Windows, вход снова по паролю|||Locks Windows; sign in again with your password|||Blochează Windows; intri din nou cu parola
+Будит погасший экран|||Wakes a dark screen|||Trezește ecranul stins
+Буквы, цифры, F1–F12 и стандартные клавиши|||Letters, digits, F1–F12 and standard keys|||Litere, cifre, F1–F12 și tastele obișnuite
+Введите название команды|||Enter the command name|||Introdu numele comenzii
+Ввести в поле|||Type into a field|||Scrie într-un câmp
+Выберите файл|||Choose a file|||Alege un fișier
+Выводит окно с этим названием на передний план|||Brings the window with this title to the front|||Aduce în față fereastra cu acest titlu
+Выключить звук|||Mute the sound|||Oprește sunetul
+Выключить компьютер|||Shut down the computer|||Închide computerul
+Выполняет другую вашу команду как шаг этой|||Runs another of your commands as a step of this one|||Rulează altă comandă de-a ta ca pas al acesteia
+Гасит экран, компьютер продолжает работать|||Turns the screen off; the computer keeps running|||Stinge ecranul; computerul merge mai departe
+Дважды щёлкает по элементу с этой надписью|||Double-clicks the element with this caption|||Face dublu clic pe elementul cu această etichetă
+Двойное нажатие по тексту|||Double-click on text|||Dublu clic pe text
+Двойной щелчок левой кнопкой там, где курсор|||Double left click where the cursor is|||Dublu clic stânga acolo unde e cursorul
+Делает звук Windows громче на заданный процент|||Makes Windows louder by the given percent|||Mărește volumul Windows cu procentul ales
+Делает звук Windows тише на заданный процент|||Makes Windows quieter by the given percent|||Micșorează volumul Windows cu procentul ales
+Держит левую кнопку нужное число секунд|||Holds the left button for the chosen seconds|||Ține butonul stâng apăsat câte secunde alegi
+Держит правую кнопку нужное число секунд|||Holds the right button for the chosen seconds|||Ține butonul drept apăsat câte secunde alegi
+Ждать исчезновения текста|||Wait for text to disappear|||Așteaptă să dispară textul
+Ждать не дольше|||Wait at most|||Așteaptă cel mult
+Ждать появления текста|||Wait for text to appear|||Așteaptă să apară textul
+Ждёт 1–10 минут, окно Jarvis не зависает|||Waits 1–10 minutes; the Jarvis window stays responsive|||Așteaptă 1–10 minute; fereastra Jarvis nu se blochează
+Ждёт, пока на экране появится элемент с этой надписью|||Waits until an element with this caption appears on screen|||Așteaptă să apară pe ecran un element cu această etichetă
+Ждёт, пока пропадёт надпись, например «Загрузка…»|||Waits until a caption such as “Loading…” goes away|||Așteaptă să dispară o etichetă, de ex. „Se încarcă…”
+Завершает работу Windows после подтверждения|||Shuts Windows down after confirmation|||Închide Windows după confirmare
+Зажимает кнопку в одной точке и отпускает в другой|||Presses the button at one point and releases it at another|||Apasă butonul într-un punct și îl eliberează în altul
+Закрывает все окна выбранной программы|||Closes every window of the chosen program|||Închide toate ferestrele programului ales
+Закрывает только окно другой программы после подтверждения|||Closes only another program's window, after confirmation|||Închide doar fereastra altui program, după confirmare
+Закрыть активное окно|||Close the active window|||Închide fereastra activă
+Закрыть программу|||Close a program|||Închide un program
+Запись|||Record|||Înregistrare
+Запомнено окон: {count}|||Windows remembered: {count}|||Ferestre memorate: {count}
+Запомнить окна сейчас|||Remember the windows now|||Memorează ferestrele acum
+Запускает вашу команду в командной строке|||Runs your command in the Command Prompt|||Rulează comanda ta în Command Prompt
+Запускает вашу команду или скрипт PowerShell|||Runs your PowerShell command or script|||Rulează comanda sau scriptul tău PowerShell
+Запустить команду|||Run a command|||Rulează o comandă
+Ищет программу по названию и запускает, путь знать не нужно|||Finds a program by name and starts it; no path needed|||Găsește un program după nume și îl pornește; nu trebuie calea
+Какая команда сработает|||Which command will run|||Ce comandă va rula
+Клик колесом|||Wheel click|||Clic pe rotiță
+Команда|||Command|||Comandă
+Короткая задержка между шагами|||A short delay between steps|||O pauză scurtă între pași
+Крутит колесо вверх на нужное число щелчков|||Turns the wheel up by the chosen number of notches|||Rotește rotița în sus cu numărul ales de pași
+Крутит колесо вниз на нужное число щелчков|||Turns the wheel down by the chosen number of notches|||Rotește rotița în jos cu numărul ales de pași
+Куда|||To|||Până la
+Меняет громкость одной программы, а не всей системы|||Changes the volume of one program, not the whole system|||Schimbă volumul unui singur program, nu al întregului sistem
+Навести курсор на текст|||Hover over text|||Du cursorul pe text
+Надпись|||Caption|||Etichetă
+Надпись на кнопке, например «Сохранить»|||Caption on the button, e.g. “Save”|||Eticheta de pe buton, de ex. „Salvează”
+Надпись элемента|||Element caption|||Eticheta elementului
+Надпись, например «Загрузка»|||Caption, e.g. “Loading”|||Etichetă, de ex. „Se încarcă”
+Нажать по тексту|||Click on text|||Clic pe text
+Нажимает на колесо мыши|||Presses the mouse wheel|||Apasă rotița mouse-ului
+Найти контакт по снимку, открыть и проверить заголовок чата|||Find the contact on a screenshot, open it and check the chat title|||Găsește contactul pe captură, deschide-l și verifică titlul chatului
+Найти объект на снимке и нажать|||Find an object on a screenshot and click|||Găsește un obiect pe captură și dă clic
+Найти факты и написать в Discord|||Find facts and write in Discord|||Găsește fapte și scrie în Discord
+Найти человека в Discord и пересказать снимок|||Find a person in Discord and summarize the screenshot|||Găsește o persoană în Discord și rezumă captura
+Напишите фразу вслух — покажем, откликнется ли эта команда.|||Type a phrase as you would say it — we will show whether this command answers.|||Scrie fraza cum ai spune-o — îți arătăm dacă răspunde această comandă.
+Напишите фразу так, как скажете её вслух: Jarvis покажет, откликнется ли эта команда. Проверка ничего не выполняет.|||Type the phrase the way you will say it: Jarvis shows whether this command answers. The check runs nothing.|||Scrie fraza cum o vei spune: Jarvis arată dacă răspunde această comandă. Verificarea nu execută nimic.
+Например Ctrl+C, Alt+Tab или Ctrl+Shift+Esc|||For example Ctrl+C, Alt+Tab or Ctrl+Shift+Esc|||De exemplu Ctrl+C, Alt+Tab sau Ctrl+Shift+Esc
+Например: Telegram, Discord, Блокнот|||For example: Telegram, Discord, Notepad|||De exemplu: Telegram, Discord, Notepad
+Например: открой телеграм|||For example: open telegram|||De exemplu: deschide telegram
+Находит кнопку или пункт с этой надписью и нажимает|||Finds the button or item with this caption and clicks it|||Găsește butonul sau elementul cu această etichetă și dă clic
+Находит поле по его подписи и печатает в него текст|||Finds a field by its caption and types text into it|||Găsește câmpul după eticheta lui și scrie textul în el
+Нет действий|||No actions|||Nicio acțiune
+Нет фраз — команду не сказать|||No phrases — it cannot be said|||Nicio frază — comanda nu poate fi rostită
+Окна ещё не запомнены.|||No windows remembered yet.|||Încă nu sunt memorate ferestre.
+Опускает курсор на заданное число пикселей|||Moves the cursor down by the given pixels|||Mută cursorul în jos cu numărul de pixeli ales
+Открывает адрес сайта в браузере|||Opens the website address in the browser|||Deschide adresa site-ului în browser
+Открывает выбранный на компьютере файл или приложение|||Opens a file or app chosen on this computer|||Deschide un fișier sau o aplicație aleasă de pe computer
+Открывает меню элемента с этой надписью|||Opens the menu of the element with this caption|||Deschide meniul elementului cu această etichetă
+Открывает системную корзину через Проводник|||Opens the Recycle Bin in Explorer|||Deschide Coșul de reciclare în Explorer
+Открыть Discord → два локальных снимка → подтверждённый пользователь → резюме|||Open Discord → two local screenshots → confirmed user → summary|||Deschide Discord → două capturi locale → utilizator confirmat → rezumat
+Открыть контакт Discord|||Open a Discord contact|||Deschide un contact Discord
+Открыть корзину Windows|||Open the Recycle Bin|||Deschide Coșul de reciclare
+Открыть приложение из списка|||Open an app from the list|||Deschide o aplicație din listă
+Открыть программу|||Open a program|||Deschide un program
+Откуда|||From|||De la
+Отменить таймер сна|||Cancel the sleep timer|||Anulează temporizatorul de somn
+Очистить корзину Windows|||Empty the Recycle Bin|||Golește Coșul de reciclare
+Пауза в миллисекундах|||Pause in milliseconds|||Pauză în milisecunde
+Перевести в сон|||Put to sleep|||Trece în somn
+Перезагрузить компьютер|||Restart the computer|||Repornește computerul
+Перезапускает Windows после подтверждения|||Restarts Windows after confirmation|||Repornește Windows după confirmare
+Переключиться на окно|||Switch to a window|||Comută la o fereastră
+Переместить курсор в координаты|||Move the cursor to coordinates|||Mută cursorul la coordonate
+Перетащить из точки в точку|||Drag from point to point|||Trage dintr-un punct în altul
+Перетащить от текущей точки|||Drag from the current point|||Trage din punctul curent
+Печатает текст в активном окне|||Types text in the active window|||Scrie textul în fereastra activă
+Плюс — вверх, минус — вниз|||Plus — up, minus — down|||Plus — în sus, minus — în jos
+Повторяет правый щелчок 2–20 раз|||Repeats the right click 2–20 times|||Repetă clicul dreapta de 2–20 de ori
+Подготовить Discord DM|||Prepare a Discord DM|||Pregătește un mesaj Discord
+Поднимает курсор на заданное число пикселей|||Moves the cursor up by the given pixels|||Mută cursorul în sus cu numărul de pixeli ales
+Подпись поля, например «Поиск»|||Field caption, e.g. “Search”|||Eticheta câmpului, de ex. „Căutare”
+Подтверждает ввод в активном окне|||Confirms input in the active window|||Confirmă introducerea în fereastra activă
+Пока нет ни одного действия|||No actions yet|||Încă nu există nicio acțiune
+Поле|||Field|||Câmp
+Поставить на паузу|||Pause playback|||Pune pe pauză
+Правый клик несколько раз|||Right click several times|||Clic dreapta de mai multe ori
+Правый клик по тексту|||Right click on text|||Clic dreapta pe text
+Проверить адресата и черновик, затем спросить разрешение на отправку|||Check the recipient and the draft, then ask before sending|||Verifică destinatarul și ciorna, apoi cere voie la trimitere
+Проигрывает выбранный файл MP3|||Plays the chosen MP3 file|||Redă fișierul MP3 ales
+Проигрывает выбранный файл WAV|||Plays the chosen WAV file|||Redă fișierul WAV ales
+Прокрутить вверх|||Scroll up|||Derulează în sus
+Прокрутить вниз|||Scroll down|||Derulează în jos
+Прокрутить колесо|||Turn the wheel|||Rotește rotița
+Прячет окно Jarvis в область уведомлений|||Hides the Jarvis window in the notification area|||Ascunde fereastra Jarvis în zona de notificări
+Работает на этом компьютере: Jarvis ищет надпись среди кнопок и полей открытых программ (сначала в окне впереди). Снимки никуда не отправляются.|||Works on this computer: Jarvis looks for the caption among the buttons and fields of open programs (the front window first). No screenshots are sent anywhere.|||Funcționează pe acest computer: Jarvis caută eticheta printre butoanele și câmpurile programelor deschise (întâi în fereastra din față). Nu se trimite nicio captură.
+Размеры экранов|||Screen sizes|||Dimensiunile ecranelor
+Раскладка|||Layout|||Aranjare
+Расставить окна|||Arrange windows|||Aranjează ferestrele
+Расставьте окна как нужно, затем нажмите «Запомнить окна сейчас».|||Place the windows as you want, then press “Remember the windows now”.|||Așază ferestrele cum vrei, apoi apasă „Memorează ferestrele acum”.
+Реальные координаты и размеры виртуального рабочего стола|||Real coordinates and sizes of the virtual desktop|||Coordonatele și dimensiunile reale ale desktopului virtual
+С AI|||With AI|||Cu AI
+Сдвигает курсор влево на заданное число пикселей|||Moves the cursor left by the given pixels|||Mută cursorul la stânga cu numărul de pixeli ales
+Сдвигает курсор вправо на заданное число пикселей|||Moves the cursor right by the given pixels|||Mută cursorul la dreapta cu numărul de pixeli ales
+Сдвигает курсор на X,Y от его места|||Moves the cursor by X,Y from where it is|||Mută cursorul cu X,Y față de locul lui
+Сдвинуть курсор|||Move the cursor by|||Deplasează cursorul
+Сдвинуть курсор вверх|||Move the cursor up|||Mută cursorul în sus
+Сдвинуть курсор влево|||Move the cursor left|||Mută cursorul la stânga
+Сдвинуть курсор вниз|||Move the cursor down|||Mută cursorul în jos
+Сдвинуть курсор вправо|||Move the cursor right|||Mută cursorul la dreapta
+Сказать время|||Say the time|||Spune ora
+Смещение X,Y, например 200,-50|||Offset X,Y, e.g. 200,-50|||Deplasare X,Y, de ex. 200,-50
+Сначала сохраните хотя бы одну другую команду.|||Save at least one other command first.|||Salvează întâi cel puțin încă o comandă.
+Снимает таймер сна, если он запущен|||Stops the sleep timer if one is running|||Oprește temporizatorul de somn, dacă rulează
+Снимок окна, облачное зрение и 1–10 кликов после подтверждения|||A window screenshot, cloud vision and 1–10 clicks after confirmation|||Captura ferestrei, viziune în cloud și 1–10 clicuri după confirmare
+Сохранить|||Save|||Salvează
+Сохраняет документ в активном окне|||Saves the document in the active window|||Salvează documentul din fereastra activă
+Ставит громкость Windows на точное значение|||Sets the Windows volume to an exact value|||Setează volumul Windows la o valoare exactă
+Ставит курсор в точку X,Y на экране|||Puts the cursor at point X,Y on the screen|||Pune cursorul în punctul X,Y de pe ecran
+Ставит курсор на элемент — для подсказок и меню|||Puts the cursor on the element — for tooltips and menus|||Pune cursorul pe element — pentru indicii și meniuri
+Ставит окна по запомненной раскладке и открывает недостающие программы|||Puts the windows back as remembered and opens the missing programs|||Pune ferestrele la locul memorat și deschide programele care lipsesc
+Таймер сна|||Sleep timer|||Temporizator de somn
+Текст|||Text|||Text
+Тема для трёх фактов|||Topic for three facts|||Tema pentru trei fapte
+Три факта в Блокнот|||Three facts into Notepad|||Trei fapte în Notepad
+Тянет от места курсора на заданное смещение|||Drags from the cursor by the given offset|||Trage de la cursor cu deplasarea aleasă
+Установить громкость|||Set the volume|||Setează volumul
+Усыпляет компьютер, открытые программы сохраняются|||Puts the computer to sleep; open programs are kept|||Pune computerul în somn; programele deschise rămân
+Файл|||File|||Fișier
+Часть названия окна, например «Telegram»|||Part of the window title, e.g. “Telegram”|||O parte din titlul ferestrei, de ex. „Telegram”
+Через|||In|||Peste
+Через заданное время ставит паузу, выключает звук, блокирует, усыпляет или выключает ПК|||After the chosen time pauses, mutes, locks, sleeps or shuts down the PC|||După timpul ales pune pauză, oprește sunetul, blochează, adoarme sau închide PC-ul
+Читает текст голосом Jarvis|||Reads the text in the Jarvis voice|||Citește textul cu vocea Jarvis
+Читает текст женским голосом Windows|||Reads the text in a female Windows voice|||Citește textul cu o voce feminină Windows
+Что ввести|||What to type|||Ce să scrie
+Что сделать|||What to do|||Ce să facă
+Щелчок левой кнопкой там, где курсор|||Left click where the cursor is|||Clic stânga acolo unde e cursorul
+Щелчок правой кнопкой, обычно открывает меню|||Right click; usually opens a menu|||Clic dreapta; de obicei deschide un meniu
+Экран|||Screen|||Ecran
+включено: {items}|||on: {items}|||activ: {items}
+голосом|||by voice|||prin voce
+меняет систему|||changes the system|||schimbă sistemul
+новая команда|||new command|||comandă nouă
+пользователь Discord||текст сообщения|||Discord user||message text|||utilizator Discord||textul mesajului
+связка|||chaining|||înlănțuire
++ Действие|||+ Action|||+ Acțiune
+спрашивать|||ask first|||întreabă
+Нажать клавишу или сочетание|||Press a key or shortcut|||Apasă o tastă sau o combinație
+Нажать одну клавишу|||Press one key|||Apasă o tastă
+Последовательность клавиш|||Key sequence|||Secvență de taste
+По очереди нажимает 2–24 буквы или цифры, например Q,W,E,R,D|||Presses 2–24 letters or digits one after another, e.g. Q,W,E,R,D|||Apasă pe rând 2–24 litere sau cifre, de ex. Q,W,E,R,D
+Зажать левую кнопку|||Hold the left button|||Ține apăsat butonul stâng
+Зажать правую кнопку|||Hold the right button|||Ține apăsat butonul drept
+Левый клик|||Left click|||Clic stânga
+Правый клик|||Right click|||Clic dreapta
+Двойной клик|||Double click|||Dublu clic
+Ищет на рабочем столе, в Документах или Загрузках и открывает через Windows|||Looks on the Desktop, in Documents or Downloads and opens it through Windows|||Caută pe Desktop, în Documente sau Descărcări și deschide prin Windows
+Пауза в секундах|||Pause in seconds|||Pauză în secunde
+Пауза в минутах|||Pause in minutes|||Pauză în minute
+Ждёт 1–30 секунд до следующего действия|||Waits 1–30 seconds before the next action|||Așteaptă 1–30 de secunde până la următoarea acțiune
+Свернуть Jarvis в трей|||Minimize Jarvis to the tray|||Minimizează Jarvis în tavă
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.
@@ -962,6 +1151,10 @@ def translate_widgets(root: QWidget, language=None):
                 widget.setSuffix(" мин" if language == "ru" else " min")
             elif suffix.strip() in ("шага", "steps", "pași"):
                 widget.setSuffix({"ru": " шага", "en": " steps", "ro": " pași"}[language])
+            elif suffix.strip() in ("мс", "ms"):
+                widget.setSuffix(" мс" if language == "ru" else " ms")
+            elif suffix.strip() in ("раз", "times", "ori"):
+                widget.setSuffix({"ru": " раз", "en": " times", "ro": " ori"}[language])
         _translate_property(widget, "tooltip", widget.toolTip, widget.setToolTip, language)
         _translate_property(widget, "accessible", widget.accessibleName, widget.setAccessibleName, language)
         # Only local dialogs have translated window titles, not dynamic content.

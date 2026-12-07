@@ -1,8 +1,7 @@
 """Action palette definitions and validated parameters for user-created macros.
 
-Only these concrete actions may be executed. The palette also shows selected
-Luxify reference actions that require additional integration; those are clearly
-marked unavailable and cannot be stored or run.
+Only these concrete actions may be executed. 0.4.5j: the palette has every action of the
+Luxify-style picker (screen text, mouse drags and moves, sleep timer, window layouts, ...).
 """
 from __future__ import annotations
 
@@ -15,95 +14,173 @@ CATEGORIES = [
     ("Запуск", "rocket"),
     ("Клавиши", "keyboard"),
     ("Мышь", "mouse-pointer-2"),
-    ("Программа", "app-window"),
-    ("Озвучка", "audio-lines"),
-    ("Звук", "music-2"),
+    ("Экран", "scan"),
+    ("Программа", "clock"),
+    ("Озвучка", "mic"),
+    ("Звук", "volume-2"),
     ("Система", "monitor"),
     ("Браузер", "globe"),
     ("Файлы", "folder"),
 ]
 
-# id, category, title, short description, available
+# id, category, title, short description, available. Order inside a category = order in the picker.
 _ACTIONS = [
-    ("open_app", "Запуск", "Запустить программу", "Открывает выбранное установленное приложение", True),
+    # Запуск
+    ("close_program", "Запуск", "Закрыть программу", "Закрывает все окна выбранной программы", True),
+    ("run_file", "Запуск", "Запустить файл или программу", "Открывает выбранный на компьютере файл или приложение", True),
+    ("open_program", "Запуск", "Открыть программу", "Ищет программу по названию и запускает, путь знать не нужно", True),
+    ("open_app", "Запуск", "Открыть приложение из списка", "Telegram, Discord, Steam, браузеры, Блокнот и другие", True),
     ("launch_game", "Запуск", "Запустить игру Steam", "Dota 2, Counter-Strike 2, War Thunder", True),
-    ("run_file", "Запуск", "Запустить файл или программу", "Открывает файл, вручную выбранный на вашем компьютере", True),
+    ("open_website", "Запуск", "Открыть сайт", "Открывает адрес сайта в браузере", True),
+    ("run_cmd", "Запуск", "Выполнить команду CMD", "Запускает вашу команду в командной строке", True),
+    ("run_powershell", "Запуск", "Выполнить команду PowerShell", "Запускает вашу команду или скрипт PowerShell", True),
+    # Клавиши
+    ("type_text", "Клавиши", "Ввести текст", "Печатает текст в активном окне", True),
+    ("hotkey", "Клавиши", "Нажать клавишу или сочетание", "Например Ctrl+C, Alt+Tab или Ctrl+Shift+Esc", True),
+    ("press_enter", "Клавиши", "Нажать Enter", "Подтверждает ввод в активном окне", True),
+    ("save_document", "Клавиши", "Сохранить (Ctrl+S)", "Сохраняет документ в активном окне", True),
+    ("press_key", "Клавиши", "Нажать одну клавишу", "Буквы, цифры, F1–F12 и стандартные клавиши", True),
+    ("key_sequence", "Клавиши", "Последовательность клавиш", "По очереди нажимает 2–24 буквы или цифры, например Q,W,E,R,D", True),
+    # Мышь
+    ("mouse_double_click", "Мышь", "Двойной клик", "Двойной щелчок левой кнопкой там, где курсор", True),
+    ("mouse_hold", "Мышь", "Зажать левую кнопку", "Держит левую кнопку нужное число секунд", True),
+    ("mouse_right_hold", "Мышь", "Зажать правую кнопку", "Держит правую кнопку нужное число секунд", True),
+    ("mouse_middle_click", "Мышь", "Клик колесом", "Нажимает на колесо мыши", True),
+    ("mouse_click", "Мышь", "Левый клик", "Щелчок левой кнопкой там, где курсор", True),
+    ("mouse_move", "Мышь", "Переместить курсор в координаты", "Ставит курсор в точку X,Y на экране", True),
+    ("mouse_drag", "Мышь", "Перетащить из точки в точку", "Зажимает кнопку в одной точке и отпускает в другой", True),
+    ("mouse_drag_by", "Мышь", "Перетащить от текущей точки", "Тянет от места курсора на заданное смещение", True),
+    ("mouse_right_click", "Мышь", "Правый клик", "Щелчок правой кнопкой, обычно открывает меню", True),
+    ("mouse_right_click_times", "Мышь", "Правый клик несколько раз", "Повторяет правый щелчок 2–20 раз", True),
+    ("mouse_scroll_up", "Мышь", "Прокрутить вверх", "Крутит колесо вверх на нужное число щелчков", True),
+    ("mouse_scroll_down", "Мышь", "Прокрутить вниз", "Крутит колесо вниз на нужное число щелчков", True),
+    ("mouse_scroll", "Мышь", "Прокрутить колесо", "Плюс — вверх, минус — вниз", True),
+    ("mouse_move_by", "Мышь", "Сдвинуть курсор", "Сдвигает курсор на X,Y от его места", True),
+    ("mouse_move_up", "Мышь", "Сдвинуть курсор вверх", "Поднимает курсор на заданное число пикселей", True),
+    ("mouse_move_left", "Мышь", "Сдвинуть курсор влево", "Сдвигает курсор влево на заданное число пикселей", True),
+    ("mouse_move_down", "Мышь", "Сдвинуть курсор вниз", "Опускает курсор на заданное число пикселей", True),
+    ("mouse_move_right", "Мышь", "Сдвинуть курсор вправо", "Сдвигает курсор вправо на заданное число пикселей", True),
+    # Экран (Windows UI Automation: the names the programs give their buttons and fields, all on this PC)
+    ("ui_click_text", "Экран", "Нажать по тексту", "Находит кнопку или пункт с этой надписью и нажимает", True),
+    ("ui_type_field", "Экран", "Ввести в поле", "Находит поле по его подписи и печатает в него текст", True),
+    ("ui_double_click_text", "Экран", "Двойное нажатие по тексту", "Дважды щёлкает по элементу с этой надписью", True),
+    ("ui_right_click_text", "Экран", "Правый клик по тексту", "Открывает меню элемента с этой надписью", True),
+    ("ui_hover_text", "Экран", "Навести курсор на текст", "Ставит курсор на элемент — для подсказок и меню", True),
+    ("ui_wait_text", "Экран", "Ждать появления текста", "Ждёт, пока на экране появится элемент с этой надписью", True),
+    ("ui_wait_gone", "Экран", "Ждать исчезновения текста", "Ждёт, пока пропадёт надпись, например «Загрузка…»", True),
+    ("switch_window", "Экран", "Переключиться на окно", "Выводит окно с этим названием на передний план", True),
+    ("visual_click", "Экран", "Найти объект на снимке и нажать", "Снимок окна, облачное зрение и 1–10 кликов после подтверждения", True),
+    # Программа
+    ("run_command", "Программа", "Запустить команду", "Выполняет другую вашу команду как шаг этой", True),
+    ("wait_ms", "Программа", "Пауза в миллисекундах", "Короткая задержка между шагами", True),
+    ("wait_minutes", "Программа", "Пауза в минутах", "Ждёт 1–10 минут, окно Jarvis не зависает", True),
+    ("wait_seconds", "Программа", "Пауза в секундах", "Ждёт 1–30 секунд до следующего действия", True),
+    ("tray_minimize", "Программа", "Свернуть Jarvis в трей", "Прячет окно Jarvis в область уведомлений", True),
+    ("close_window", "Программа", "Закрыть активное окно", "Закрывает только окно другой программы после подтверждения", True),
+    ("noop", "Программа", "Пустое действие", "Не выполняет никаких действий — разделитель шагов", True),
     ("discord_research_dm", "Программа", "Найти факты и написать в Discord", "Wikipedia → поиск @пользователя в Discord → черновик → подтверждение отправки", True),
     ("discord_screen_review", "Программа", "Найти человека в Discord и пересказать снимок", "Открыть Discord → два локальных снимка → подтверждённый пользователь → резюме", True),
     ("discord_open_dm", "Программа", "Открыть контакт Discord", "Найти контакт по снимку, открыть и проверить заголовок чата", True),
     ("discord_send_text", "Программа", "Подготовить Discord DM", "Проверить адресата и черновик, затем спросить разрешение на отправку", True),
     ("research_notepad_facts", "Программа", "Три факта в Блокнот", "Wikipedia → три подтверждённых предложения → Блокнот → копировать", True),
-    ("open_user_file", "Файлы", "Открыть файл по имени", "Ищет на рабочем столе, в Документах или Загрузках и открывает через Windows", True),
-    ("open_website", "Запуск", "Открыть сайт", "Открывает указанный HTTPS-сайт в браузере", True),
-    ("run_cmd", "Запуск", "Выполнить команду CMD", "Только сохранённый пользователем скрипт; подтверждение при каждом запуске", True),
-    ("run_powershell", "Запуск", "Выполнить команду PowerShell", "Только сохранённая вручную команда; обязательное подтверждение", True),
-    ("type_text", "Клавиши", "Ввести текст", "Печатает указанный текст в активном окне", True),
-    ("hotkey", "Клавиши", "Нажать клавишу или сочетание", "Выбираемое сочетание из безопасного списка", True),
-    ("press_key", "Клавиши", "Нажать одну клавишу", "Буквы, цифры и стандартные клавиши", True),
-    ("key_sequence", "Клавиши", "Последовательность клавиш", "По очереди нажимает 2–24 буквы или цифры, например Q,W,E,R,D", True),
-    ("press_enter", "Клавиши", "Нажать Enter", "Отправляет Enter в активное окно", True),
-    ("save_document", "Клавиши", "Сохранить (Ctrl+S)", "Отправляет Ctrl+S в активное окно", True),
-    ("mouse_double_click", "Мышь", "Двойной клик", "Двойной щелчок левой кнопкой", True),
-    ("mouse_right_click", "Мышь", "Правый клик", "Щелчок правой кнопкой мыши", True),
-    ("mouse_click", "Мышь", "Левый клик", "Нажимает левую кнопку мыши", True),
-    ("visual_click", "Мышь", "Найти объект на экране и нажать", "Снимок окна, облачное зрение и 1–10 кликов после подтверждения", True),
-    ("close_window", "Программа", "Закрыть активное окно", "Закрывает только окно другой программы после подтверждения", True),
-    ("display_info", "Система", "Размеры экранов", "Реальные координаты и размеры виртуального рабочего стола", True),
-    ("open_recycle_bin", "Файлы", "Открыть корзину Windows", "Открывает системную корзину через Проводник", True),
-    ("empty_recycle_bin", "Файлы", "Очистить корзину Windows", "Безвозвратно удалить файлы из корзины только после явного подтверждения", True),
-    ("mouse_scroll", "Мышь", "Клик колесом / прокрутка", "Прокрутка колеса мыши", True),
-    ("mouse_move", "Мышь", "Переместить курсор", "Перемещает курсор к координатам экрана", True),
-    ("mouse_hold", "Мышь", "Зажать левую кнопку", "Удерживает кнопку 1–5 секунд и отпускает автоматически", True),
-    ("noop", "Программа", "Пустое действие", "Не выполняет никаких действий — разделитель шагов", True),
-    ("wait_seconds", "Программа", "Пауза в секундах", "Ждёт 1–30 секунд до следующего действия", True),
-    ("wait_minutes", "Программа", "Пауза в минутах", "Ждёт 1–10 минут без блокировки окна", True),
-    ("tray_minimize", "Программа", "Свернуть Jarvis в трей", "Скрывает окно Jarvis в системный трей", True),
+    # Озвучка
     ("speak_text", "Озвучка", "Произнести текст", "Произносит указанный текст голосом Jarvis", True),
     ("speak_ready", "Озвучка", "Вас понял, сэр", "Готовая фраза подтверждения", True),
     ("speak_done", "Озвучка", "Всё готово, сэр", "Готовая фраза завершения", True),
-    ("play_mp3", "Звук", "Воспроизвести MP3", "Воспроизводит выбранный MP3 через Windows Media Control", True),
-    ("play_wav", "Звук", "Воспроизвести WAV", "Воспроизводит выбранный WAV через Windows", True),
-    ("volume_up", "Звук", "Увеличить громкость", "Повышает системную громкость", True),
-    ("volume_down", "Звук", "Уменьшить громкость", "Понижает системную громкость", True),
-    ("app_volume", "Звук", "Громкость приложения", "Устанавливает громкость выбранного приложения, если оно запущено", True),
-    ("voice_female", "Звук", "Произнести женским голосом", "Использует доступный женский голос Windows SAPI", True),
-    ("voice_male", "Звук", "Произнести мужским голосом", "Использует настроенный голос Jarvis", True),
-    ("mouse_middle_click", "Мышь", "Клик колёсиком", "Нажимает среднюю кнопку мыши", True),
-    ("mouse_right_hold", "Мышь", "Зажать правую кнопку", "Удерживает правую кнопку 1–5 секунд", True),
-    ("monitor_on", "Система", "Включить монитор", "Посылает Windows запрос включения монитора", True),
-    ("monitor_off", "Система", "Выключить монитор", "Гасит дисплей, не выключая компьютер", True),
-    ("lock_screen", "Система", "Заблокировать экран", "Блокирует текущую сессию Windows", True),
-    ("sleep_pc", "Система", "Спящий режим", "Отправляет Windows в сон после подтверждения", True),
+    # Звук
+    ("play_mp3", "Звук", "Воспроизвести MP3", "Проигрывает выбранный файл MP3", True),
+    ("play_wav", "Звук", "Воспроизвести WAV", "Проигрывает выбранный файл WAV", True),
+    ("app_volume", "Звук", "Громкость приложения", "Меняет громкость одной программы, а не всей системы", True),
+    ("voice_female", "Звук", "Произнести женским голосом", "Читает текст женским голосом Windows", True),
+    ("voice_male", "Звук", "Произнести мужским голосом", "Читает текст голосом Jarvis", True),
+    ("time", "Звук", "Сказать время", "Jarvis называет текущее время", True),
+    # Система
+    ("monitor_on", "Система", "Включить монитор", "Будит погасший экран", True),
+    ("monitor_off", "Система", "Выключить монитор", "Гасит экран, компьютер продолжает работать", True),
+    ("lock_screen", "Система", "Заблокировать экран", "Блокирует Windows, вход снова по паролю", True),
+    ("sleep_timer_cancel", "Система", "Отменить таймер сна", "Снимает таймер сна, если он запущен", True),
+    ("arrange_windows", "Система", "Расставить окна", "Ставит окна по запомненной раскладке и открывает недостающие программы", True),
+    ("sleep_pc", "Система", "Спящий режим", "Усыпляет компьютер, открытые программы сохраняются", True),
+    ("sleep_timer", "Система", "Таймер сна", "Через заданное время ставит паузу, выключает звук, блокирует, усыпляет или выключает ПК", True),
+    ("volume_up", "Система", "Увеличить громкость", "Делает звук Windows громче на заданный процент", True),
+    ("volume_down", "Система", "Уменьшить громкость", "Делает звук Windows тише на заданный процент", True),
+    ("set_volume", "Система", "Установить громкость", "Ставит громкость Windows на точное значение", True),
     ("minimize_windows", "Система", "Свернуть все окна", "Сворачивает открытые окна Windows", True),
+    ("display_info", "Система", "Размеры экранов", "Реальные координаты и размеры виртуального рабочего стола", True),
+    ("shutdown_pc", "Система", "Выключить компьютер", "Завершает работу Windows после подтверждения", True),
+    ("restart_pc", "Система", "Перезагрузить компьютер", "Перезапускает Windows после подтверждения", True),
+    # Браузер
     ("search_web", "Браузер", "Найти в интернете", "Открывает результаты поиска по запросу", True),
     ("open_first_result", "Браузер", "Открыть первый результат поиска", "Открывает первый найденный результат через поисковик", True),
+    # Файлы
+    ("open_user_file", "Файлы", "Открыть файл по имени", "Ищет на рабочем столе, в Документах или Загрузках и открывает через Windows", True),
     ("create_file", "Файлы", "Создать файл", "Создаёт новый файл без перезаписи существующего", True),
     ("create_folder", "Файлы", "Создать папку", "Создаёт новую папку в выбранном месте", True),
     ("list_files", "Файлы", "Показать файлы", "Показывает имена файлов в выбранной папке", True),
-    ("time", "Программа", "Сказать текущее время", "Называет текущее время", True),
+    ("open_recycle_bin", "Файлы", "Открыть корзину Windows", "Открывает системную корзину через Проводник", True),
+    ("empty_recycle_bin", "Файлы", "Очистить корзину Windows", "Безвозвратно удалить файлы из корзины только после явного подтверждения", True),
 ]
 
 # Presentation metadata stays separate from the execution and parameter schema.
 ACTION_ICONS = {
-    "open_app": "app-window", "launch_game": "gamepad-2", "run_file": "file-code-2",
+    "open_app": "app-window", "launch_game": "gamepad-2", "run_file": "file",
+    "close_program": "circle-x", "open_program": "app-window",
     "discord_research_dm": "file-search", "discord_screen_review": "monitor-check",
     "discord_open_dm": "user-round", "discord_send_text": "message-square",
     "research_notepad_facts": "notebook-pen", "open_user_file": "file-text",
     "open_website": "globe", "run_cmd": "terminal", "run_powershell": "terminal",
     "type_text": "text-cursor-input", "press_enter": "corner-down-left", "save_document": "save",
+    "hotkey": "keyboard", "press_key": "keyboard", "key_sequence": "keyboard",
     "mouse_double_click": "mouse-pointer-click", "mouse_right_click": "mouse",
-    "mouse_click": "mouse-pointer-2", "visual_click": "scan-eye", "close_window": "x",
+    "mouse_click": "mouse", "visual_click": "scan-eye", "close_window": "x",
     "display_info": "monitor", "open_recycle_bin": "trash-2", "empty_recycle_bin": "trash-2",
-    "mouse_scroll": "mouse", "mouse_move": "move", "mouse_hold": "mouse",
-    "noop": "minus", "wait_seconds": "clock-3", "wait_minutes": "hourglass",
-    "tray_minimize": "panel-bottom-close", "speak_ready": "circle-check", "speak_done": "check-check",
-    "play_mp3": "music-2", "play_wav": "file-audio", "volume_up": "volume-2",
-    "volume_down": "volume-1", "app_volume": "sliders-horizontal", "mouse_middle_click": "mouse",
-    "mouse_right_hold": "mouse", "monitor_on": "monitor", "monitor_off": "monitor-off",
-    "lock_screen": "lock-keyhole", "sleep_pc": "moon", "minimize_windows": "panels-top-left",
+    "mouse_scroll": "mouse", "mouse_scroll_up": "mouse", "mouse_scroll_down": "mouse",
+    "mouse_move": "move", "mouse_hold": "mouse-pointer-click", "mouse_right_hold": "mouse-pointer-click",
+    "mouse_drag": "mouse-pointer-2", "mouse_drag_by": "mouse-pointer-2",
+    "mouse_right_click_times": "mouse-pointer-click", "mouse_move_by": "mouse-pointer-2",
+    "mouse_move_up": "arrow-up", "mouse_move_left": "arrow-left",
+    "mouse_move_down": "arrow-down", "mouse_move_right": "arrow-right",
+    "ui_click_text": "scan-text", "ui_type_field": "text-cursor", "ui_double_click_text": "scan-text",
+    "ui_right_click_text": "scan-text", "ui_hover_text": "mouse-pointer-2",
+    "ui_wait_text": "hourglass", "ui_wait_gone": "eye-off", "switch_window": "app-window",
+    "run_command": "list-video", "wait_ms": "clock", "noop": "minus", "wait_seconds": "clock-3",
+    "wait_minutes": "clock", "tray_minimize": "panel-bottom-close",
+    "speak_text": "mic", "speak_ready": "circle-check", "speak_done": "check-check",
+    "play_mp3": "music-2", "play_wav": "audio-lines", "volume_up": "volume-2",
+    "volume_down": "volume-1", "set_volume": "sliders-horizontal", "app_volume": "sliders-horizontal",
+    "voice_female": "mic", "voice_male": "mic", "time": "clock-3",
+    "monitor_on": "monitor", "monitor_off": "monitor-off", "lock_screen": "lock-keyhole",
+    "sleep_pc": "moon", "sleep_timer": "timer", "sleep_timer_cancel": "timer-off",
+    "arrange_windows": "layout-dashboard", "minimize_windows": "panels-top-left",
+    "shutdown_pc": "power", "restart_pc": "rotate-cw",
     "search_web": "search", "open_first_result": "external-link", "create_file": "file-plus-2",
-    "create_folder": "folder-plus", "list_files": "folder-open", "time": "clock-3",
+    "create_folder": "folder-plus", "list_files": "folder-open",
 }
+# «Changes the system» badge in the picker (orange, like Luxify's warning chip).
+SYSTEM_CHANGING = frozenset({"run_cmd", "run_powershell", "shutdown_pc", "restart_pc"})
+# Steps that may take a while (waiting for a caption, a program starting, a drag): run off the Qt thread.
+WORKER_ACTIONS = frozenset({
+    "display_info", "mouse_move", "mouse_right_click", "mouse_click",
+    "mouse_drag", "mouse_drag_by", "mouse_move_by", "mouse_move_up", "mouse_move_down", "mouse_move_left",
+    "mouse_move_right", "mouse_right_click_times", "mouse_scroll_up", "mouse_scroll_down",
+    "ui_click_text", "ui_double_click_text", "ui_right_click_text", "ui_hover_text", "ui_type_field",
+    "ui_wait_text", "ui_wait_gone", "switch_window", "arrange_windows", "sleep_timer_cancel",
+})
+# Steps that ask «are you sure?» every time they run (the text says what will happen).
+CONFIRMED_ACTIONS = {
+    "shutdown_pc": "⚠ Выключить компьютер через 5 секунд? Несохранённые данные будут потеряны.",
+    "restart_pc": "⚠ Перезагрузить компьютер через 5 секунд? Несохранённые данные будут потеряны.",
+}
+
+
+def confirmation_text(step: dict) -> str:
+    """The question to ask before this step runs, or "" when it runs without one."""
+    action = step.get("action")
+    if action == "sleep_timer" and str(step.get("target", "")).endswith(("||sleep", "||shutdown")):
+        minutes, _, mode = str(step["target"]).partition("||")
+        what = "выключит компьютер" if mode == "shutdown" else "переведёт компьютер в сон"
+        return f"⚠ Запустить таймер сна? Через {minutes} мин Jarvis {what}."
+    return CONFIRMED_ACTIONS.get(action, "")
 _CATEGORY_ICONS = dict(CATEGORIES)
 
 CATALOG = {
@@ -111,6 +188,7 @@ CATALOG = {
         "id": action, "category": category, "title": title,
         "description": description, "available": available,
         "icon": ACTION_ICONS.get(action, _CATEGORY_ICONS[category]),
+        "system": action in SYSTEM_CHANGING,
     }
     for action, category, title, description, available in _ACTIONS
 }
@@ -138,6 +216,7 @@ NO_TARGET = {
     "lock_screen", "list_files", "speak_ready", "speak_done", "noop",
     "mouse_middle_click", "monitor_on", "monitor_off", "sleep_pc", "tray_minimize",
     "display_info", "empty_recycle_bin", "open_recycle_bin", "close_window",
+    "sleep_timer_cancel", "shutdown_pc", "restart_pc",
 }
 
 
@@ -351,7 +430,126 @@ def _v_mouse_move(target, raw):
     return f"{x},{y}", None
 
 
+def _v_program_name(target, raw):
+    from luxai.windows_apps import normalized_name
+    value = " ".join(str(target or "").split())
+    normalized_name(value)  # same rules as voice: a name, never a path or a shell
+    return value, None
+
+
+def _v_drag(target, raw):
+    match = re.fullmatch(r"\s*(\d{1,5})\s*,\s*(\d{1,5})\s*>\s*(\d{1,5})\s*,\s*(\d{1,5})\s*", str(target or ""))
+    if not match:
+        raise ValueError("Укажите две точки в формате X1,Y1>X2,Y2")
+    values = [int(part) for part in match.groups()]
+    if max(values) > 16000:
+        raise ValueError("Координаты выходят за допустимые пределы")
+    return "{},{}>{},{}".format(*values), None
+
+
+def _v_offset(target, raw):
+    match = re.fullmatch(r"\s*([-−]?\d{1,5})\s*,\s*([-−]?\d{1,5})\s*", str(target or ""))
+    if not match:
+        raise ValueError("Укажите смещение в формате X,Y, например 200,-50")
+    x, y = (int(part.replace("−", "-")) for part in match.groups())
+    if abs(x) > 16000 or abs(y) > 16000 or (x == 0 and y == 0):
+        raise ValueError("Смещение должно быть от -16000 до 16000 и не 0,0")
+    return f"{x},{y}", None
+
+
+def _v_pixels(target, raw):
+    return _int_in(target, 1, 5000, "Укажите расстояние в пикселях", "Расстояние должно быть от 1 до 5000 пикселей"), None
+
+
+def _v_scroll_steps(target, raw):
+    return _int_in(target, 1, 50, "Укажите число щелчков колеса", "Прокрутка должна быть от 1 до 50 щелчков"), None
+
+
+def _v_click_times(target, raw):
+    return _int_in(target, 2, 20, "Укажите число кликов", "Кликов может быть от 2 до 20"), None
+
+
+def _v_wait_ms(target, raw):
+    return _int_in(target, 10, 60000, "Пауза должна быть числом миллисекунд",
+                   "Пауза должна быть от 10 до 60000 мс"), None
+
+
+def _v_percent(target, raw):
+    return _int_in(target, 0, 100, "Громкость должна быть числом", "Громкость должна быть от 0 до 100%"), None
+
+
+def _v_volume_step(target, raw):
+    if target in ("", None):  # older saved steps: two presses of the volume key
+        return "", None
+    return _int_in(target, 1, 100, "Шаг громкости должен быть числом", "Шаг громкости должен быть от 1 до 100%"), None
+
+
+def _screen_label(value, what="надпись"):
+    value = " ".join(str(value or "").split())
+    if not 1 <= len(value) <= 120 or "||" in value or any(ord(ch) < 32 for ch in value):
+        raise ValueError(f"Введите {what} длиной до 120 символов")
+    return value
+
+
+def _v_screen_text(target, raw):
+    return _screen_label(target), None
+
+
+def _v_window_title(target, raw):
+    return _screen_label(target, "часть названия окна"), None
+
+
+def _v_type_field(target, raw):
+    label, separator, text = str(target or "").partition("||")
+    if not separator:
+        raise ValueError("Укажите подпись поля и текст")
+    text = text.strip()
+    if not 1 <= len(text) <= 350 or any(ord(ch) in (0, 127) for ch in text):
+        raise ValueError("Введите текст длиной до 350 символов")
+    return _screen_label(label, "подпись поля") + "||" + text, None
+
+
+def _v_wait_text(target, raw):
+    label, _, seconds = str(target or "").partition("||")
+    seconds = _int_in(seconds or "30", 1, 300, "Время ожидания должно быть числом",
+                      "Ждать можно от 1 до 300 секунд")
+    return _screen_label(label) + "||" + seconds, None
+
+
+def _v_run_command(target, raw):
+    value = str(target or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value):
+        raise ValueError("Выберите команду из списка")
+    return value, None
+
+
+SLEEP_TIMER_MODES = ("pause", "mute", "lock", "sleep", "shutdown")
+
+
+def _v_sleep_timer(target, raw):
+    minutes, _, mode = str(target or "").partition("||")
+    minutes = _int_in(minutes, 1, 720, "Укажите время в минутах", "Таймер сна — от 1 до 720 минут")
+    if mode not in SLEEP_TIMER_MODES:
+        raise ValueError("Выберите, что сделать по таймеру")
+    return minutes + "||" + mode, None
+
+
+def _v_arrange_windows(target, raw):
+    from luxai.window_layout import canonical_layout
+    return canonical_layout(target), None
+
+
 _VALIDATORS = {
+    "close_program": _v_program_name, "open_program": _v_program_name,
+    "mouse_drag": _v_drag, "mouse_drag_by": _v_offset, "mouse_move_by": _v_offset,
+    "mouse_move_up": _v_pixels, "mouse_move_down": _v_pixels, "mouse_move_left": _v_pixels,
+    "mouse_move_right": _v_pixels, "mouse_scroll_up": _v_scroll_steps, "mouse_scroll_down": _v_scroll_steps,
+    "mouse_right_click_times": _v_click_times, "wait_ms": _v_wait_ms, "set_volume": _v_percent,
+    "volume_up": _v_volume_step, "volume_down": _v_volume_step,
+    "ui_click_text": _v_screen_text, "ui_double_click_text": _v_screen_text, "ui_right_click_text": _v_screen_text,
+    "ui_hover_text": _v_screen_text, "ui_type_field": _v_type_field, "ui_wait_text": _v_wait_text,
+    "ui_wait_gone": _v_wait_text, "switch_window": _v_window_title, "run_command": _v_run_command,
+    "sleep_timer": _v_sleep_timer, "arrange_windows": _v_arrange_windows,
     "discord_send_text": _v_discord_send_text, "research_notepad_facts": _v_research_notepad,
     "discord_screen_review": _v_discord_review_user, "discord_open_dm": _v_discord_review_user,
     "open_app": _v_open_app, "launch_game": _v_launch_game,

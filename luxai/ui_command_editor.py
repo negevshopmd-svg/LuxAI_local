@@ -16,7 +16,7 @@ from luxai.action_catalog import CATALOG, validate_step
 from luxai.command_registry import APP_TARGETS, checked_command
 from luxai.ui_i18n import get_ui_language, translate_widgets, tr
 from luxai.ui_action_picker import ActionPicker, ActionOptionsDialog, APP_LABELS
-from luxai.ui_command_fields import PhraseChips
+from luxai.ui_command_fields import FlowLayout, PhraseChips
 from luxai.ui_home import ToggleSwitch
 from luxai.icons import icon, refresh_icons, set_button_icon, set_label_icon
 from luxai.styles import theme_colors
@@ -57,10 +57,10 @@ class InfoButton(QToolButton):
         self._explain()
 
 
-def _heading(text, tooltip=""):
+def _heading(text, tooltip="", name="EditorSectionTitle"):
     row = QHBoxLayout()
     row.setSpacing(7)
-    row.addWidget(_label(text, "EditorSectionTitle"))
+    row.addWidget(_label(text, name))
     if tooltip:
         info = InfoButton()
         info.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -202,26 +202,14 @@ class CommandEditor(QDialog):
         root.addLayout(header)
         self._header_widgets = (back, breadcrumb, close)
         self._embedded = False
-        # The breadcrumb already displays the editor title; keep form near top.
 
         body = QHBoxLayout()
         body.setSpacing(16)
         self.editor_nav = QFrame()
         self.editor_nav.setObjectName("EditorNav")
         self.editor_nav.setFixedWidth(0)
-        nav = QVBoxLayout(self.editor_nav)
-        nav.setContentsMargins(13, 17, 13, 17)
-        nav.setSpacing(14)
-        brand = _label("LuxAI  /  Jarvis", "EditorSectionTitle")
-        nav.addWidget(brand)
-        nav_back = QPushButton("←  " + tr("Команды"))
-        nav_back.setObjectName("EditorNavBack")
-        nav_back.clicked.connect(self.reject)
-        nav.addWidget(nav_back)
-        nav.addWidget(_label(tr("Новая команда"), "Muted"))
-        nav.addStretch()
-        body.addWidget(self.editor_nav)
         self.editor_nav.hide()
+        body.addWidget(self.editor_nav)
         self.main_scroll = QScrollArea()
         self.main_scroll.setObjectName("CommandEditorScroll")
         self.main_scroll.setWidgetResizable(True)
@@ -235,46 +223,49 @@ class CommandEditor(QDialog):
         self.main_scroll.setWidget(content)
         body.addWidget(self.main_scroll, 1)
 
+        # -- card 1: where the command lives, its name, phrases and launch triggers (Luxify layout) --
         details, form = _card()
-        form.addWidget(_label("Название команды", "EditorSectionTitle"))
+        form.setSpacing(14)
+        self.path_label = _label("", "EditorPath")
+        self.path_label.setProperty("i18n_skip", True)
+        form.addWidget(self.path_label)
         self.title_field = QLineEdit(self.original.get("title", ""))
+        self.title_field.setObjectName("CommandTitleField")
         self.title_field.setMaxLength(100)
-        self.title_field.setPlaceholderText("Например: Начать рабочий день")
+        self.title_field.setPlaceholderText("Введите название команды")
         form.addWidget(self.title_field)
-        self.phrases_toggle = self._expander("Фразы", form, True)
+        self.phrases_toggle = self._section_header("Фразы", "message-square", form, True)
         self.phrases_panel = QWidget()
         self._phrase_rows = []
         self.phrases_panel.setObjectName("EditorPlain")
         phrases = QVBoxLayout(self.phrases_panel)
         phrases.setContentsMargins(0, 0, 0, 0)
         phrases.setSpacing(10)
-        self.phrase_chips = PhraseChips(self.original.get("phrases", []), "Введите фразу…", "+ Фраза")
+        self.phrase_chips = PhraseChips(self.original.get("phrases", []), "Введите фразу…", "+ Добавить фразу",
+                                        collapsed=True)
         self.phrase_field = self.phrase_chips.input
         phrases.addLayout(self._phrase_row("Что сказать", "Любая из этих фраз запускает команду. Можно добавить несколько вариантов.", self.phrase_chips))
-        self.optional_chips = PhraseChips(self.original.get("optional_words", []), "Например: пожалуйста", "+ Слово")
+        self.optional_chips = PhraseChips(self.original.get("optional_words", []), "Например: пожалуйста",
+                                          "+ Добавить слово", collapsed=True)
         self.optional_words = self.optional_chips.input
         phrases.addLayout(self._phrase_row("Можно добавить", "Необязательные слова в начале или конце фразы, например «пожалуйста».", self.optional_chips))
-        form.addWidget(self.phrases_panel)
         self.phrases_toggle.toggled.connect(self.phrases_panel.setVisible)
 
-        form.addLayout(_heading("Запуск", "Голос, горячие клавиши, расписание и события работают, пока Jarvis запущен."))
-        self.voice_enabled = ToggleSwitch(self.original.get("voice_enabled", True))
+        # «Запуск»: one row of pills — by voice, + key, + schedule, + event.
+        self.voice_enabled = self._trigger_button("голосом", "mic", self.original.get("voice_enabled", True))
         self.voice_enabled.setAccessibleName("Голосом")
-        voice_row = QHBoxLayout()
-        voice_row.addWidget(self.voice_enabled)
-        voice_row.addWidget(_label("Голосом"))
-        voice_row.addStretch()
-        # Match Luxify's launch controls: voice beside the other triggers.
-        triggers = QHBoxLayout()
-        triggers.addLayout(voice_row)
+        self.hotkey_toggle = self._trigger_button("+ клавиша", "keyboard", bool(self.original.get("hotkey")))
+        self.schedule_toggle = self._trigger_button("+ по расписанию", "clock", bool(self.original.get("schedule")))
+        self.event_toggle = self._trigger_button("+ по событию", "zap", bool(self.original.get("event")))
+        triggers_box = QWidget()
+        triggers_box.setObjectName("EditorPlain")
+        triggers = FlowLayout(triggers_box, spacing=7)  # the pills wrap in a narrow window
         self._trigger_row = triggers
-        triggers.setSpacing(7)
-        self.hotkey_toggle = self._trigger_button("+ Клавиша", "keyboard", bool(self.original.get("hotkey")))
-        self.schedule_toggle = self._trigger_button("+ По расписанию", "clock", bool(self.original.get("schedule")))
-        self.event_toggle = self._trigger_button("+ По событию", "bell", bool(self.original.get("event")))
-        for button in (self.hotkey_toggle, self.schedule_toggle, self.event_toggle):
-            triggers.addWidget(button, 1)
-        form.addLayout(triggers)
+        for button in (self.voice_enabled, self.hotkey_toggle, self.schedule_toggle, self.event_toggle):
+            triggers.addWidget(button)
+        phrases.addLayout(self._phrase_row("Запуск", "Голос, горячие клавиши, расписание и события работают, пока Jarvis запущен.",
+                                           triggers_box))
+        form.addWidget(self.phrases_panel)
         self.hotkey_panel = QWidget()
         self.hotkey_panel.setObjectName("EditorPlain")
         keys = QHBoxLayout(self.hotkey_panel)
@@ -297,39 +288,41 @@ class CommandEditor(QDialog):
         self.event_toggle.toggled.connect(self.event_panel.setVisible)
         main.addWidget(details)
 
+        # -- card 2: actions — title left, «+ Действие / Запись / С AI» right, an empty-state box --
         action_card, actions = _card()
-        action_header = _heading("Действия")
+        # «Действия» left, the three buttons right; in a narrow window the buttons go below the title.
+        action_header = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        action_header.setSpacing(8)
+        title_row = QHBoxLayout()
+        title_row.setSpacing(8)
+        title_row.addWidget(_label("Действия", "EditorCardTitle"))
         self.counter = _label("", "Muted")
-        action_header.addWidget(self.counter)
-        actions.addLayout(action_header)
-        toolbar = QHBoxLayout()
-        self._action_toolbar = toolbar
-        toolbar.setSpacing(8)
-        self.add_button = QPushButton("Действие")
-        self.add_button.setObjectName("Primary")
-        set_button_icon(self.add_button, "plus", role="white")
+        title_row.addWidget(self.counter)
+        title_row.addStretch()
+        action_header.addLayout(title_row, 1)
+        toolbar = QWidget()
+        toolbar.setObjectName("EditorPlain")
+        toolbar.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+        tools = QHBoxLayout(toolbar)
+        tools.setContentsMargins(0, 0, 0, 0)
+        tools.setSpacing(8)
+        action_header.addWidget(toolbar, 0, Qt.AlignmentFlag.AlignLeft)
+        self._action_toolbar = action_header
+        self.add_button = QPushButton("+ Действие")
+        self.add_button.setObjectName("EditorToolButton")
         self.add_button.clicked.connect(self.add_action)
-        self.record_button = QPushButton("Записать")
-        set_button_icon(self.record_button, "circle", role="danger")
+        self.record_button = QPushButton("Запись")
+        self.record_button.setObjectName("EditorToolButton")
+        set_button_icon(self.record_button, "circle-dot", size=16, role="danger")
         self.record_button.clicked.connect(self.toggle_recording)
-        self.ai_button = QPushButton("С ИИ")
-        set_button_icon(self.ai_button, "sparkles", role="accent")
+        self.ai_button = QPushButton("С AI")
+        self.ai_button.setObjectName("EditorToolButton")
+        set_button_icon(self.ai_button, "sparkles", size=16, role="accent")
         self.ai_button.clicked.connect(self.request_ai)
         for button in (self.add_button, self.record_button, self.ai_button):
-            toolbar.addWidget(button)
-        toolbar.addStretch()
-        actions.addLayout(toolbar)
-        self.record_game_keys = QCheckBox()
-        self.record_game_keys.setAccessibleName(tr("Записывать игровые клавиши (буквы и цифры)"))
-        self.record_game_keys.setChecked(False)
-        self.record_game_keys.setToolTip("Записывает буквы и цифры только в Dota 2, Counter-Strike 2, War Thunder и Undertale.")
-        game_keys_row = QHBoxLayout()
-        game_keys_row.addWidget(self.record_game_keys, 0, Qt.AlignmentFlag.AlignTop)
-        game_keys_label = _label("Записывать игровые клавиши (буквы и цифры)")
-        game_keys_label.setBuddy(self.record_game_keys)
-        game_keys_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        game_keys_row.addWidget(game_keys_label, 1)
-        actions.addLayout(game_keys_row)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            tools.addWidget(button)
+        actions.addLayout(action_header)
         self.legacy_panel = QFrame()
         self.legacy_panel.setObjectName("EditorPlain")
         legacy_layout = QVBoxLayout(self.legacy_panel)
@@ -351,24 +344,42 @@ class CommandEditor(QDialog):
         actions.addWidget(self.legacy_panel)
         self.actions_list = QListWidget()
         self.actions_list.setObjectName("CommandActionsList")
-        self.actions_list.setSpacing(5)
+        self.actions_list.setSpacing(4)
         self.actions_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.actions_list.currentRowChanged.connect(self._update_buttons)
         self.actions_list.itemDoubleClicked.connect(lambda _item: self.edit_action())
         actions.addWidget(self.actions_list)
-        self.empty_hint = _label("Добавьте действие, запишите шаги или опишите задачу ИИ.", "Muted")
+        self.empty_hint = QFrame()
+        self.empty_hint.setObjectName("EmptyActions")
+        empty_layout = QVBoxLayout(self.empty_hint)
+        empty_layout.setContentsMargins(16, 20, 16, 20)
+        empty_layout.setSpacing(5)
+        for text, name in (("Пока нет ни одного действия", "EmptyActionsTitle"),
+                           ("Добавьте действие, запишите шаги или опишите задачу ИИ.", "Muted")):
+            line = _label(text, name)
+            line.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty_layout.addWidget(line)
         actions.addWidget(self.empty_hint)
         self.action_feedback = _label("", "Muted")
         self.action_feedback.hide()
         actions.addWidget(self.action_feedback)
         main.addWidget(action_card)
 
+        # -- card 3: «Дополнительно ⌄ … включено: связка» --
         advanced_card, advanced = _card()
-        self.advanced_toggle = self._expander("Дополнительно", advanced, False)
+        advanced.setContentsMargins(18, 12, 18, 12)
+        advanced_header = QHBoxLayout()
+        self.advanced_toggle = self._expander("Дополнительно", False)
+        advanced_header.addWidget(self.advanced_toggle)
+        advanced_header.addStretch()
+        self.advanced_summary = _label("", "Muted")
+        advanced_header.addWidget(self.advanced_summary)
+        advanced.addLayout(advanced_header)
         self.advanced_panel = QWidget()
         self.advanced_panel.setObjectName("EditorPlain")
         advanced_options = QVBoxLayout(self.advanced_panel)
-        advanced_options.setContentsMargins(0, 0, 0, 0)
+        advanced_options.setContentsMargins(0, 6, 0, 0)
+        advanced_options.setSpacing(10)
         self.ask_before_run = ToggleSwitch(self.original.get("ask_before_run", False))
         self.ask_before_run.setAccessibleName("Спрашивать перед выполнением")
         self.ask_before_run.setToolTip("Дополнительное подтверждение всей команды. Подтверждения опасных действий сохраняются.")
@@ -381,53 +392,70 @@ class CommandEditor(QDialog):
             row.addWidget(_label(text), 1)
             row.addWidget(switch)
             advanced_options.addLayout(row)
+        self.record_game_keys = QCheckBox()
+        self.record_game_keys.setAccessibleName(tr("Записывать игровые клавиши (буквы и цифры)"))
+        self.record_game_keys.setChecked(False)
+        self.record_game_keys.setToolTip("Записывает буквы и цифры только в Dota 2, Counter-Strike 2, War Thunder и Undertale.")
+        game_keys_row = QHBoxLayout()
+        game_keys_label = _label("Записывать игровые клавиши (буквы и цифры)")
+        game_keys_label.setBuddy(self.record_game_keys)
+        game_keys_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        game_keys_row.addWidget(game_keys_label, 1)
+        game_keys_row.addWidget(self.record_game_keys, 0, Qt.AlignmentFlag.AlignVCenter)
+        advanced_options.addLayout(game_keys_row)
         self.advanced_panel.hide()
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
         advanced.addWidget(self.advanced_panel)
         main.addWidget(advanced_card)
         main.addStretch()
 
+        # -- right panel: «Какая команда сработает», what the command has, run / cancel / save --
         self.sidebar, side = _card()
-        self.sidebar.setFixedWidth(206)
-        side.addLayout(_heading("Проверка команды"))
-        side.addWidget(_label("Проверьте фразу перед сохранением.", "Muted"))
+        self.sidebar.setFixedWidth(250)
+        side.setSpacing(10)
+        side.addLayout(_heading("Какая команда сработает", "Напишите фразу так, как скажете её вслух: Jarvis покажет, откликнется ли эта команда. Проверка ничего не выполняет."))
         self.test_phrase = QLineEdit()
-        self.test_phrase.setPlaceholderText("Что вы скажете Jarvis?")
+        self.test_phrase.setPlaceholderText("Например: открой телеграм")
         side.addWidget(self.test_phrase)
-        self.match_feedback = _label("Введите фразу для проверки.", "Muted")
-        side.addWidget(self.match_feedback)
-        separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.HLine)
-        side.addWidget(separator)
-        self.readiness = _label("", "EditorSectionTitle")
+        self.match_feedback = _label("Напишите фразу вслух — покажем, откликнется ли эта команда.", "Muted")
+        side.addLayout(self._side_row("info", self.match_feedback))
+        side.addSpacing(6)
+        side.addWidget(_label("Команда", "Muted"))
+        self.action_count = _label("", "SideStatus")
+        self.phrase_count = _label("", "SideStatus")
+        side.addLayout(self._side_row("zap", self.action_count))
+        side.addLayout(self._side_row("message-square", self.phrase_count))
+        self.readiness = _label("", "Muted")
         side.addWidget(self.readiness)
-        self.phrase_count = _label("", "Muted")
-        self.action_count = _label("", "Muted")
-        side.addWidget(self.phrase_count)
-        side.addWidget(self.action_count)
         self.trigger_summary = _label("", "Muted")
+        self.trigger_summary.hide()
         side.addWidget(self.trigger_summary)
         self.run_button = QPushButton("Выполнить сейчас")
-        set_button_icon(self.run_button, "play", role="accent")
+        self.run_button.setObjectName("EditorToolButton")
+        set_button_icon(self.run_button, "play", size=15)
         self.run_button.clicked.connect(self.run_draft)
+        side.addSpacing(4)
         side.addWidget(self.run_button)
         side.addStretch()
-        side.addWidget(_label("Проверка фразы не выполняет действия.", "Muted"))
         body.addWidget(self.sidebar)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
         self.footer_status = _label("", "Muted")
+        self.footer_status.hide()
         footer.addWidget(self.footer_status, 1)
         self.cancel_button = QPushButton("Отмена")
+        self.cancel_button.setObjectName("EditorCancel")
         self.cancel_button.clicked.connect(self.reject)
         side.addWidget(self.cancel_button)
-        self.save_button = QPushButton("Сохранить команду")
+        self.save_button = QPushButton("Сохранить")
         self.save_button.setObjectName("Primary")
-        set_button_icon(self.save_button, "save", role="white")
+        self.save_button.setMinimumHeight(42)
         self.save_button.clicked.connect(self._validate_accept)
         side.addWidget(self.save_button)
-        footer.addWidget(QSizeGrip(self), 0, Qt.AlignmentFlag.AlignBottom)
+        self._size_grip = QSizeGrip(self)
+        footer.addStretch()
+        footer.addWidget(self._size_grip, 0, Qt.AlignmentFlag.AlignBottom)
         root.addLayout(footer)
 
         # Retain the old public controls for integrations; action rows now own
@@ -476,13 +504,48 @@ class CommandEditor(QDialog):
         row.setSpacing(10)
         heading = QWidget()
         heading.setObjectName("EditorPlain")
-        heading.setFixedWidth(122)
-        layout = _heading(text, tooltip)
+        heading.setFixedWidth(150)
+        layout = _heading(text, tooltip, "EditorRowLabel")
         layout.setContentsMargins(0, 7, 0, 0)
         heading.setLayout(layout)
         row.addWidget(heading, 0, Qt.AlignmentFlag.AlignTop)
-        row.addWidget(chips, 1)
+        if isinstance(chips, QWidget):
+            row.addWidget(chips, 1)
+        else:
+            row.addLayout(chips, 1)
         self._phrase_rows.append(row)
+        return row
+
+    def _section_header(self, text, mark, layout, checked):
+        """«💬 Фразы ………… ⌃»: the whole row opens and closes the section below it."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        glyph = QLabel()
+        set_label_icon(glyph, mark, size=16, role="muted")
+        row.addWidget(glyph)
+        button = self._expander(text, checked, chevron=False)
+        row.addWidget(button)
+        row.addStretch()
+        chevron = QToolButton()
+        chevron.setObjectName("EditorIconButton")
+        chevron.setCursor(Qt.CursorShape.PointingHandCursor)
+        chevron.setAccessibleName(text)
+        set_button_icon(chevron, "chevron-up" if checked else "chevron-down", size=16, role="muted")
+        chevron.clicked.connect(button.toggle)
+        button.toggled.connect(lambda state: set_button_icon(
+            chevron, "chevron-up" if state else "chevron-down", size=16, role="muted"))
+        row.addWidget(chevron)
+        layout.addLayout(row)
+        return button
+
+    @staticmethod
+    def _side_row(mark, label):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        glyph = QLabel()
+        set_label_icon(glyph, mark, size=15, role="muted")
+        row.addWidget(glyph, 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(label, 1)
         return row
 
     def _sync_responsive_layout(self):
@@ -496,10 +559,9 @@ class CommandEditor(QDialog):
         self._responsive_compact = compact
         direction = (QBoxLayout.Direction.TopToBottom if compact
                      else QBoxLayout.Direction.LeftToRight)
-        for layout in (*self._phrase_rows, self._trigger_row,
-                       self._hotkey_row, self._action_toolbar):
+        for layout in (*self._phrase_rows, self._hotkey_row, self._action_toolbar):
             layout.setDirection(direction)
-        self.sidebar.setFixedWidth(190 if compact else 220)
+        self.sidebar.setFixedWidth(210 if compact else 250)
         self.main_scroll.widget().layout().invalidate()
 
     def resizeEvent(self, event):
@@ -507,16 +569,22 @@ class CommandEditor(QDialog):
         self._sync_responsive_layout()
 
     @staticmethod
-    def _expander(text, layout, checked):
+    def _expander(text, checked, *, chevron=True):
+        """A text toggle; with ``chevron`` a ⌄/⌃ after the text («Дополнительно ⌄»)."""
         button = QToolButton()
         button.setText(text)
         button.setObjectName("EditorExpander")
-        button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        button.setArrowType(Qt.ArrowType.DownArrow if checked else Qt.ArrowType.RightArrow)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setCheckable(True)
         button.setChecked(checked)
-        button.toggled.connect(lambda state: button.setArrowType(Qt.ArrowType.DownArrow if state else Qt.ArrowType.RightArrow))
-        layout.addWidget(button)
+        if chevron:
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+            set_button_icon(button, "chevron-up" if checked else "chevron-down", size=15, role="muted")
+            button.toggled.connect(lambda state: set_button_icon(
+                button, "chevron-up" if state else "chevron-down", size=15, role="muted"))
+        else:
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
         return button
 
     @staticmethod
@@ -525,7 +593,8 @@ class CommandEditor(QDialog):
         button.setObjectName("TriggerButton")
         button.setCheckable(True)
         button.setChecked(checked)
-        set_button_icon(button, mark, size=16, role="muted")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_button_icon(button, mark, size=15, role="muted")
         return button
 
     def _build_schedule(self):
@@ -609,34 +678,46 @@ class CommandEditor(QDialog):
         p = theme_colors(theme, accent, background)
         self.setStyleSheet(f"""
 QDialog#CommandEditorDialog {{ background: {p['bg']}; border: 1px solid {p['border']}; border-radius: 14px; }}
-QFrame#EditorNav {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 12px; }}
-QPushButton#EditorNavBack {{ background: {p['selection']}; border: none; border-radius: 8px; padding: 10px 6px; }}
 QToolTip {{ background-color: #202939; color: #f8fafc; border: 1px solid #67758d;
             padding: 9px 12px; font-size: 12px; }}
 QWidget#EditorPlain, QWidget#CommandEditorBody, QScrollArea#CommandEditorScroll {{ background: transparent; border: none; }}
-QFrame#CommandCard {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 12px; }}
-QPushButton#Primary:disabled {{ background: {p["control"]}; color: {p["muted"]}; border: 1px solid {p["border"]}; }}
-QLabel#EditorSectionTitle {{ font-size: 13px; font-weight: 600; }}
+QFrame#CommandCard {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 14px; }}
+QLabel#EditorPath {{ color: {p['muted']}; font-size: 12px; }}
+QLineEdit#CommandTitleField {{ font-size: 15px; padding: 10px 14px; border-radius: 10px; min-height: 22px; }}
+QLabel#EditorSectionTitle {{ color: {p['text']}; font-size: 13px; font-weight: 600; }}
+QLabel#EditorRowLabel {{ color: {p['text']}; font-size: 13px; }}
+QLabel#EditorCardTitle {{ color: {p['text']}; font-size: 18px; font-weight: 700; }}
+QLabel#EmptyActionsTitle {{ color: {p['text']}; font-size: 14px; font-weight: 600; }}
+QLabel#SideStatus {{ color: {p['text']}; font-size: 12px; }}
 QLabel#Muted {{ color: {p['muted']}; font-size: 12px; }}
-QToolButton#EditorExpander {{ border: none; background: transparent; padding: 2px 0; font-size: 13px; font-weight: 600; }}
+QFrame#EmptyActions {{ background: transparent; border: 1px solid {p['border']}; border-radius: 12px; }}
+QToolButton#EditorExpander {{ border: none; background: transparent; padding: 2px 0; font-size: 14px;
+                              font-weight: 600; color: {p['text']}; }}
 QPushButton#EditorIconButton, QToolButton#EditorIconButton {{ border: none; background: transparent; padding: 4px; }}
-QPushButton#PhraseChip {{ background: {p['selection']}; color: {p['text']}; border: 1px solid {p['border']}; padding: 5px 9px; border-radius: 9px; font-size: 12px; text-align: left; }}
-QPushButton#TriggerButton {{ padding: 8px 6px; font-size: 11px; border-radius: 9px; }}
-QLineEdit {{ border-radius: 8px; }}
-QPushButton#Primary {{ background: #397ef6; color: white; border: 0; border-radius: 9px;
-                       padding: 9px 12px; font-weight: 600; }}
-QFrame#CommandCard {{ background: #1b1d21; border: 1px solid #353a45; border-radius: 13px; }}
-QLabel#EditorSectionTitle {{ color: #eef0f6; font-size: 14px; font-weight: 600; }}
-QLabel#Muted {{ color: #a4aebe; font-size: 12px; }}
+QPushButton#PhraseChip {{ background: {p['selection']}; color: {p['text']}; border: 1px solid {p['border']};
+                          padding: 6px 11px; border-radius: 9px; font-size: 12px; text-align: left; }}
+QPushButton#AddChip, QPushButton#TriggerButton {{ background: {p['control']}; color: {p['text']};
+    border: 1px solid {p['border']}; padding: 7px 12px; border-radius: 9px; font-size: 12px; }}
+QPushButton#AddChip:hover, QPushButton#TriggerButton:hover {{ background: {p['hover']}; }}
 QPushButton#TriggerButton:checked {{ background: {p['selection']}; border-color: {p['accent']}; }}
+QPushButton#EditorToolButton, QPushButton#EditorCancel {{ background: {p['control']}; color: {p['text']};
+    border: 1px solid {p['border']}; padding: 8px 14px; border-radius: 9px; font-weight: 600; }}
+QPushButton#EditorToolButton:hover, QPushButton#EditorCancel:hover {{ background: {p['hover']}; }}
+QPushButton#EditorToolButton:disabled {{ color: {p['muted']}; }}
+QPushButton#EditorCancel {{ padding: 10px 14px; }}
+QLineEdit {{ border-radius: 9px; }}
+QPushButton#Primary {{ background: {p['accent']}; color: white; border: 0; border-radius: 10px;
+                       padding: 10px 14px; font-weight: 600; }}
+QPushButton#Primary:disabled {{ background: {p["control"]}; color: {p["muted"]}; border: 1px solid {p["border"]}; }}
 QListWidget#CommandActionsList {{ background: transparent; border: none; padding: 0; }}
 QListWidget#CommandActionsList::item {{ padding: 0; margin: 0; border: none; background: transparent; }}
-QFrame#CommandActionRow {{ border: 1px solid {p['border']}; border-radius: 9px; background: {p['field']}; }}
+QFrame#CommandActionRow {{ border: 1px solid {p['border']}; border-radius: 10px; background: {p['field']}; }}
 QPushButton#ActionRowButton {{ padding: 3px; border: none; background: transparent; }}
 QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
+QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}; border-radius: 8px; }}
 """)
         refresh_icons(self, theme, p["accent"])
-        for switch in (self.voice_enabled, self.ask_before_run, self.allow_chaining):
+        for switch in (self.ask_before_run, self.allow_chaining):
             switch.set_theme(theme, p["accent"], background)
 
     def _refresh_steps(self, selected=None):
@@ -646,13 +727,15 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
             row = QFrame()
             row.setObjectName("CommandActionRow")
             layout = QHBoxLayout(row)
-            layout.setContentsMargins(9, 8, 7, 8)
+            layout.setContentsMargins(10, 6, 8, 6)
             layout.setSpacing(7)
             number = _label(str(index + 1), "ActionNumber")
             number.setFixedWidth(16)
             layout.addWidget(number)
             mark = QLabel()
-            set_label_icon(mark, details["icon"], size=20, role="accent")
+            mark.setObjectName("ActionIcon")
+            mark.setProperty("jarvisIconBoxSize", 34)
+            set_label_icon(mark, details["icon"], size=18, role="default")
             layout.addWidget(mark)
             text = QVBoxLayout()
             text.setSpacing(3)
@@ -682,21 +765,19 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
                 button.clicked.connect(lambda _checked=False, idx=index, action=callback: self._row_action(idx, action))
                 layout.addWidget(button)
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 78))
+            item.setSizeHint(QSize(0, 62))
             self.actions_list.addItem(item)
             self.actions_list.setItemWidget(item, row)
         count = len(self.steps)
-        self.actions_list.setFixedHeight(min(350, max(85, count * 88 + 8)))
+        self.actions_list.setFixedHeight(min(350, max(70, count * 66 + 8)))
         if selected is not None and 0 <= selected < count:
             self.actions_list.setCurrentRow(selected)
         elif count:
             self.actions_list.setCurrentRow(count - 1)
         self.empty_hint.setVisible(not count and not self._legacy)
-        self.empty_hint.setMinimumHeight(55)
-        self.empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.actions_list.setVisible(bool(count))
         self.legacy_panel.setVisible(self._legacy)
-        self.counter.setText(str(count or int(self._legacy)))
+        self.counter.setText(str(count or int(self._legacy)) if count or self._legacy else "")
         self.add_button.setEnabled(not self._legacy)
         self.record_button.setEnabled(not self._legacy)
         self.ai_button.setEnabled(not self._legacy and not self._ai_pending)
@@ -850,9 +931,9 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
                 self._feedback(recorder.error or tr("Запись завершена. Проверьте действия перед сохранением."))
         except (ValueError, TypeError, RuntimeError, OSError) as exc:
             self._feedback(str(exc))
-        self.record_button.setText(tr("Записать"))
+        self.record_button.setText(tr("Запись"))
         self.record_game_keys.setEnabled(True)
-        set_button_icon(self.record_button, "circle", role="danger")
+        set_button_icon(self.record_button, "circle-dot", size=16, role="danger")
         self._restore_after_recording()
         self._update_readiness()
 
@@ -930,8 +1011,18 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
             return
         data = self.get_data()
         action_count = len(self.steps) or int(self._legacy)
-        self.phrase_count.setText(tr("Фразы: {count}").format(count=len(data["phrases"])))
-        self.action_count.setText(tr("Действия: {count}").format(count=action_count))
+        self.action_count.setText(tr("Действия: {count}").format(count=action_count) if action_count
+                                  else tr("Нет действий"))
+        if data["phrases"]:
+            self.phrase_count.setText(tr("Фразы: {count}").format(count=len(data["phrases"])))
+        else:
+            self.phrase_count.setText(tr("Нет фраз — команду не сказать") if data["voice_enabled"]
+                                      else tr("Без фраз: запуск клавишей, по расписанию или событию"))
+        self.path_label.setText(tr(str(data.get("category") or "Мои команды")) + "  →  "
+                                + (data["title"] or tr("новая команда")))
+        enabled = [tr(name) for flag, name in ((data["ask_before_run"], "спрашивать"),
+                                               (data["allow_chaining"], "связка")) if flag]
+        self.advanced_summary.setText(tr("включено: {items}").format(items=", ".join(enabled)) if enabled else "")
         ready = False
         try:
             self._validated_data()
@@ -940,6 +1031,7 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
             pass
         message = "Готово к запуску" if ready else "Добавьте название" if not data["title"] else "Добавьте действие" if not action_count else "Добавьте фразу" if data["voice_enabled"] and not data["phrases"] else "Проверьте настройки запуска"
         self.readiness.setText(tr(message))
+        self.readiness.setVisible(not ready)
         self.footer_status.setText(tr("Изменения ещё не сохранены."))
         self.save_button.setEnabled(ready and self._recorder is None)
         self.run_button.setEnabled(ready and self._recorder is None)
@@ -951,7 +1043,7 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
         self.trigger_summary.setText(" · ".join(triggers))
         text = self.test_phrase.text().strip()
         if not text:
-            self.match_feedback.setText(tr("Введите фразу для проверки."))
+            self.match_feedback.setText(tr("Напишите фразу вслух — покажем, откликнется ли эта команда."))
         elif not data["voice_enabled"]:
             self.match_feedback.setText(tr("Голосовой запуск выключен."))
         else:
@@ -990,7 +1082,7 @@ QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
         if self._embedded:
             self.setWindowFlags(Qt.WindowType.Widget)
             self.setMinimumSize(0, 0)
-            for widget in self._header_widgets:
+            for widget in (*self._header_widgets, self._size_grip):
                 widget.hide()
             self.layout().setContentsMargins(0, 0, 0, 0)
 

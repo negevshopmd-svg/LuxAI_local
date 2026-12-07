@@ -1,3 +1,40 @@
+## 0.4.5j — «Add action» like Luxify: a card over the window, every Luxify action, a new «New command» page (2026-12-07)
+
+Reported (with Luxify screenshots): the action menu of a new command should look and behave like Luxify's
+(centred, the window dimmed, not movable, a click beside it closes it, like «Full access»), have every
+action Luxify has, and the «New command» page should look like Luxify's — it looked bad.
+- The picker and the action settings card are now drawn over the Jarvis window (`ScrimDialog` in
+  `luxai/ui_action_picker.py`): the window is dimmed, the card sits in the middle and follows the window
+  size, it cannot be dragged, and a click beside it or Esc closes it. Rows as in Luxify: icon box, title,
+  description, an orange «changes the system» chip (CMD, PowerShell, shut down, restart); categories
+  Все действия / Запуск / Клавиши / Мышь / Экран / Программа / Озвучка / Звук / Система / Браузер / Файлы;
+  search looks in every category.
+- New actions (all of Luxify's that were missing): close a program / open any program by name; mouse —
+  drag point to point, drag by an offset, right click N times, scroll up / down, move the cursor by X,Y or
+  up / down / left / right; «Экран» — click, double-click, right-click or hover a caption, type into a field
+  found by its caption, wait for a caption to appear / disappear, switch to a window (Windows UI Automation,
+  all on this PC, no screenshot leaves it: `luxai/screen_text.py`, `luxai/window_tools.py`); «Run command»
+  (another saved command's steps run next, at most 20 per run so a loop stops), pause in milliseconds;
+  sleep timer (pause / mute / lock / sleep / shut down after N minutes, `luxai/sleep_timer.py`) and cancel
+  it; arrange windows (remember the open windows' places, put them back and start the missing programs,
+  `luxai/window_layout.py`); volume up / down by a percentage and set the volume; shut down / restart (ask
+  every time, Windows' `shutdown /t 5`). «Say the time» moved to «Звук», volume steps to «Система».
+- Fixed on the way: a recorded or saved «scroll the wheel» step scrolled 1/120 of a notch — pyautogui's
+  `scroll()` sends raw wheel units on Windows; steps now turn whole notches.
+- «New command» page re-laid out like Luxify: the path («Мои команды → name») over a large name field,
+  «💬 Фразы ⌃» with «+ Добавить фразу / + Добавить слово» pills and the «Запуск» pills (голосом, + клавиша,
+  + по расписанию, + по событию) in one card; «Действия» with «+ Действие · Запись · С AI» on the right and
+  an empty-state box; «Дополнительно ⌄ … включено: связка»; on the right «Какая команда сработает», the
+  command's status (no actions / no phrases), «Выполнить сейчас», «Отмена», «Сохранить». The colours follow
+  the theme (the old page forced dark colours even in the light theme).
+- Proved live on this PC (Windows 10): switching to Notepad by title, finding its «Файл» menu (0.14 s) and
+  its text field by caption, typing into it, waiting for a caption (and the timeout), setting the volume,
+  capturing the open windows and putting them back (a window of a program running as administrator is
+  refused by Windows — now named in the answer).
+Not tested live: the picker and page inside the installed Jarvis before the update (rendered with the app
+stylesheet), the sleep timer firing, shut down / restart, a drag in a real program, «Run command» in the
+running app. Tests: `tests/test_luxify_actions_045j.py` (+ updated `test_qt_actions`, `test_release_039_localization`).
+
 ## 0.4.5i — film captions in advance on every site, not only YouTube (2026-12-06)
 
 Reported: «Prepare ahead» (film captions in advance, the video waits for the first lines) worked only on YouTube.

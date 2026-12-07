@@ -61,11 +61,12 @@ class FlowLayout(QLayout):
 class PhraseChips(QWidget):
     changed = Signal()
 
-    def __init__(self, values=(), placeholder="", add_text="+", parent=None):
+    def __init__(self, values=(), placeholder="", add_text="+", parent=None, *, collapsed=False):
         super().__init__(parent)
         self.setObjectName("EditorPlain")
         self.values = list(dict.fromkeys(str(value).strip() for value in values if str(value).strip()))
-        self._editing = not self.values
+        # collapsed (0.4.5j, Luxify): only the «+ Добавить фразу» pill until it is clicked
+        self._editing = not self.values and not collapsed
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.chips = QWidget()
@@ -79,6 +80,7 @@ class PhraseChips(QWidget):
         self.input.returnPressed.connect(self.commit)
         self.input.textChanged.connect(self.changed)
         self.add_button = QPushButton(add_text, self.chips)
+        self.add_button.setObjectName("AddChip")
         self.add_button.setAutoDefault(False)
         self.add_button.clicked.connect(self.begin_add)
         self.refresh()

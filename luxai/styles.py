@@ -590,30 +590,66 @@ QLabel#PickerSubtitle, QLabel#ActionHint, QLabel#PickerGroup, QLabel#TileDescrip
     color: $muted;
     background: transparent;
 }
-QLabel#TileIcon {
-    background: $selection;
-    border-radius: 10px;
-}
-QFrame#ActionTile {
+QFrame#PickerCard {
     background: $surface;
     border: 1px solid $border;
-    border-radius: 12px;
+    border-radius: 16px;
+}
+QLabel#PickerTitle, QLabel#TileTitle {
+    color: $text;
+    background: transparent;
+}
+QLabel#TileIcon, QLabel#PickerMark {
+    background: $control;
+    border: 1px solid $border;
+    border-radius: 9px;
+}
+QLabel#SystemBadge {
+    background: #3a2a12;
+    color: #f0a73a;
+    border-radius: 6px;
+}
+QLabel#ActionWarning {
+    color: #f0b45a;
+    background: transparent;
+}
+QFrame#ActionTile {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
 }
 QFrame#ActionTile:hover {
     background: $hover;
-    border-color: $accent;
 }
 QFrame#ActionTile[chosen="true"] {
     background: $selection;
     border-color: $accent;
 }
+QFrame#PickerDivider {
+    background: $border;
+    border: none;
+}
 QListWidget#ActionCategories {
     background: transparent;
     border: none;
 }
+QListWidget#ActionCategories::item {
+    color: $navtext;
+}
+QListWidget#ActionCategories::item:hover {
+    background: $hover;
+}
 QListWidget#ActionCategories::item:selected {
     background: $selection;
     color: $text;
+}
+QPushButton#PickerCancel, QPushButton#PickerEmpty {
+    background: $control;
+    border: 1px solid $border;
+    color: $text;
+}
+QPushButton#PickerCancel:hover, QPushButton#PickerEmpty:hover {
+    background: $hover;
 }
 QPushButton#PickerClose:hover {
     background: $hover;

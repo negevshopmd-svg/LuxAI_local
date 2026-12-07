@@ -1,15 +1,18 @@
-"""Luxify-style configurable action picker with readable, non-overlapping rows.
+"""«Add action» picker and the action settings card, drawn over the Jarvis window (0.4.5j).
 
-The window is a frameless PySide6 dialog that follows the application theme.
-Each action is a separate two-line widget, never a multi-line QPushButton.
+Like «Full access» and Luxify's picker: the window behind is dimmed and a card sits in the middle.
+It cannot be dragged around; a click beside the card, Esc or «Cancel» closes it. Each action is a
+separate row (icon, title, description, an optional «changes the system» chip), never a multi-line
+QPushButton. Colours come from the application stylesheet (luxai/styles.py), geometry is local.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox,
-    QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget, QSizePolicy,
+    QComboBox, QCompleter, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
+    QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from luxai.ui_i18n import tr, get_ui_language, translate_widgets
@@ -32,32 +35,135 @@ LOCATION_LABELS = {
     "downloads": "Загрузки",
 }
 CATEGORY_ICONS = dict(CATEGORIES)
+# (shown text, saved value) — the order _combo() expects
+SLEEP_MODES = (("Поставить на паузу", "pause"), ("Выключить звук", "mute"), ("Заблокировать экран", "lock"),
+               ("Перевести в сон", "sleep"), ("Выключить компьютер", "shutdown"))
 
-# Colors come from the application's dark/light stylesheet. Keep local rules
-# to geometry so dialogs and vector icons use the same theme as the main UI.
+# Geometry only; colours live in the application stylesheet so both themes match the main window.
 PICKER_CSS = """
-QDialog#ActionPickerDialog { border-radius: 14px; }
-QWidget#PickerActionArea, QScrollArea#ActionScroll, QWidget#PickerBody {
-    background: transparent; border: none;
-}
-QLabel#PickerGroup { font-size: 12px; font-weight: 700; }
+QDialog#ActionPickerDialog, QDialog#ActionOptionsDialog { background: transparent; }
+QFrame#PickerCard { border-radius: 16px; }
+QWidget#PickerActionArea, QScrollArea#ActionScroll, QWidget#PickerBody { background: transparent; border: none; }
+QLabel#PickerTitle { font-size: 20px; font-weight: 700; }
+QLabel#PickerSubtitle { font-size: 13px; }
+QLabel#PickerGroup { font-size: 12px; font-weight: 600; }
 QLabel#TileTitle { font-size: 14px; font-weight: 600; }
 QLabel#TileDescription { font-size: 12px; }
-QLabel#TileIcon { border-radius: 10px; }
-QFrame#ActionTile { border-radius: 12px; }
-QListWidget#ActionCategories { border: none; outline: none; font-size: 13px; }
-QListWidget#ActionCategories::item {
-    border-radius: 10px; padding: 10px 8px; margin: 2px;
-}
-QLineEdit#ActionSearch { border-radius: 10px; padding: 10px; }
-QPushButton#PickerClose { border: none; padding: 5px; }
-QPushButton#Primary { border-radius: 10px; padding: 10px 24px; }
-QPushButton#PickerCancel { border-radius: 10px; padding: 10px 21px; }
+QLabel#TileIcon { border-radius: 9px; }
+QLabel#PickerMark { border-radius: 12px; }
+QLabel#SystemBadge { border-radius: 6px; padding: 2px 7px; font-size: 11px; }
+QFrame#ActionTile { border-radius: 10px; }
+QFrame#PickerDivider { max-width: 1px; min-width: 1px; }
+QListWidget#ActionCategories { border: none; outline: none; font-size: 14px; }
+QListWidget#ActionCategories::item { border-radius: 10px; padding: 8px 8px; margin: 1px 0; }
+QLineEdit#ActionSearch { border-radius: 10px; padding: 9px 10px; font-size: 13px; }
+QPushButton#PickerClose { border: none; padding: 5px; background: transparent; }
+QPushButton#Primary, QPushButton#PickerCancel, QPushButton#PickerEmpty { border-radius: 10px; padding: 10px 22px; }
 """
 
 
+class ScrimDialog(QDialog):
+    """A modal card in the middle of the Jarvis window, the window behind dimmed.
+
+    Not movable; a click outside the card (or Esc) rejects. Without a visible host window (tests,
+    a dialog opened before the main window) it is just the card."""
+
+    CARD_WIDTH = 760
+    CARD_HEIGHT: int | None = 560  # None: as tall as its content
+    DIM = QColor(0, 0, 0, 150)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setModal(True)
+        grid = QGridLayout(self)
+        grid.setContentsMargins(0, 0, 0, 0)
+        self.card = QFrame(self)
+        self.card.setObjectName("PickerCard")
+        self.card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        grid.addWidget(self.card, 0, 0, Qt.AlignmentFlag.AlignCenter)
+        self.setStyleSheet(PICKER_CSS)
+
+    def _host(self):
+        parent = self.parentWidget()
+        host = parent.window() if parent is not None else None
+        return host if host is not None and host is not self and host.isVisible() else None
+
+    def _fit(self):
+        host = self._host()
+        space = host.geometry() if host is not None else None
+        width = self.CARD_WIDTH if space is None else min(self.CARD_WIDTH, max(360, space.width() - 32))
+        self.card.setFixedWidth(width)
+        layout = self.card.layout()
+        if self.CARD_HEIGHT is not None:
+            height = self.CARD_HEIGHT
+        elif layout is not None and layout.hasHeightForWidth():
+            height = layout.totalHeightForWidth(width)
+        else:
+            height = self.card.sizeHint().height()
+        if space is not None:
+            height = min(height, max(260, space.height() - 32))
+        self.card.setFixedHeight(height)
+        if space is not None:
+            self.setGeometry(space)
+        else:
+            self.resize(width, height)
+
+    def showEvent(self, event):
+        self._fit()
+        host = self._host()
+        if host is not None:
+            host.installEventFilter(self)
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        host = self._host()
+        if host is not None:
+            host.removeEventFilter(self)
+        super().hideEvent(event)
+
+    def eventFilter(self, watched, event):
+        if event.type() in (QEvent.Type.Resize, QEvent.Type.Move) and watched is self._host():
+            self._fit()
+        return False
+
+    def paintEvent(self, event):
+        if self._host() is not None:
+            QPainter(self).fillRect(self.rect(), self.DIM)
+
+    def mousePressEvent(self, event):
+        if not self.card.geometry().contains(event.position().toPoint()):
+            self.reject()  # a click beside the card closes it, like a menu
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+
+def _close_button(callback):
+    close = QPushButton()
+    close.setObjectName("PickerClose")
+    set_button_icon(close, "x", size=18, role="muted")
+    close.setToolTip(tr("Закрыть"))
+    close.setAccessibleName(tr("Закрыть"))
+    close.setCursor(Qt.CursorShape.PointingHandCursor)
+    close.setFixedSize(32, 32)
+    close.clicked.connect(callback)
+    return close
+
+
+def _icon_box(name, *, box=36, size=19, object_name="TileIcon"):
+    mark = QLabel()
+    mark.setObjectName(object_name)
+    mark.setProperty("jarvisIconBoxSize", box)
+    mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    set_label_icon(mark, name, size=size, role="default")
+    mark.setFixedSize(box, box)
+    return mark
+
+
 class ActionTile(QFrame):
-    """Stable-height selectable row; labels are independent, wrapped widgets."""
+    """One selectable row: icon box, title over description, an optional «changes the system» chip."""
     clicked = Signal(str)
     activated = Signal(str)
 
@@ -67,23 +173,17 @@ class ActionTile(QFrame):
         self.setObjectName("ActionTile")
         self.setProperty("chosen", False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        self.setMinimumHeight(72)
+        self.setMinimumHeight(58)
         self.setToolTip(details["description"])
         outer = QHBoxLayout(self)
-        outer.setContentsMargins(12, 9, 11, 9)
+        outer.setContentsMargins(10, 8, 12, 8)
         outer.setSpacing(12)
-
-        mark = QLabel()
-        mark.setObjectName("TileIcon")
-        mark.setProperty("jarvisIconBoxSize", 35)
-        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        set_label_icon(mark, details.get("icon", CATEGORY_ICONS.get(details["category"], "layers-3")), size=20, role="accent")
-        mark.setFixedSize(35, 35)
-        outer.addWidget(mark, 0, Qt.AlignmentFlag.AlignVCenter)
-
+        outer.addWidget(_icon_box(details.get("icon", CATEGORY_ICONS.get(details["category"], "layers-3"))),
+                        0, Qt.AlignmentFlag.AlignVCenter)
         text = QVBoxLayout()
-        text.setSpacing(3)
+        text.setSpacing(2)
         title = QLabel(details["title"])
         title.setObjectName("TileTitle")
         title.setWordWrap(True)
@@ -95,6 +195,10 @@ class ActionTile(QFrame):
         subtitle.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         text.addWidget(subtitle)
         outer.addLayout(text, 1)
+        if details.get("system"):
+            badge = QLabel("меняет систему")
+            badge.setObjectName("SystemBadge")
+            outer.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
         self.setEnabled(details["available"])
         self.setAccessibleName(details["title"])
 
@@ -116,7 +220,62 @@ class ActionTile(QFrame):
         super().keyPressEvent(event)
 
 
-class ActionOptionsDialog(QDialog):
+TEXT_PROMPTS = {
+    "open_website": "https://example.com",
+    "search_web": "Что найти в интернете",
+    "open_first_result": "Что искать и открыть",
+    "type_text": "Текст для активного окна",
+    "key_sequence": "Q,W,E,R,D — от 2 до 24 клавиш",
+    "visual_click": "Название кнопки или объекта||1 (1–10 кликов)",
+    "discord_research_dm": "Тема статьи||пользователь Discord",
+    "discord_screen_review": "Точное имя пользователя Discord",
+    "discord_open_dm": "Точное имя пользователя Discord",
+    "discord_send_text": "пользователь Discord||текст сообщения",
+    "research_notepad_facts": "Тема для трёх фактов",
+    "speak_text": "Текст для Jarvis",
+    "voice_female": "Текст женским голосом",
+    "voice_male": "Текст мужским голосом",
+    "run_cmd": "Команда CMD — вводить только вручную",
+    "run_powershell": "PowerShell — вводить только вручную",
+    "ui_click_text": "Надпись на кнопке, например «Сохранить»",
+    "ui_double_click_text": "Надпись элемента",
+    "ui_right_click_text": "Надпись элемента",
+    "ui_hover_text": "Надпись элемента",
+    "switch_window": "Часть названия окна, например «Telegram»",
+    "mouse_move": "Например: 600,350",
+    "mouse_drag_by": "Смещение X,Y, например 200,-50",
+    "mouse_move_by": "Смещение X,Y, например 200,-50",
+}
+# action: (minimum, maximum, default, suffix)
+SPIN_FIELDS = {
+    "wait_seconds": (1, 30, 2, " сек"), "wait_minutes": (1, 10, 1, " мин"), "wait_ms": (10, 60000, 500, " мс"),
+    "mouse_scroll": (-10, 10, 3, " шага"), "mouse_scroll_up": (1, 50, 3, " шага"),
+    "mouse_scroll_down": (1, 50, 3, " шага"), "mouse_hold": (1, 5, 2, " сек"), "mouse_right_hold": (1, 5, 2, " сек"),
+    "mouse_right_click_times": (2, 20, 2, " раз"), "mouse_move_up": (1, 5000, 100, " px"),
+    "mouse_move_down": (1, 5000, 100, " px"), "mouse_move_left": (1, 5000, 100, " px"),
+    "mouse_move_right": (1, 5000, 100, " px"), "set_volume": (0, 100, 50, " %"),
+    "volume_up": (1, 100, 10, " %"), "volume_down": (1, 100, 10, " %"),
+}
+WARNINGS = {
+    "run_cmd": "Внимание! Это действие может изменить работу Windows. Jarvis покажет содержимое и всегда "
+               "спросит разрешение перед выполнением. ИИ не сможет вставлять команды CMD сюда.",
+    "shutdown_pc": "Jarvis спросит подтверждение при каждом запуске. Несохранённые данные будут потеряны.",
+    "ui_click_text": "Работает на этом компьютере: Jarvis ищет надпись среди кнопок и полей открытых программ "
+                     "(сначала в окне впереди). Снимки никуда не отправляются.",
+}
+WARNINGS.update({key: WARNINGS["run_cmd"] for key in ("run_powershell", "sleep_pc", "monitor_off")})
+WARNINGS["restart_pc"] = WARNINGS["shutdown_pc"]
+WARNINGS.update({key: WARNINGS["ui_click_text"] for key in (
+    "ui_double_click_text", "ui_right_click_text", "ui_hover_text", "ui_type_field", "ui_wait_text", "ui_wait_gone")})
+
+
+class ActionOptionsDialog(ScrimDialog):
+    """The settings card of one action (opened after choosing it, or with ✎ on a saved step)."""
+
+    CARD_WIDTH = 560
+    CARD_HEIGHT = None
+    DIM = QColor(0, 0, 0, 90)
+
     def __init__(self, action, step=None, parent=None):
         super().__init__(parent)
         self.action = action
@@ -125,187 +284,267 @@ class ActionOptionsDialog(QDialog):
         details = CATALOG[action]
         self.setWindowTitle("Настроить действие")
         self.setObjectName("ActionOptionsDialog")
-        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
-        self.setMinimumWidth(500)
-        self.resize(550, 320)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(23, 20, 23, 20)
+        layout = QVBoxLayout(self.card)
+        layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(14)
         header = QHBoxLayout()
-        small_title = QLabel("Настроить действие")
-        small_title.setObjectName("Muted")
-        small_title.setStyleSheet("font-weight:600;")
-        header.addWidget(small_title)
-        header.addStretch()
-        close = QPushButton()
-        close.setObjectName("PickerClose")
-        set_button_icon(close, "x", size=18)
-        close.setToolTip(tr("Закрыть"))
-        close.setAccessibleName(tr("Закрыть"))
-        close.setFixedSize(32, 32)
-        close.clicked.connect(self.reject)
-        header.addWidget(close)
+        header.setSpacing(12)
+        header.addWidget(_icon_box(details["icon"], box=44, size=22, object_name="PickerMark"))
+        heading = QVBoxLayout()
+        heading.setSpacing(2)
+        title = QLabel(details["title"])
+        title.setObjectName("PickerTitle")
+        title.setWordWrap(True)
+        heading.addWidget(title)
+        subtitle = QLabel(details["description"])
+        subtitle.setObjectName("PickerSubtitle")
+        subtitle.setWordWrap(True)
+        heading.addWidget(subtitle)
+        header.addLayout(heading, 1)
+        header.addWidget(_close_button(self.reject), 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
-        heading = QLabel(details["title"])
-        heading.setStyleSheet("font-size:18px; font-weight:700;")
-        layout.addWidget(heading)
-        subtitle = QLabel(details["description"])
-        subtitle.setObjectName("Muted")
-        subtitle.setWordWrap(True)
-        layout.addWidget(subtitle)
-        form = QFormLayout()
-        form.setVerticalSpacing(12)
+        self.form = QFormLayout()
+        self.form.setVerticalSpacing(12)
+        self.form.setHorizontalSpacing(14)
+        self.form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.target = None
         self.location = None
         self.app_choice = None
         self.percent = None
         self.browse = None
-
-        if action == "open_app":
-            self.target = QComboBox()
-            for app in APP_TARGETS:
-                self.target.addItem(APP_LABELS.get(app, app), app)
-            self._choose(self.target, self.current_step.get("target"))
-            form.addRow("Приложение", self.target)
-        elif action == "launch_game":
-            self.target = QComboBox()
-            for identifier, (_, title) in GAMES.items():
-                self.target.addItem(title, identifier)
-            self._choose(self.target, self.current_step.get("target"))
-            form.addRow("Игра Steam", self.target)
-        elif action == "press_key":
-            self.target = QComboBox()
-            for key in sorted(SINGLE_KEYS):
-                self.target.addItem(key.upper(), key)
-            self._choose(self.target, self.current_step.get("target"))
-            form.addRow("Клавиша", self.target)
-        elif action == "hotkey":
-            self.target = QComboBox()
-            for shortcut in HOTKEYS:
-                self.target.addItem(shortcut.upper(), shortcut)
-            self._choose(self.target, self.current_step.get("target"))
-            form.addRow("Сочетание", self.target)
-        elif action == "app_volume":
-            self.app_choice = QComboBox()
-            for app in APP_TARGETS:
-                self.app_choice.addItem(APP_LABELS.get(app, app), app)
-            value = str(self.current_step.get("target", ""))
-            app, _, percent = value.partition(":")
-            self._choose(self.app_choice, app)
-            form.addRow("Приложение", self.app_choice)
-            self.percent = QSpinBox()
-            self.percent.setRange(0, 100)
-            self.percent.setSuffix(" %")
-            self.percent.setValue(int(percent) if percent.isdigit() else 80)
-            form.addRow("Громкость", self.percent)
-        elif action in {"create_file", "create_folder", "list_files", "open_user_file"}:
-            if action != "list_files":
-                self.target = QLineEdit(str(self.current_step.get("target", "")))
-                self.target.setPlaceholderText(
-                    "Отчёт.docx" if action == "open_user_file" else (
-                        "Новый файл.txt" if action == "create_file" else "Новая папка"
-                    )
-                )
-                form.addRow("Название", self.target)
-            self.location = QComboBox()
-            for identifier in ALLOWED_LOCATIONS:
-                self.location.addItem(LOCATION_LABELS[identifier], identifier)
-            self._choose(self.location, self.current_step.get("location"))
-            form.addRow("Папка", self.location)
-        elif action in {
-            "open_website", "search_web", "open_first_result", "type_text", "key_sequence",
-            "speak_text", "voice_female", "voice_male", "run_cmd", "run_powershell",
-            "visual_click", "discord_research_dm", "discord_screen_review",
-        }:
-            self.target = QLineEdit(str(self.current_step.get("target", "")))
-            prompts = {
-                "open_website": "https://example.com",
-                "search_web": "Что найти в интернете",
-                "open_first_result": "Что искать и открыть",
-                "type_text": "Текст для активного окна",
-                "key_sequence": "Q,W,E,R,D — от 2 до 24 клавиш",
-                "visual_click": "Название кнопки или объекта||1 (1–10 кликов)",
-                "discord_research_dm": "Тема статьи||пользователь Discord",
-                "discord_screen_review": "Точное имя пользователя Discord",
-                "speak_text": "Текст для Jarvis",
-                "voice_female": "Текст женским голосом",
-                "voice_male": "Текст мужским голосом",
-                "run_cmd": "Команда CMD — вводить только вручную",
-                "run_powershell": "PowerShell — вводить только вручную",
-            }
-            self.target.setPlaceholderText(prompts[action])
-            self.target.setMaxLength(500)
-            form.addRow("Значение", self.target)
-        elif action in {"play_mp3", "play_wav", "run_file"}:
-            self.target = QLineEdit(str(self.current_step.get("target", "")))
-            self.target.setReadOnly(True)
-            self.target.setPlaceholderText("Выберите файл или программу…")
-            row = QHBoxLayout()
-            row.addWidget(self.target, 1)
-            self.browse = QPushButton("Обзор…")
-            set_button_icon(self.browse, "folder-open")
-            self.browse.clicked.connect(self._browse_audio)
-            row.addWidget(self.browse)
-            form.addRow("Аудиофайл", row)
-        elif action in {
-            "wait_seconds", "wait_minutes", "mouse_scroll", "mouse_hold",
-            "mouse_right_hold",
-        }:
-            self.target = QSpinBox()
-            bounds = {
-                "wait_seconds": (1, 30, 2),
-                "wait_minutes": (1, 10, 1),
-                "mouse_scroll": (-10, 10, 3),
-                "mouse_hold": (1, 5, 2),
-                "mouse_right_hold": (1, 5, 2),
-            }
-            mn, mx, default = bounds[action]
-            self.target.setRange(mn, mx)
-            self.target.setValue(int(self.current_step.get("target") or default))
-            self.target.setSuffix(
-                " мин" if action == "wait_minutes" else (
-                    " шага" if action == "mouse_scroll" else " сек"
-                )
-            )
-            form.addRow("Значение", self.target)
-        elif action == "mouse_move":
-            self.target = QLineEdit(str(self.current_step.get("target", "")))
-            self.target.setPlaceholderText("Например: 600,350")
-            form.addRow("Координаты X,Y", self.target)
-        else:
-            form.addRow("", QLabel("Действие не требует параметров."))
-        layout.addLayout(form)
-
-        if action in {"run_cmd", "run_powershell", "sleep_pc", "monitor_off"}:
-            warning = QLabel(
-                "Внимание! Это действие может изменить работу Windows. "
-                "Jarvis покажет содержимое и всегда спросит разрешение "
-                "перед выполнением. ИИ не сможет вставлять команды CMD сюда."
-            )
+        self.extra = None
+        self._layout = ""
+        self._read = self._build_fields(action)
+        layout.addLayout(self.form)
+        if action in WARNINGS:
+            warning = QLabel(WARNINGS[action])
+            warning.setObjectName("ActionHint" if action.startswith("ui_") else "ActionWarning")
             warning.setWordWrap(True)
-            warning.setStyleSheet("color:#f5c16b; font-weight:600;")
             layout.addWidget(warning)
 
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = QPushButton("Отмена")
-        set_button_icon(cancel, "x")
+        cancel.setObjectName("PickerCancel")
         cancel.clicked.connect(self.reject)
         buttons.addWidget(cancel)
         save = QPushButton("Добавить" if not step else "Применить")
         save.setObjectName("Primary")
-        set_button_icon(save, "check", role="white")
+        save.setMinimumWidth(130)
         save.clicked.connect(self._accept)
         buttons.addWidget(save)
         layout.addLayout(buttons)
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)
         translate_widgets(self, get_ui_language())
 
-    def _browse_audio(self):
-        ext = "MP3 (*.mp3)" if self.action == "play_mp3" else "WAV (*.wav)"
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Выберите аудиофайл", "", ext,
+    # ---- fields (one small builder per kind of parameter; each returns a reader of the target) ----
+
+    def _build_fields(self, action):
+        builders = (
+            (("open_app",), self._app_list),
+            (("launch_game",), self._game_list),
+            (("press_key", "hotkey"), self._key_list),
+            (("app_volume",), self._app_volume),
+            (("create_file", "create_folder", "list_files", "open_user_file"), self._file_fields),
+            (("close_program", "open_program"), self._program_name),
+            (("play_mp3", "play_wav", "run_file"), self._file_choice),
+            (tuple(SPIN_FIELDS), self._spin),
+            (("mouse_drag",), self._drag_points),
+            (("ui_type_field",), self._type_field),
+            (("ui_wait_text", "ui_wait_gone"), self._wait_text),
+            (("run_command",), self._command_list),
+            (("sleep_timer",), self._sleep_timer),
+            (("arrange_windows",), self._arrange),
+            (tuple(TEXT_PROMPTS), self._text),
         )
+        for actions, builder in builders:
+            if action in actions:
+                return builder(action)
+        self.form.addRow("", QLabel("Действие не требует параметров."))
+        return lambda: ""
+
+    def _combo(self, items, value, label):
+        combo = QComboBox()
+        for text, data in items:
+            combo.addItem(text, data)
+        self._choose(combo, value)
+        self.form.addRow(label, combo)
+        return combo
+
+    def _app_list(self, action):
+        self.target = self._combo(((APP_LABELS.get(app, app), app) for app in APP_TARGETS),
+                                  self.current_step.get("target"), "Приложение")
+        return self.target.currentData
+
+    def _game_list(self, action):
+        self.target = self._combo(((title, key) for key, (_, title) in GAMES.items()),
+                                  self.current_step.get("target"), "Игра Steam")
+        return self.target.currentData
+
+    def _key_list(self, action):
+        keys = sorted(SINGLE_KEYS) if action == "press_key" else list(HOTKEYS)
+        self.target = self._combo(((key.upper(), key) for key in keys), self.current_step.get("target"),
+                                  "Клавиша" if action == "press_key" else "Сочетание")
+        return self.target.currentData
+
+    def _app_volume(self, action):
+        app, _, percent = str(self.current_step.get("target", "")).partition(":")
+        self.app_choice = self._combo(((APP_LABELS.get(item, item), item) for item in APP_TARGETS), app,
+                                      "Приложение")
+        self.percent = QSpinBox()
+        self.percent.setRange(0, 100)
+        self.percent.setSuffix(" %")
+        self.percent.setValue(int(percent) if percent.isdigit() else 80)
+        self.form.addRow("Громкость", self.percent)
+        return lambda: f"{self.app_choice.currentData()}:{self.percent.value()}"
+
+    def _file_fields(self, action):
+        if action != "list_files":
+            self.target = QLineEdit(str(self.current_step.get("target", "")))
+            self.target.setPlaceholderText({"open_user_file": "Отчёт.docx", "create_file": "Новый файл.txt"}.get(
+                action, "Новая папка"))
+            self.form.addRow("Название", self.target)
+        self.location = self._combo(((LOCATION_LABELS[key], key) for key in ALLOWED_LOCATIONS),
+                                    self.current_step.get("location"), "Папка")
+        return lambda: self.target.text().strip() if self.target is not None else ""
+
+    def _program_name(self, action):
+        self.target = QLineEdit(str(self.current_step.get("target", "")))
+        self.target.setPlaceholderText("Например: Telegram, Discord, Блокнот")
+        self.target.setMaxLength(90)
+        completer = QCompleter(sorted(set(APP_LABELS.values())), self.target)
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.target.setCompleter(completer)
+        self.form.addRow("Программа", self.target)
+        return lambda: self.target.text().strip()
+
+    def _file_choice(self, action):
+        self.target = QLineEdit(str(self.current_step.get("target", "")))
+        self.target.setReadOnly(True)
+        self.target.setPlaceholderText("Выберите файл или программу…")
+        row = QHBoxLayout()
+        row.addWidget(self.target, 1)
+        self.browse = QPushButton("Обзор…")
+        set_button_icon(self.browse, "folder-open")
+        self.browse.clicked.connect(self._browse_audio)
+        row.addWidget(self.browse)
+        self.form.addRow("Файл" if action == "run_file" else "Аудиофайл", row)
+        return lambda: self.target.text().strip()
+
+    def _spin(self, action):
+        low, high, default, suffix = SPIN_FIELDS[action]
+        self.target = QSpinBox()
+        self.target.setRange(low, high)
+        try:
+            value = int(self.current_step.get("target") or default)
+        except (TypeError, ValueError):
+            value = default
+        self.target.setValue(value)
+        self.target.setSuffix(suffix)
+        self.form.addRow("Значение", self.target)
+        return lambda: str(self.target.value())
+
+    def _drag_points(self, action):
+        start, _, end = str(self.current_step.get("target", "")).partition(">")
+        self.target = QLineEdit(start)
+        self.target.setPlaceholderText("X1,Y1, например 400,300")
+        self.extra = QLineEdit(end)
+        self.extra.setPlaceholderText("X2,Y2, например 900,300")
+        self.form.addRow("Откуда", self.target)
+        self.form.addRow("Куда", self.extra)
+        return lambda: self.target.text().strip() + ">" + self.extra.text().strip()
+
+    def _type_field(self, action):
+        label, _, text = str(self.current_step.get("target", "")).partition("||")
+        self.target = QLineEdit(label)
+        self.target.setPlaceholderText("Подпись поля, например «Поиск»")
+        self.extra = QLineEdit(text)
+        self.extra.setPlaceholderText("Что ввести")
+        self.extra.setMaxLength(350)
+        self.form.addRow("Поле", self.target)
+        self.form.addRow("Текст", self.extra)
+        return lambda: self.target.text().strip() + "||" + self.extra.text().strip()
+
+    def _wait_text(self, action):
+        label, _, seconds = str(self.current_step.get("target", "")).partition("||")
+        self.target = QLineEdit(label)
+        self.target.setPlaceholderText("Надпись, например «Загрузка»")
+        self.extra = QSpinBox()
+        self.extra.setRange(1, 300)
+        self.extra.setValue(int(seconds) if seconds.isdigit() else 30)
+        self.extra.setSuffix(" сек")
+        self.form.addRow("Надпись", self.target)
+        self.form.addRow("Ждать не дольше", self.extra)
+        return lambda: self.target.text().strip() + "||" + str(self.extra.value())
+
+    def _command_list(self, action):
+        try:
+            from luxai.command_registry import CommandRegistry
+            entries = sorted(CommandRegistry().entries(), key=lambda item: item["title"].casefold())
+        except (OSError, ValueError):
+            entries = []
+        self.target = self._combo(((item["title"], item["id"]) for item in entries if item.get("enabled", True)),
+                                  self.current_step.get("target"), "Команда")
+        if not self.target.count():
+            self.form.addRow("", QLabel("Сначала сохраните хотя бы одну другую команду."))
+        return lambda: self.target.currentData() or ""
+
+    def _sleep_timer(self, action):
+        minutes, _, mode = str(self.current_step.get("target", "")).partition("||")
+        self.target = QSpinBox()
+        self.target.setRange(1, 720)
+        self.target.setValue(int(minutes) if minutes.isdigit() else 30)
+        self.target.setSuffix(" мин")
+        self.form.addRow("Через", self.target)
+        self.extra = self._combo(SLEEP_MODES, mode or "pause", "Что сделать")
+        return lambda: f"{self.target.value()}||{self.extra.currentData()}"
+
+    def _arrange(self, action):
+        self._layout = str(self.current_step.get("target", ""))
+        self.layout_summary = QLabel()
+        self.layout_summary.setWordWrap(True)
+        self.layout_summary.setProperty("i18n_skip", True)
+        remember = QPushButton("Запомнить окна сейчас")
+        set_button_icon(remember, "layout-dashboard")
+        remember.clicked.connect(self._remember_windows)
+        self.form.addRow("Раскладка", self.layout_summary)
+        self.form.addRow("", remember)
+        self.form.addRow("", QLabel("Расставьте окна как нужно, затем нажмите «Запомнить окна сейчас»."))
+        self._show_layout()
+        return lambda: self._layout
+
+    def _show_layout(self):
+        from luxai.window_layout import layout_entries
+        try:
+            entries = layout_entries(self._layout)
+        except (TypeError, ValueError):
+            self.layout_summary.setText(tr("Окна ещё не запомнены."))
+            return
+        names = ", ".join(dict.fromkeys(item["title"] or item["exe"].rsplit("\\", 1)[-1] for item in entries))
+        self.layout_summary.setText(tr("Запомнено окон: {count}").format(count=len(entries)) + " — " + names[:300])
+
+    def _remember_windows(self):
+        from luxai.window_layout import capture_layout
+        try:
+            self._layout = capture_layout()
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Расставить окна"), tr(str(exc)))
+            return
+        self._show_layout()
+
+    def _text(self, action):
+        self.target = QLineEdit(str(self.current_step.get("target", "")))
+        self.target.setPlaceholderText(TEXT_PROMPTS[action])
+        self.target.setMaxLength(500)
+        self.form.addRow("Значение", self.target)
+        return lambda: self.target.text().strip()
+
+    def _browse_audio(self):
+        patterns = {"play_mp3": "MP3 (*.mp3)", "play_wav": "WAV (*.wav)"}
+        path, _ = QFileDialog.getOpenFileName(self, tr("Выберите файл"), "", patterns.get(self.action, ""))
         if path:
             self.target.setText(path)
 
@@ -316,79 +555,54 @@ class ActionOptionsDialog(QDialog):
             combo.setCurrentIndex(index)
 
     def _accept(self):
-        target = ""
-        if isinstance(self.target, QComboBox):
-            target = self.target.currentData()
-        elif isinstance(self.target, QLineEdit):
-            target = self.target.text().strip()
-        elif isinstance(self.target, QSpinBox):
-            target = str(self.target.value())
-        if self.action == "app_volume":
-            target = f"{self.app_choice.currentData()}:{self.percent.value()}"
         try:
             self.data = validate_step({
-                "action": self.action, "target": target,
+                "action": self.action, "target": self._read(),
                 "location": self.location.currentData() if self.location else "desktop",
             })
         except (TypeError, ValueError) as exc:
-            QMessageBox.warning(self, tr("Некорректное действие"), str(exc))
+            QMessageBox.warning(self, tr("Некорректное действие"), tr(str(exc)))
             return
         self.accept()
 
 
-class ActionPicker(QDialog):
-    """Responsive category/search picker with separate two-line action cards."""
+class ActionPicker(ScrimDialog):
+    """Categories on the left, searchable action rows on the right, «Add» below."""
+
+    CARD_WIDTH = 780
+    CARD_HEIGHT = 580
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("ActionPickerDialog")
-        # Hide the native Windows titlebar (which can use a bright accent color).
-        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setWindowTitle("Добавить действие")
-        self.setMinimumSize(730, 530)
-        self.resize(820, 610)
         self.step = None
         self.action = None
         self._selected = None
         self._buttons = {}
-        self._drag_position = None
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 20, 24, 18)
-        root.setSpacing(13)
+        root = QVBoxLayout(self.card)
+        root.setContentsMargins(24, 20, 24, 20)
+        root.setSpacing(14)
         header = QHBoxLayout()
-        mark = QLabel()
-        mark.setObjectName("TileIcon")
-        mark.setProperty("jarvisIconBoxSize", 46)
-        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        set_label_icon(mark, "plus", size=24, role="accent")
-        mark.setFixedSize(46, 46)
-        header.addWidget(mark)
+        header.setSpacing(12)
+        header.addWidget(_icon_box("plus", box=44, size=22, object_name="PickerMark"))
         heading = QVBoxLayout()
-        heading.setSpacing(3)
+        heading.setSpacing(2)
         title = QLabel("Добавить действие")
-        title.setStyleSheet("font-size:20px;font-weight:700;")
+        title.setObjectName("PickerTitle")
         heading.addWidget(title)
         sub = QLabel("Что сделает команда. Двойной щелчок — добавить сразу.")
         sub.setObjectName("PickerSubtitle")
         sub.setWordWrap(True)
         heading.addWidget(sub)
         header.addLayout(heading, 1)
-        close = QPushButton()
-        set_button_icon(close, "x", size=19)
-        close.setToolTip(tr("Закрыть"))
-        close.setAccessibleName(tr("Закрыть"))
-        close.setFixedSize(34, 34)
-        close.setObjectName("PickerClose")
-        close.clicked.connect(self.reject)
-        header.addWidget(close)
+        header.addWidget(_close_button(self.reject), 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(header)
 
         self.search = QLineEdit()
         self.search.setObjectName("ActionSearch")
-        self.search.setPlaceholderText(
-            "Поиск: «открыть», «клавиши», «громкость»…"
-        )
+        self.search.setPlaceholderText("Поиск: «открыть», «клавиши», «громкость»…")
         search_icon = self.search.addAction(icon("search", size=17), QLineEdit.ActionPosition.LeadingPosition)
         search_icon.setProperty("jarvisIcon", "search")
         search_icon.setProperty("jarvisIconRole", "muted")
@@ -396,74 +610,68 @@ class ActionPicker(QDialog):
         root.addWidget(self.search)
 
         body = QHBoxLayout()
-        body.setSpacing(11)
+        body.setSpacing(12)
         self.category_list = QListWidget()
         self.category_list.setObjectName("ActionCategories")
-        self.category_list.setFixedWidth(190)
-        self.category_list.setIconSize(QSize(19, 19))
+        self.category_list.setFixedWidth(176)
+        self.category_list.setIconSize(QSize(18, 18))
         self.category_list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.category_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         for name, icon_name in CATEGORIES:
             entry = QListWidgetItem(tr(name))
-            entry.setIcon(icon(icon_name, size=19))
+            entry.setIcon(icon(icon_name, size=18))
             entry.setData(Qt.ItemDataRole.UserRole + 60, icon_name)
             entry.setData(Qt.ItemDataRole.UserRole + 61, "default")
             entry.setData(Qt.ItemDataRole.UserRole, name)
-            entry.setSizeHint(QSize(170, 43))
+            entry.setSizeHint(QSize(160, 40))
             self.category_list.addItem(entry)
         self.category_list.currentRowChanged.connect(self._refresh_items)
         body.addWidget(self.category_list)
+        divider = QFrame()
+        divider.setObjectName("PickerDivider")
+        divider.setFrameShape(QFrame.Shape.VLine)
+        body.addWidget(divider)
 
         self.action_scroll = QScrollArea()
         self.action_scroll.setObjectName("ActionScroll")
         self.action_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.action_scroll.setWidgetResizable(True)
-        self.action_scroll.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
+        self.action_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.action_area = QWidget()
         self.action_area.setObjectName("PickerActionArea")
         self.action_layout = QVBoxLayout(self.action_area)
-        self.action_layout.setContentsMargins(4, 3, 8, 5)
-        self.action_layout.setSpacing(6)
+        self.action_layout.setContentsMargins(0, 0, 8, 4)
+        self.action_layout.setSpacing(2)
         self.action_scroll.setWidget(self.action_area)
         body.addWidget(self.action_scroll, 1)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
+        footer.setSpacing(10)
         empty = QPushButton("Пустое действие")
-        set_button_icon(empty, "plus")
+        empty.setObjectName("PickerEmpty")
+        set_button_icon(empty, "plus", size=16)
         empty.clicked.connect(self._add_empty)
         footer.addWidget(empty)
         footer.addStretch()
         cancel = QPushButton("Отмена")
-        set_button_icon(cancel, "x")
         cancel.setObjectName("PickerCancel")
+        cancel.setMinimumWidth(130)
         cancel.clicked.connect(self.reject)
         footer.addWidget(cancel)
         self.add_button = QPushButton("Добавить")
         self.add_button.setObjectName("Primary")
-        set_button_icon(self.add_button, "plus", role="white")
+        self.add_button.setMinimumWidth(130)
         self.add_button.setEnabled(False)
         self.add_button.clicked.connect(self._add_selected)
         footer.addWidget(self.add_button)
         root.addLayout(footer)
-        self.setStyleSheet(PICKER_CSS)
+        for button in self.card.findChildren(QPushButton):
+            button.setAutoDefault(False)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.category_list.setCurrentRow(0)
         translate_widgets(self, get_ui_language())
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and event.position().y() < 85:
-            self._drag_position = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-        super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event):
-        if self._drag_position is not None and event.buttons() & Qt.MouseButton.LeftButton:
-            self.move(event.globalPosition().toPoint() - self._drag_position)
-        super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event):
-        self._drag_position = None
-        super().mouseReleaseEvent(event)
+        self.search.setFocus()
 
     def _refresh_items(self, *_):
         while self.action_layout.count():
@@ -476,30 +684,25 @@ class ActionPicker(QDialog):
         self._selected = None
         self.add_button.setEnabled(False)
         current = self.category_list.currentItem()
-        chosen = (
-            current.data(Qt.ItemDataRole.UserRole)
-            if current is not None else "Все действия"
-        )
+        chosen = current.data(Qt.ItemDataRole.UserRole) if current is not None else "Все действия"
         query = self.search.text().strip().casefold()
         matches = {}
         for details in CATALOG.values():
-            if chosen != "Все действия" and details["category"] != chosen:
+            if chosen != "Все действия" and not query and details["category"] != chosen:
                 continue
-            searchable = (
-                details["title"] + " " + details["description"] + " "
-                + details["category"] + " "
-                + tr(details["title"]) + " " + tr(details["description"])
-            ).casefold()
+            searchable = (details["title"] + " " + details["description"] + " " + details["category"] + " "
+                          + tr(details["title"]) + " " + tr(details["description"])).casefold()
             if query and query not in searchable:
                 continue
             matches.setdefault(details["category"], []).append(details)
 
-        for group, actions in matches.items():
+        order = [name for name, _icon in CATEGORIES]
+        for group in sorted(matches, key=order.index):
             heading = QLabel(group)
             heading.setObjectName("PickerGroup")
-            heading.setContentsMargins(4, 8, 0, 2)
+            heading.setContentsMargins(4, 6, 0, 4)
             self.action_layout.addWidget(heading)
-            for details in actions:
+            for details in matches[group]:
                 tile = ActionTile(details, self.action_area)
                 tile.clicked.connect(self._choose_action)
                 tile.activated.connect(self._activate_action)
