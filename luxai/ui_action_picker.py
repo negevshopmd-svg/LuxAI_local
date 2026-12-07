@@ -111,6 +111,7 @@ class ScrimDialog(QDialog):
             self.resize(width, height)
 
     def showEvent(self, event):
+        pad_number_fields(self)
         self._fit()
         host = self._host()
         if host is not None:
@@ -138,6 +139,16 @@ class ScrimDialog(QDialog):
             event.accept()
             return
         super().mousePressEvent(event)
+
+
+def pad_number_fields(root):
+    """Number, time and date fields draw their text in an inner line edit that the stylesheet padding
+    does not reach on Windows: «09:00» touched the left edge. Give that inner field a margin."""
+    from PySide6.QtWidgets import QAbstractSpinBox
+    for field in root.findChildren(QAbstractSpinBox):
+        inner = field.findChild(QLineEdit)
+        if inner is not None and inner.textMargins().left() < 6:
+            inner.setTextMargins(6, 0, 0, 0)
 
 
 def _close_button(callback):

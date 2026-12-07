@@ -1,3 +1,22 @@
+## 0.4.5m — the schedule card: date, calendar, tabs, header (2026-12-07)
+
+Reported (crops of «Запуск по расписанию»):
+- «Один раз» showed 01.01.2000 and «Это время уже прошло»: an empty saved date made a QDateEdit at its
+  minimum (2000-01-01), which is a VALID date, so the «today» fallback never ran. Now: today, or tomorrow
+  when the chosen time has already passed; a «once» in the past cannot be saved («Готово» is off).
+- The date field was a black box with the system's green frame: the app stylesheet had no rule for
+  QDateEdit at all (nor for QDoubleSpinBox, nor a focus frame for number fields). Added, with the chevron.
+- The month popup (green header, red weekends, week numbers): styled like the app — Monday first, no grid or
+  week numbers, weekends in the normal colour, the chosen day in the accent colour, past days not choosable;
+  ‹ › arrows (new `chevron-left-*.svg`).
+- «Каждый день» / «Каждые N минут» were cut: each tab is at least as wide as its bold text; card 640 px.
+- The title stood apart from its explanation: spare height now goes below the content, not between them.
+- Number, time and date fields drew their text against the left edge (the stylesheet padding does not reach
+  their inner line edit on Windows): `pad_number_fields()` gives it a margin in every card and action row.
+- Long window titles in the event card's program list overlapped «запущена»: elided.
+Not tested live: the user's window (rendered with the user's colours and font). Tests:
+`tests/test_schedule_card_045m.py`.
+
 ## 0.4.5l — no dark line along the sides of the «New command» page (2026-12-07)
 
 Reported (with crops): a thin line and dark strips along the sides of the cards of «Новая команда».

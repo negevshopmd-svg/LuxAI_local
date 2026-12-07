@@ -665,7 +665,7 @@ QPushButton#SegmentButton {
     border: none;
     border-radius: 8px;
     color: $muted;
-    padding: 7px 10px;
+    padding: 7px 8px;
 }
 QPushButton#SegmentButton:hover {
     color: $text;
@@ -755,7 +755,7 @@ QPushButton#SettingsNav[selected="true"] {
     border-left: 3px solid $accent;
     color: $text;
 }
-QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QTimeEdit {
+QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit, QDateEdit {
     background: $field;
     color: $text;
     border: 1px solid $border;
@@ -763,8 +763,72 @@ QLineEdit, QTextEdit, QPlainTextEdit, QComboBox, QSpinBox, QTimeEdit {
     padding: 8px;
     selection-background-color: $accent;
 }
-QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus {
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QTimeEdit:focus, QDateEdit:focus {
     border-color: $accent;
+}
+QDateEdit {
+    /* 0.4.5l: a date field had no style at all (black box, the system's green frame) */
+    padding-right: 29px;
+}
+QDateEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 27px;
+    border: none;
+    background: transparent;
+}
+QDateEdit::down-arrow {
+    image: url("$chevron_down");
+    width: 14px;
+    height: 14px;
+}
+QCalendarWidget QWidget {
+    alternate-background-color: $surface;
+}
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background: $surface;
+    border-bottom: 1px solid $border;
+}
+QCalendarWidget QToolButton {
+    color: $text;
+    background: transparent;
+    border: none;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-weight: 600;
+}
+QCalendarWidget QToolButton:hover {
+    background: $hover;
+}
+QCalendarWidget QToolButton::menu-indicator {
+    image: none;
+}
+QCalendarWidget QToolButton#qt_calendar_prevmonth {
+    qproperty-icon: url("$chevron_left");
+}
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    qproperty-icon: url("$chevron_right");
+}
+QCalendarWidget QSpinBox {
+    padding: 2px 22px 2px 6px;
+    border-radius: 6px;
+}
+QCalendarWidget QMenu {
+    background: $surface;
+    color: $text;
+    border: 1px solid $border;
+}
+QCalendarWidget QAbstractItemView {
+    background: $surface;
+    color: $text;
+    selection-background-color: $accent;
+    selection-color: #ffffff;
+    outline: 0;
+    border: none;
+}
+QCalendarWidget QAbstractItemView:disabled {
+    color: $muted;
 }
 QComboBox {
     padding-right: 29px;
@@ -783,6 +847,7 @@ QComboBox::down-arrow {
 }
 QSpinBox, QDoubleSpinBox, QTimeEdit {
     padding-right: 25px;
+    padding-left: 10px;
 }
 QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button {
     subcontrol-origin: border;
@@ -1201,7 +1266,7 @@ QLabel#ExtCounter {
     # Qt URLs preserve spaces and Unicode paths on Windows installations.
     arrow_theme = "light" if theme == "light" else "dark"
     icon_root = Path(__file__).resolve().parent / "assets" / "icons" / "ui"
-    for direction in ("down", "up", "right"):
+    for direction in ("down", "up", "right", "left"):
         # QSS image loaders expect a quoted local filename. Passing file://
         # makes Qt SVG treat it as a relative "file:/..." path on Linux.
         url = QUrl.fromLocalFile(str(icon_root / f"chevron-{direction}-{arrow_theme}.svg")).toLocalFile().replace("\\", "/")

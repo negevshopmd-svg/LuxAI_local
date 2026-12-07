@@ -118,6 +118,8 @@ class StepRow(QFrame):
             button.setDefault(False)
         self._mark_validity()
         self._elide_title()
+        from luxai.ui_action_picker import pad_number_fields
+        pad_number_fields(self)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

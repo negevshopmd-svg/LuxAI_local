@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5l — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5m — UPDATE 2026-12-07
+
+0.4.5m: The «Run on a schedule» card: the date starts from today (not 01.01.2000), the date field
+and the calendar match the app, and the tabs are no longer cut.
 
 0.4.5l: The «New command» page no longer shows a dark line along its sides and between the cards.
 

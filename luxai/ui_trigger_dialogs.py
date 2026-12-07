@@ -25,6 +25,23 @@ WEEKDAYS = ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 WORKDAYS = [0, 1, 2, 3, 4]
 
 
+def style_calendar(date_edit):
+    """The month popup: Monday first, no week numbers or grid, weekends not red, past days not chosen."""
+    from PySide6.QtGui import QTextCharFormat
+    calendar = date_edit.calendarWidget()
+    calendar.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
+    calendar.setGridVisible(False)
+    calendar.setVerticalHeaderFormat(calendar.VerticalHeaderFormat.NoVerticalHeader)
+    plain = QTextCharFormat()
+    for day in (Qt.DayOfWeek.Saturday, Qt.DayOfWeek.Sunday):
+        calendar.setWeekdayTextFormat(day, plain)
+    header = QTextCharFormat()
+    header.setForeground(QColor("#8a92a0"))
+    calendar.setHeaderTextFormat(header)
+    date_edit.setMinimumDate(QDate.currentDate())
+    calendar.setMinimumWidth(300)
+
+
 def _text(text, name="PickerSubtitle", wrap=True):
     label = QLabel(text)
     label.setObjectName(name)
@@ -49,14 +66,16 @@ class _Card(ScrimDialog):
         header.addWidget(_icon_box(mark, box=44, size=22, object_name="PickerMark"), 0, Qt.AlignmentFlag.AlignTop)
         heading = QVBoxLayout()
         heading.setSpacing(2)
-        heading.addWidget(_text(title, "PickerTitle"))
-        heading.addWidget(_text(subtitle))
+        heading.setAlignment(Qt.AlignmentFlag.AlignTop)
+        heading.addWidget(_text(title, "PickerTitle"), 0, Qt.AlignmentFlag.AlignTop)
+        heading.addWidget(_text(subtitle), 0, Qt.AlignmentFlag.AlignTop)
         header.addLayout(heading, 1)
         header.addWidget(_close_button(self.reject), 0, Qt.AlignmentFlag.AlignTop)
         self.root.addLayout(header)
         self.body = QVBoxLayout()
         self.body.setSpacing(12)
         self.root.addLayout(self.body)
+        self.root.addStretch(1)  # never between the title and its explanation
         footer = QHBoxLayout()
         footer.addStretch()
         self.done_button = QPushButton("Готово")
@@ -202,7 +221,7 @@ def describe_schedule(schedule: dict) -> str:
 
 
 class ScheduleDialog(_Card):
-    CARD_WIDTH = 600
+    CARD_WIDTH = 640
 
     def __init__(self, schedule=None, parent=None):
         super().__init__("clock", "Запуск по расписанию",
@@ -221,6 +240,10 @@ class ScheduleDialog(_Card):
             button.setCheckable(True)
             button.setAutoDefault(False)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
+            bold = button.font()
+            bold.setBold(True)
+            from PySide6.QtGui import QFontMetrics
+            button.setMinimumWidth(QFontMetrics(bold).horizontalAdvance(tr(title)) + 26)
             self.tabs.addButton(button)
             self.tab_buttons[key] = button
             row.addWidget(button)
@@ -232,11 +255,15 @@ class ScheduleDialog(_Card):
         fields.setContentsMargins(0, 0, 0, 0)
         fields.setSpacing(8)
         self.date_label = _text("Дата", "FieldLabel")
-        self.date = QDateEdit(QDate.fromString(schedule.get("date", ""), Qt.DateFormat.ISODate))
-        if not self.date.date().isValid():
-            self.date.setDate(QDate.currentDate())
+        saved = QDate.fromString(str(schedule.get("date", "")), Qt.DateFormat.ISODate)
+        if not saved.isValid():  # today, or tomorrow when the chosen time has already passed today
+            hours, _, minutes = str(schedule.get("time", "09:00")).partition(":")
+            passed = (datetime.now().hour, datetime.now().minute) >= (int(hours or 9), int(minutes or 0))
+            saved = QDate.currentDate().addDays(1 if passed else 0)
+        self.date = QDateEdit(saved)
         self.date.setCalendarPopup(True)
         self.date.setDisplayFormat("dd.MM.yyyy")
+        style_calendar(self.date)
         self.days_label = _text("Дни", "FieldLabel")
         self.days_box = QWidget()
         self.days_box.setObjectName("PickerBody")
@@ -318,8 +345,9 @@ class ScheduleDialog(_Card):
                 widget.setVisible(visible)
         value = self.value()
         valid = tab != "weekly" or bool(value["weekdays"])
-        self.done_button.setEnabled(valid)
-        self.next_label.setText(describe_next(next_run(value)) if valid else tr("Выберите хотя бы один день недели."))
+        upcoming = next_run(value) if valid else None
+        self.done_button.setEnabled(valid and upcoming is not None)  # a «once» in the past would never run
+        self.next_label.setText(describe_next(upcoming) if valid else tr("Выберите хотя бы один день недели."))
         if self.isVisible():
             self._fit()
 
@@ -481,8 +509,10 @@ class EventDialog(_Card):
             words.setSpacing(0)
             program = QLabel(name)
             program.setObjectName("ProgramName")
-            caption = QLabel(title[:70])
+            caption = QLabel(caption_text := title[:120])
             caption.setObjectName("PickerSubtitle")
+            caption.setToolTip(caption_text)
+            caption.setText(caption.fontMetrics().elidedText(caption_text, Qt.TextElideMode.ElideRight, 250))
             for label in (program, caption):
                 label.setProperty("i18n_skip", True)
                 label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)

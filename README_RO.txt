@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5l — ACTUALIZARE 2026-12-07
+LUXAI LOCAL 0.4.5m — ACTUALIZARE 2026-12-07
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5m: Fereastra «Rulare după program»: data pornește de azi (nu 01.01.2000), câmpul de dată
+și calendarul au aspectul aplicației, filele nu se mai taie.
 
 0.4.5l: Pe pagina «Comandă nouă» nu mai apare linia întunecată pe margini și între carduri.
 
