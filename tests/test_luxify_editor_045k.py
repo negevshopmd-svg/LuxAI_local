@@ -296,9 +296,12 @@ class EditorTests(unittest.TestCase):
         self.assertTrue(chips.input.isHidden())  # empty: back to the pill
         self.assertFalse(chips.add_button.isHidden())
 
-    def test_advanced_options_are_explained_and_open(self):
+    def test_advanced_options_are_explained_and_open_on_click(self):
         editor = self.editor()
-        self.assertTrue(editor.advanced_toggle.isChecked())
+        self.assertFalse(editor.advanced_toggle.isChecked())  # 0.4.5o: closed until the user opens it
+        self.assertTrue(editor.advanced_panel.isHidden())
+        editor.advanced_toggle.click()
+        self.assertFalse(editor.advanced_panel.isHidden())
         texts = [label.text() for label in editor.advanced_panel.findChildren(type(editor.readiness))]
         self.assertIn("Для опасных команд: выключение, удаление", texts)
 

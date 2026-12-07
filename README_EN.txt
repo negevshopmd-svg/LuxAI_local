@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5n — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5o — UPDATE 2026-12-07
+
+0.4.5o: «Advanced» in «New command» starts closed; the arrow opens it.
 
 0.4.5n: Questions and messages (delete, rename, «Actions with AI», errors, confirmations) are a card
 inside the Jarvis window, like «Full access»: no separate windows, a click beside closes them.

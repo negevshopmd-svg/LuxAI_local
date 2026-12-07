@@ -484,7 +484,9 @@ class CommandEditor(QDialog):
         game_keys_row.addWidget(game_keys_label, 1)
         game_keys_row.addWidget(self.record_game_keys, 0, Qt.AlignmentFlag.AlignVCenter)
         advanced_options.addLayout(game_keys_row)
-        self.advanced_toggle.setChecked(True)  # open, as in Luxify
+        # 0.4.5o: closed when the page opens (the user asked); the arrow opens it
+        self.advanced_toggle.setChecked(False)
+        self.advanced_panel.hide()
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
         advanced.addWidget(self.advanced_panel)
         main.addWidget(advanced_card)

@@ -1,18 +1,18 @@
 {
  "format": 1,
- "version": "0.4.5n",
+ "version": "0.4.5o",
  "files": {
   ".gitattributes": "b4c7e9dbd4197e980d7a975f43a75d559750022ba697f96fe4685ce0282a08e2",
   ".github/workflows/ocr-windows.yml": "b41bcc35aea906f8737fcfe55cd9f904ed854e8c51bf46b6fdd4e5af842f1160",
   ".github/workflows/routing-check.yml": "976532e6e6001662d5e80f1be14e0d07de2c53b9e9049ad4da8ded62c99f8dea",
   ".gitignore": "b4dacaa33590a01683cdabd3b65badd9cfe4101803a2ca91cee4093319fa74f2",
-  "CHANGELOG.md": "af1cbb08a8a921c3dc0d2e7b0fff4abda677476529bbdf147b6c3be7888f43c1",
+  "CHANGELOG.md": "2e775a5cde3021e0422c760bc43516e61db2f5cb613a42fd09858e48e1fbcb2e",
   "CLAUDE.md": "298b5aefbd30aaf3303cf67bb1f552be814710207bbcdca92ef347e59c888365",
   "PROJECT_HANDOFF.md": "59a640673bdffca128e06dd50490898b6ecc8b5c7fcec2fda9c31df416bed6f2",
   "README.md": "77940a0bdd385321c3d82c8510f70444e8939f53299e2b206177e2957bd375c0",
-  "README_EN.txt": "593724bfe9d1f1154ff8cd5dbc3cc0a57069a9857e2ebc8685f745f82c22cc9e",
-  "README_RO.txt": "c3d1c2fd8d8029607cd76d76aa35bf8c73e12b15724bf1ad8940255844405664",
-  "README_RU.txt": "e49b46824f7caecea6126525525ff0c7021b9c3f453c1e4887f05cd1e8516611",
+  "README_EN.txt": "8dd3aa66c3d2d96728a5868d0a1652bf3ed47b648199a8d05c625f4d40a52963",
+  "README_RO.txt": "bf25513bf009ee1b17f9fd06de38ca87ab6103f7d61c612714d04956521bcb0c",
+  "README_RU.txt": "e76f8ae4ce5e6777f80000844502f1257841a38b4dbcd653d3bdda8dd5c1690f",
   "Update.bat": "1b5c820396729eeffcb267bb9b06fb18c3e6874f5f81d62a8cdb90bfc592c237",
   "Update.py": "3cb5ac16048286c3b965b0869082a5ad077c450c9607c1f78b7884c380b1e5b4",
   "assets/fonts/FuzzyBubbles-Bold.ttf": "f18fa58c66cf2540800f10ae4c9ae315c89149c41ace2a394c5efca7354c4ea8",
@@ -319,7 +319,7 @@
   "luxai/ui_browser_extension.py": "7d14fdd7eda584efce66d0f450acf5ca8f6c350603a51f5846d2f72e63e4c2b5",
   "luxai/ui_chat_composer.py": "1e41e3f58efeb79715f00db55dd089011f683b01d95fdba33ad55864a2986d33",
   "luxai/ui_clipboard.py": "686cf34d2a55c452adb79f223e093f9e03dfb203aa0a22cf9d0a2168895fd134",
-  "luxai/ui_command_editor.py": "194ff4cfb4756523d2ed1bbb18348f401c3de6a0b058847ccd29eb1b7713070f",
+  "luxai/ui_command_editor.py": "e8129cb935fab2f8dbd9ed29307e5788177fa2042f55ba371fbc67ccdf1fbbcd",
   "luxai/ui_command_fields.py": "e45e3634c447c3efad4edb97d02c5f0368e19859816dbe05aaae60b02a44bb42",
   "luxai/ui_command_menu.py": "6dc997d35f5b9c418be3930946a3e6f5dbf1515ba754832b10323112b05d9b0e",
   "luxai/ui_command_tree.py": "6459a14f18d1714f6bed5cf0779c217024398ee15f576467cd4ab755a1fdf60b",
@@ -365,7 +365,7 @@
   "main.py": "ef8236ace4551bf1a8a3671b14cc7d65092e5107577ff017af4c26478b8b24a1",
   "requirements.txt": "bf8a5c428740634f171f681dfc6669de5bdbe3841bb0eb58175464ed8ff69893",
   "run_windows.bat": "38048be3ab9cdfcde40c432b423ae879160befcbf5cfd55d334e6d48f39bd48a",
-  "runtime_cleanup_manifest.json": "1f58cb73ae9c5aa5d9cf0a284f56ca3e45f231ad45108490a6d97b0f2a75220b",
+  "runtime_cleanup_manifest.json": "5b47faa70e31c740f76a629d88b840c3f7ecc313b89fcb279708063c4b115393",
   "scripts/fetch_updater.py": "d44d9513470be50b6ed80bd9daaea4860b796bf2090724e1317440f865692493",
   "scripts/install_windows.ps1": "51e5eb8d1ed562b9e71512adfa8830ea556e609cc9b05d35652252f22e9eeace",
   "scripts/release_signature.py": "511c5264b69f3974b8cfca902d2c8b023bd856a408d201cd513efbf72cd1a064",
@@ -503,7 +503,7 @@
   "tests/test_local_shell.py": "a75524edec6c592f820f9dba2280a4a896fd6b56cab79f4a8b0efd88ddaa5cc0",
   "tests/test_loopback_retry_043a.py": "6833d13580865a91cae9860f8dd0178e5bb21a64120f9f303fc63e27c4aca606",
   "tests/test_luxify_actions_045j.py": "c3c0ce8d62ea84c3d5da40beb9ded3d7daa0cb9d6e4bbec5ec864ac8057e3935",
-  "tests/test_luxify_editor_045k.py": "a7096733e2fca839d1e59cc8ef49a821764d2e58d7268ff685b6aa85969114b6",
+  "tests/test_luxify_editor_045k.py": "585591d5c15d4ebfa5969826a14c3e3af6406e351ae475b7474ba3f1d4a081c7",
   "tests/test_meeting_notes_044b.py": "50db1fd2d18b8b8a1dbdadd3f31f110b74d9aae61321f134bcc658a67ae26dfd",
   "tests/test_message_cards_045n.py": "f7b874e2821f370f5a522dff179823ff68e9a42bfbc2801fc31adff81b792023",
   "tests/test_microphone_picker_identity.py": "4b183bd8d4e7d2b67826a59550ad1574e2a255f460f39f145fe48b144ed5c63a",
@@ -606,6 +606,6 @@
   "tests/test_windows_python_dependency_updates.py": "68afe560449ab27bd296bc6c6a12934d6914172fcc213ccacf8953ad71e5fb39",
   "tests/test_windows_startup.py": "8f4bac928de03456763cf42f734c39c11e281c4c27743b40a73548ef4a82f03d",
   "updater_config.json": "b2d180efa30a5e737ccb12f939c838f4094a695b0a3660435b6a2e31408b0552",
-  "version.txt": "540077fddb07150085e8d627a176dfdf6e6b008f43a7b2cbadc9381f862b2416"
+  "version.txt": "2068df3f15c0ab547ddd89e212adb9991f71034dab052bbddef1bc4c6ff1ec16"
  }
 }

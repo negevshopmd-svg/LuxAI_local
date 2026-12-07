@@ -1,3 +1,9 @@
+## 0.4.5o — «Дополнительно» closed when a command opens (2026-12-07)
+
+Reported: the «Дополнительно» section of «Новая команда» was always open; it should be closed and open only
+when the user wants. It now starts closed (its summary «включено: связка» stays visible on the row) and the
+arrow opens it. Tests: `tests/test_luxify_editor_045k.py` (updated).
+
 ## 0.4.5n — questions and messages are Jarvis cards, like «Full access» (2026-12-07)
 
 Reported (crops of «Удалить команду?» and «Действия с ИИ»): they looked bad — Windows dialogs with a green

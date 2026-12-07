@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5n — ACTUALIZARE 2026-12-07
+LUXAI LOCAL 0.4.5o — ACTUALIZARE 2026-12-07
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5o: «Suplimentar» din «Comandă nouă» e închis la deschidere; îl deschizi cu săgeata.
 
 0.4.5n: Întrebările și mesajele (ștergere, redenumire, «Acțiuni cu AI», erori, confirmări) apar ca
 un card în fereastra Jarvis, ca «Acces complet»: nu mai sunt ferestre separate, un clic alături le închide.
