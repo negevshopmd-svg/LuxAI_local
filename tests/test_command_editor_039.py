@@ -108,8 +108,9 @@ class CommandEditor039Tests(unittest.TestCase):
         editor = self.ready_editor()
         editor.steps.append({"action": "wait_seconds", "target": "2", "location": "desktop"})
         editor._refresh_steps()
-        second = editor.actions_list.itemWidget(editor.actions_list.item(1))
-        next(button for button in second.findChildren(QPushButton) if button.toolTip() == tr("Выше")).click()
+        # 0.4.5k: rows are reordered by dragging (⠿); the move itself is the same method
+        editor.actions_list.setCurrentRow(1)
+        editor.move_action(-1)
         self.assertEqual(editor.steps[0]["action"], "wait_seconds")
         with mock.patch("luxai.ui_command_editor.ActionOptionsDialog") as options:
             options.return_value.exec.return_value = QDialog.DialogCode.Accepted

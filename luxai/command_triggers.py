@@ -53,8 +53,13 @@ def normalize_hotkey(value):
 def validate_schedule(value):
     if value in (None, {}):
         return {}
-    if not isinstance(value, dict) or value.get("mode") not in {"once", "daily", "weekly"}:
+    if not isinstance(value, dict) or value.get("mode") not in {"once", "daily", "weekly", "interval"}:
         raise ValueError("Некорректное расписание.")
+    if value["mode"] == "interval":  # 0.4.5k: every N minutes, counted from midnight (Luxify's «Каждые N минут»)
+        minutes = value.get("minutes")
+        if type(minutes) is not int or not 1 <= minutes <= 1440:
+            raise ValueError("Интервал — от 1 до 1440 минут.")
+        return {"mode": "interval", "minutes": minutes}
     clock = value.get("time")
     if not isinstance(clock, str) or re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", clock) is None:
         raise ValueError("Время запуска должно быть в формате ЧЧ:ММ.")
@@ -78,16 +83,9 @@ def validate_schedule(value):
 
 
 def validate_event(value):
-    if value in (None, {}):
-        return {}
-    if not isinstance(value, dict):
-        raise ValueError("Некорректное событие.")
-    kind = value.get("type")
-    if kind == "headphones_connected":
-        return {"type": kind}
-    if kind == "app_started" and value.get("app") in APP_PROCESSES:
-        return {"type": kind, "app": value["app"]}
-    raise ValueError("Выберите поддерживаемое приложение или подключение наушников.")
+    """0.4.5k: every event of luxai.command_events (programs, sound, power, activity, network, Jarvis)."""
+    from luxai.command_events import validate_event as check
+    return check(value)
 
 
 MISSED_LOOKBACK_DAYS = 31  # a longer pause is not searched day by day
@@ -102,6 +100,8 @@ def _due_times(schedule, previous, now):
     the last ``MISSED_LOOKBACK_DAYS`` days are walked.
     """
     from datetime import timedelta
+    if schedule["mode"] == "interval":
+        return _interval_due_times(schedule["minutes"], previous, now)
     hours, minutes = map(int, schedule["time"].split(":"))
     first = max(previous.date(), now.date() - timedelta(days=MISSED_LOOKBACK_DAYS))
     days = [first + timedelta(days=offset) for offset in range((now.date() - first).days + 1)]
@@ -114,6 +114,19 @@ def _due_times(schedule, previous, now):
                     or schedule["mode"] == "weekly" and day.weekday() in schedule["weekdays"])
         if eligible and previous < due <= now:
             result.append(due)
+    return result
+
+
+def _interval_due_times(step, previous, now):
+    """The minutes in (previous, now] whose «minutes since midnight» divide by ``step`` (at most one day back)."""
+    from datetime import timedelta
+    start = max(previous, now - timedelta(days=1)).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    result = []
+    moment = start
+    while moment <= now:
+        if (moment.hour * 60 + moment.minute) % step == 0 and previous < moment:
+            result.append(moment)
+        moment += timedelta(minutes=1)
     return result
 
 
@@ -157,6 +170,14 @@ def headphones_connected():
                for device in sounddevice.query_devices())
 
 
+def _legacy_event(event) -> bool:
+    """The two events of 0.3.9 keep their own probe (known app keys, headphones by name)."""
+    if "cooldown" in event:  # saved by the 0.4.5k editor: the new probe and «не чаще, чем»
+        return False
+    return (event.get("type") == "headphones_connected"
+            or event.get("type") == "app_started" and event.get("app") in APP_PROCESSES)
+
+
 LAST_CHECK_KEY = "__last_check__"  # in the state file next to the fired keys
 
 
@@ -182,8 +203,13 @@ class CommandTriggerEngine:
         self.last_error = ""
         self._probe_lock = threading.Lock()
         self._probe_pending = False
-        self._probe_cache = {"apps": None, "headphones": None}
+        self._probe_cache = {"apps": None, "headphones": None, "state": None}
         self._probe_thread = None
+        self._state = None            # the previous look at the PC for the 0.4.5k events
+        self._event_times = {}        # command id -> monotonic time of its last event run («не чаще, чем»)
+        self._started_seen = set()    # «Jarvis started» fires once per start, per command
+        from luxai.command_events import EventProbe
+        self._event_probe = EventProbe()
         if self.state_path:
             try:
                 data = json.loads(self.state_path.read_text(encoding="utf-8"))
@@ -253,7 +279,7 @@ class CommandTriggerEngine:
         except OSError as exc:
             self.last_error = f"Schedule state: {type(exc).__name__}"
 
-    def _probe_inputs(self, need_apps, need_headphones):
+    def _probe_inputs(self, need_apps, need_headphones, needs=frozenset()):
         """One driver/process scan at a time; never block the Qt timer."""
         with self._probe_lock:
             if not self._probe_pending:
@@ -266,6 +292,8 @@ class CommandTriggerEngine:
                             values["apps"] = running_applications()
                         if need_headphones:
                             values["headphones"] = headphones_connected()
+                        if needs:
+                            values["state"] = self._event_probe.read(set(needs))
                     except Exception as exc:
                         self.last_error = f"Command event devices: {type(exc).__name__}"
                     finally:
@@ -277,17 +305,24 @@ class CommandTriggerEngine:
                 self._probe_thread.start()
             return dict(self._probe_cache)
 
-    def poll(self, now=None, *, apps=None, headphones=None):
+    def poll(self, now=None, *, apps=None, headphones=None, state=None):
         now = now or datetime.now().astimezone()
         entries = self._entries()
-        needs_apps = any(entry.get("event", {}).get("type") == "app_started" for entry in entries)
-        needs_headphones = any(entry.get("event", {}).get("type") == "headphones_connected" for entry in entries)
-        if needs_apps and apps is None or needs_headphones and headphones is None:
-            cached = self._probe_inputs(needs_apps and apps is None, needs_headphones and headphones is None)
+        legacy = [entry for entry in entries if _legacy_event(entry.get("event", {}))]
+        needs_apps = any(entry["event"]["type"] == "app_started" for entry in legacy)
+        needs_headphones = any(entry["event"]["type"] == "headphones_connected" for entry in legacy)
+        from luxai.command_events import needed_probes
+        needs = needed_probes([entry["event"] for entry in entries
+                               if entry.get("event") and entry not in legacy])
+        if needs_apps and apps is None or needs_headphones and headphones is None or needs and state is None:
+            cached = self._probe_inputs(needs_apps and apps is None, needs_headphones and headphones is None,
+                                        frozenset(needs) if state is None else frozenset())
             if needs_apps and apps is None:
                 apps = cached["apps"]
             if needs_headphones and headphones is None:
                 headphones = cached["headphones"]
+            if needs and state is None:
+                state = cached.get("state")
         apps = set(apps) if apps is not None else None
         previous = self._last_poll
         # First observation establishes state. A sleep/resume or clock jump
@@ -315,11 +350,16 @@ class CommandTriggerEngine:
                         self._remember(key, now)
                         dispatch_once(entry)
             event = entry.get("event", {})
-            if event.get("type") == "app_started" and self._apps is not None and apps is not None:
+            if not _legacy_event(event):
+                if event and self._event_happened(entry, event, state):
+                    dispatch_once(entry)
+            elif event.get("type") == "app_started" and self._apps is not None and apps is not None:
                 if event["app"] in apps - self._apps:
                     dispatch_once(entry)
             elif event.get("type") == "headphones_connected" and self._headphones is False and headphones is True:
                 dispatch_once(entry)
+        if state is not None:
+            self._state = dict(state)
         self._last_poll = now
         self._apps = apps
         self._headphones = bool(headphones) if headphones is not None else None
@@ -327,6 +367,23 @@ class CommandTriggerEngine:
         if last_saved is None or not 0 <= (now - last_saved).total_seconds() < 60:
             self._last_saved_check = now
             self._write_state(now)
+
+    def _event_happened(self, entry, event, state):
+        """A 0.4.5k event: compared with the previous look; «не чаще, чем раз в N сек» per command."""
+        from luxai.command_events import happened
+        if event["type"] == "jarvis_started":
+            if entry["id"] in self._started_seen:
+                return False
+            self._started_seen.add(entry["id"])
+            return True
+        if state is None or self._state is None or not happened(event, self._state, state):
+            return False
+        moment = time.monotonic()
+        last = self._event_times.get(entry["id"])
+        if last is not None and moment - last < event.get("cooldown", 0):
+            return False
+        self._event_times[entry["id"]] = moment
+        return True
 
     def _schedule_key(self, entry, due):
         signature = hashlib.sha256(json.dumps(entry["schedule"], sort_keys=True).encode()).hexdigest()[:16]
@@ -337,7 +394,7 @@ class CommandTriggerEngine:
         missed = []
         for entry in entries:
             schedule = entry.get("schedule", {})
-            if not schedule:
+            if not schedule or schedule.get("mode") == "interval":  # «every N minutes» is not reported as missed
                 continue
             fresh = [due for due in _due_times(schedule, previous, now)
                      if self._schedule_key(entry, due) not in self._fired]

@@ -67,6 +67,7 @@ class PhraseChips(QWidget):
         self.values = list(dict.fromkeys(str(value).strip() for value in values if str(value).strip()))
         # collapsed (0.4.5j, Luxify): only the «+ Добавить фразу» pill until it is clicked
         self._editing = not self.values and not collapsed
+        self._collapsed = collapsed
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.chips = QWidget()
@@ -78,12 +79,21 @@ class PhraseChips(QWidget):
         self.input.setMinimumWidth(215)
         self.input.setMaxLength(1500)
         self.input.returnPressed.connect(self.commit)
+        self.input.installEventFilter(self)
         self.input.textChanged.connect(self.changed)
         self.add_button = QPushButton(add_text, self.chips)
         self.add_button.setObjectName("AddChip")
         self.add_button.setAutoDefault(False)
         self.add_button.clicked.connect(self.begin_add)
         self.refresh()
+
+    def eventFilter(self, watched, event):
+        from PySide6.QtCore import QEvent
+        if (watched is self.input and event.type() == QEvent.Type.FocusOut and self._collapsed
+                and not self.input.text().strip()):
+            self._editing = False  # an empty field closes back into the «+ Добавить фразу» pill
+            self.refresh()
+        return super().eventFilter(watched, event)
 
     def get_values(self):
         pending = [value.strip() for value in self.input.text().split(",") if value.strip()]
@@ -94,8 +104,7 @@ class PhraseChips(QWidget):
             self.commit()
         else:
             self._editing = True
-            self.input.show()
-            self.flow.invalidate()
+            self.refresh()  # in the collapsed form the field takes the pill's place
             self.input.setFocus()
 
     def commit(self):
@@ -108,7 +117,7 @@ class PhraseChips(QWidget):
     def remove(self, value):
         self.values.remove(value)
         if not self.values:
-            self._editing = True
+            self._editing = not self._collapsed
         self.refresh()
         self.changed.emit()
 
@@ -130,5 +139,7 @@ class PhraseChips(QWidget):
         self.input.setVisible(self._editing)
         self.flow.addWidget(self.input)
         self.flow.addWidget(self.add_button)
+        # collapsed (Luxify): the field takes the pill's place while it is open
+        self.add_button.setVisible(not (self._collapsed and self._editing))
         self.flow.invalidate()
         self.chips.updateGeometry()

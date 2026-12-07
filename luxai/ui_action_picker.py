@@ -737,9 +737,10 @@ class ActionPicker(ScrimDialog):
         self.accept()
 
     def _add_selected(self):
+        """0.4.5k (Luxify): the action is added at once with a starting value; its settings are filled in
+        the command's row. ActionOptionsDialog stays for callers that want a settings card first."""
         if not self._selected:
             return
-        editor = ActionOptionsDialog(self._selected, parent=self)
-        if editor.exec() == QDialog.DialogCode.Accepted and editor.data is not None:
-            self.step = editor.data
-            self.accept()
+        from luxai.ui_action_rows import default_target
+        self.step = {"action": self._selected, "target": default_target(self._selected), "location": "desktop"}
+        self.accept()

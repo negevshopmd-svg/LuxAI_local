@@ -1,3 +1,35 @@
+## 0.4.5k — «New command» works like Luxify: actions edited in their row, launch cards, new events (2026-12-07)
+
+Reported (with screenshots, and «look at Luxify yourself»): make the command editor as comfortable as
+Luxify's. Luxify was looked at live (its editor driven on this PC, nothing saved there): an action is added
+at once and its settings sit in its row; «Сменить действие» re-opens the picker; a crosshair picks a point on
+the screen; the launch pills open cards; leaving asks «Сохранить новую команду?».
+- Action rows (`luxai/ui_action_rows.py`): ⠿ number icon title, then the step's own fields (number + unit,
+  lists, text, two fields, file + «Обзор», «Запомнить окна»), ◎ for points (Jarvis steps aside, the next
+  click on any screen gives the point, read with GetCursorPos in the pixels the mouse actions use), ⟳ change
+  action, × remove; rows are dragged to reorder. The picker adds the action at once with a starting value; a
+  row not filled in yet gets a red frame and the side panel says «Шаг N: …» (it cannot be saved like that).
+  Enter in a phrase field no longer «presses» a row button (autoDefault off on every row button).
+- «Запуск» cards (`luxai/ui_trigger_dialogs.py`): «Горячая клавиша» (press the shortcut, checked by the same
+  rules as before), «Запуск по расписанию» (Один раз / Каждый день / По будням / По дням / Каждые N минут,
+  the next run shown), «Запуск по событию» (all events below, the open programs to pick from, «Не чаще, чем раз
+  в N сек»). A set pill shows its value with × to clear it («Ctrl + Alt + A ×», «каждый день в 09:00 ×»,
+  «Запущена: chatgpt ×»).
+- New events (`luxai/command_events.py`, polled by the trigger engine on its worker thread): a program
+  started / closed (any program, not only the 11 known ones), a sound device plugged / unplugged / the
+  default one changed, charger plugged / unplugged, battery below a threshold, no input for N minutes /
+  the person came back, PC locked / unlocked, internet lost / back (Windows' own state, no request sent),
+  Wi-Fi connected / disconnected (`netsh`, at most every 5 s), Jarvis started. Schedules: + every N minutes
+  (counted from midnight, never reported as missed). Older saved events keep exactly their old behaviour.
+- The phrase pill «+ Добавить фразу» turns into the field in place and back when left empty; «Дополнительно»
+  is open and each option says what it does; «Отмена» / back with unsaved changes asks «Сохранить новую
+  команду?» (Отмена / Не сохранять / Сохранить).
+- Read live on this PC: running programs (119), playback devices and the default one, power (no battery),
+  idle time, lock state, internet and Wi-Fi state — about 1 s for all of them at once.
+Not tested live: events firing in the running Jarvis, «every N minutes» in the running app, dragging rows
+with the mouse, picking a point across two monitors with different scaling. Tests:
+`tests/test_luxify_editor_045k.py` (+ updated `test_command_editor_039`).
+
 ## 0.4.5j — «Add action» like Luxify: a card over the window, every Luxify action, a new «New command» page (2026-12-07)
 
 Reported (with Luxify screenshots): the action menu of a new command should look and behave like Luxify's

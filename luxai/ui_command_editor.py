@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QBoxLayout, QCheckBox, QComboBox, QDateEdit, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
     QInputDialog, QKeySequenceEdit, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QPushButton, QScrollArea, QSizeGrip, QSizePolicy, QTimeEdit, QToolButton,
-    QToolTip, QVBoxLayout, QWidget,
+    QSpinBox, QToolTip, QVBoxLayout, QWidget,
 )
 
 from luxai.action_catalog import CATALOG, validate_step
@@ -20,6 +20,12 @@ from luxai.ui_command_fields import FlowLayout, PhraseChips
 from luxai.ui_home import ToggleSwitch
 from luxai.icons import icon, refresh_icons, set_button_icon, set_label_icon
 from luxai.styles import theme_colors
+
+
+def _new_step(step: dict) -> dict:
+    """A step from the picker: its action, the target it starts with, the default place."""
+    return {"action": step["action"], "target": str(step.get("target", "")),
+            "location": step.get("location", "desktop") or "desktop"}
 
 
 def _label(text, name=None):
@@ -143,6 +149,59 @@ class RecordingOverlay(QDialog):
             self.recent.addItems(descriptions)
 
 
+class TriggerPill(QPushButton):
+    """A «Запуск» pill. When set it shows its value and a × at the right end that clears it."""
+    clear_requested = Signal()
+
+    def mouseReleaseEvent(self, event):
+        if (self.isChecked() and self.property("clearable") and event.button() == Qt.MouseButton.LeftButton
+                and event.position().x() >= self.width() - 24):
+            event.accept()
+            self.setDown(False)
+            self.clear_requested.emit()
+            return
+        super().mouseReleaseEvent(event)
+
+
+class SaveChangesCard:
+    """Answers of ask_save_changes() besides QDialog.Rejected («Отмена»: stay in the editor)."""
+    SAVE, DISCARD = 10, 11
+
+
+def ask_save_changes(parent, new_command: bool) -> int:
+    """QDialog.Rejected (stay), SaveChangesCard.DISCARD or SaveChangesCard.SAVE."""
+    from luxai.ui_action_picker import ScrimDialog, _icon_box
+
+    class Card(ScrimDialog):
+        CARD_WIDTH = 440
+        CARD_HEIGHT = None
+
+    card = Card(parent)
+    card.setWindowTitle(tr("Сохранить изменения?"))
+    layout = QVBoxLayout(card.card)
+    layout.setContentsMargins(22, 20, 22, 18)
+    layout.setSpacing(12)
+    layout.addWidget(_icon_box("circle-alert", box=36, size=18, object_name="PickerMark"))
+    title = QLabel(tr("Сохранить новую команду?") if new_command else tr("Сохранить изменения?"))
+    title.setObjectName("PickerTitle")
+    layout.addWidget(title)
+    note = QLabel(tr("Без сохранения правки в карточке пропадут."))
+    note.setObjectName("PickerSubtitle")
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    buttons = QHBoxLayout()
+    for label, name, code in (("Отмена", "PickerCancel", QDialog.DialogCode.Rejected),
+                              ("Не сохранять", "PickerCancel", SaveChangesCard.DISCARD),
+                              ("Сохранить", "Primary", SaveChangesCard.SAVE)):
+        button = QPushButton(tr(label))
+        button.setObjectName(name)
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda _checked=False, value=code: card.done(int(value)))
+        buttons.addWidget(button, 1)
+    layout.addLayout(buttons)
+    return card.exec()
+
+
 class CommandEditor(QDialog):
     MAX_ACTIONS = None
     run_requested = Signal(object)
@@ -187,7 +246,7 @@ class CommandEditor(QDialog):
         set_button_icon(back, "chevron-left")
         back.setFixedSize(32, 32)
         back.setToolTip("Назад")
-        back.clicked.connect(self.reject)
+        back.clicked.connect(self.request_close)
         header.addWidget(back)
         breadcrumb = _label("Jarvis  /  " + tr("Команды") + "  /  " + tr(self.windowTitle()), "Muted")
         header.addWidget(breadcrumb, 1)
@@ -254,9 +313,10 @@ class CommandEditor(QDialog):
         # «Запуск»: one row of pills — by voice, + key, + schedule, + event.
         self.voice_enabled = self._trigger_button("голосом", "mic", self.original.get("voice_enabled", True))
         self.voice_enabled.setAccessibleName("Голосом")
-        self.hotkey_toggle = self._trigger_button("+ клавиша", "keyboard", bool(self.original.get("hotkey")))
-        self.schedule_toggle = self._trigger_button("+ по расписанию", "clock", bool(self.original.get("schedule")))
-        self.event_toggle = self._trigger_button("+ по событию", "zap", bool(self.original.get("event")))
+        self.hotkey_toggle = self._trigger_button("+ клавиша", "keyboard", bool(self.original.get("hotkey")), pill=True)
+        self.schedule_toggle = self._trigger_button("+ по расписанию", "clock", bool(self.original.get("schedule")),
+                                                    pill=True)
+        self.event_toggle = self._trigger_button("+ по событию", "zap", bool(self.original.get("event")), pill=True)
         triggers_box = QWidget()
         triggers_box.setObjectName("EditorPlain")
         triggers = FlowLayout(triggers_box, spacing=7)  # the pills wrap in a narrow window
@@ -275,17 +335,21 @@ class CommandEditor(QDialog):
         self.hotkey = QKeySequenceEdit(QKeySequence(self.original.get("hotkey", "")))
         self.hotkey.setMaximumSequenceLength(1)
         keys.addWidget(self.hotkey, 1)
-        form.addWidget(self.hotkey_panel)
-        self.hotkey_panel.setVisible(self.hotkey_toggle.isChecked())
-        self.hotkey_toggle.toggled.connect(self.hotkey_panel.setVisible)
+        # 0.4.5k: the values live in these (hidden) fields; the pills open Luxify-style cards to set them.
+        for panel in (self.hotkey_panel, ):
+            form.addWidget(panel)
+            panel.hide()
         self.schedule_panel = self._build_schedule()
-        form.addWidget(self.schedule_panel)
-        self.schedule_panel.setVisible(self.schedule_toggle.isChecked())
-        self.schedule_toggle.toggled.connect(self.schedule_panel.setVisible)
         self.event_panel = self._build_event()
-        form.addWidget(self.event_panel)
-        self.event_panel.setVisible(self.event_toggle.isChecked())
-        self.event_toggle.toggled.connect(self.event_panel.setVisible)
+        for panel in (self.schedule_panel, self.event_panel):
+            form.addWidget(panel)
+            panel.hide()
+        self.hotkey_toggle.clicked.connect(self._edit_hotkey)
+        self.schedule_toggle.clicked.connect(self._edit_schedule)
+        self.event_toggle.clicked.connect(self._edit_event)
+        for pill in (self.hotkey_toggle, self.schedule_toggle, self.event_toggle):
+            pill.clear_requested.connect(lambda button=pill: button.setChecked(False))
+            pill.toggled.connect(self._refresh_trigger_pills)
         main.addWidget(details)
 
         # -- card 2: actions — title left, «+ Действие / Запись / С AI» right, an empty-state box --
@@ -344,10 +408,13 @@ class CommandEditor(QDialog):
         actions.addWidget(self.legacy_panel)
         self.actions_list = QListWidget()
         self.actions_list.setObjectName("CommandActionsList")
-        self.actions_list.setSpacing(4)
+        self.actions_list.setSpacing(3)
         self.actions_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.actions_list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)  # shown whole; the page scrolls
         self.actions_list.currentRowChanged.connect(self._update_buttons)
-        self.actions_list.itemDoubleClicked.connect(lambda _item: self.edit_action())
+        self.actions_list.setDragDropMode(QListWidget.DragDropMode.InternalMove)  # ⠿ drag a row to reorder
+        self.actions_list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.actions_list.model().rowsMoved.connect(self._rows_moved)
         actions.addWidget(self.actions_list)
         self.empty_hint = QFrame()
         self.empty_hint.setObjectName("EmptyActions")
@@ -386,24 +453,37 @@ class CommandEditor(QDialog):
         self.allow_chaining = ToggleSwitch(self.original.get("allow_chaining", True))
         self.allow_chaining.setAccessibleName("Связка с другими командами")
         self.allow_chaining.setToolTip("Разрешить выполнять эту команду в цепочке с другими командами.")
-        for text, switch in (("Спрашивать перед выполнением", self.ask_before_run),
-                             ("Связка с другими командами", self.allow_chaining)):
+        for text, note, switch in (
+                ("Спрашивать перед выполнением", "Для опасных команд: выключение, удаление", self.ask_before_run),
+                ("Связка с другими командами", "«Открой Telegram и сверни окна» — одной фразой", self.allow_chaining)):
+            line = QFrame()
+            line.setObjectName("AdvancedLine")
+            line.setFixedHeight(1)
+            advanced_options.addWidget(line)
             row = QHBoxLayout()
-            row.addWidget(_label(text), 1)
-            row.addWidget(switch)
+            words = QVBoxLayout()
+            words.setSpacing(2)
+            words.addWidget(_label(text, "EditorRowTitle"))
+            words.addWidget(_label(note, "Muted"))
+            row.addLayout(words, 1)
+            row.addWidget(switch, 0, Qt.AlignmentFlag.AlignVCenter)
             advanced_options.addLayout(row)
         self.record_game_keys = QCheckBox()
         self.record_game_keys.setAccessibleName(tr("Записывать игровые клавиши (буквы и цифры)"))
         self.record_game_keys.setChecked(False)
         self.record_game_keys.setToolTip("Записывает буквы и цифры только в Dota 2, Counter-Strike 2, War Thunder и Undertale.")
+        line = QFrame()
+        line.setObjectName("AdvancedLine")
+        line.setFixedHeight(1)
+        advanced_options.addWidget(line)
         game_keys_row = QHBoxLayout()
-        game_keys_label = _label("Записывать игровые клавиши (буквы и цифры)")
+        game_keys_label = _label("Записывать игровые клавиши (буквы и цифры)", "EditorRowTitle")
         game_keys_label.setBuddy(self.record_game_keys)
         game_keys_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         game_keys_row.addWidget(game_keys_label, 1)
         game_keys_row.addWidget(self.record_game_keys, 0, Qt.AlignmentFlag.AlignVCenter)
         advanced_options.addLayout(game_keys_row)
-        self.advanced_panel.hide()
+        self.advanced_toggle.setChecked(True)  # open, as in Luxify
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
         advanced.addWidget(self.advanced_panel)
         main.addWidget(advanced_card)
@@ -446,7 +526,7 @@ class CommandEditor(QDialog):
         footer.addWidget(self.footer_status, 1)
         self.cancel_button = QPushButton("Отмена")
         self.cancel_button.setObjectName("EditorCancel")
-        self.cancel_button.clicked.connect(self.reject)
+        self.cancel_button.clicked.connect(self.request_close)
         side.addWidget(self.cancel_button)
         self.save_button = QPushButton("Сохранить")
         self.save_button.setObjectName("Primary")
@@ -486,6 +566,7 @@ class CommandEditor(QDialog):
         self._refresh_steps()
         self._update_schedule_visibility()
         self._update_event_visibility()
+        self._refresh_trigger_pills()
         ancestor = parent
         while ancestor is not None:
             config = getattr(ancestor, "cfg", None)
@@ -498,6 +579,25 @@ class CommandEditor(QDialog):
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)
         self._sync_responsive_layout()
+        self._saved_snapshot = self._snapshot()
+
+    def _snapshot(self):
+        import json
+        return json.dumps(self.get_data(), sort_keys=True, ensure_ascii=False, default=str)
+
+    def has_changes(self) -> bool:
+        return self._snapshot() != getattr(self, "_saved_snapshot", None)
+
+    def request_close(self):
+        """«Отмена» / back: with unsaved changes ask «Сохранить новую команду?» like Luxify."""
+        if not self.has_changes():
+            self.reject()
+            return
+        answer = ask_save_changes(self, new_command=not self.original)
+        if answer == SaveChangesCard.SAVE:
+            self._validate_accept()
+        elif answer == SaveChangesCard.DISCARD:
+            self.reject()
 
     def _phrase_row(self, text, tooltip, chips):
         row = QHBoxLayout()
@@ -588,8 +688,9 @@ class CommandEditor(QDialog):
         return button
 
     @staticmethod
-    def _trigger_button(text, mark, checked):
-        button = QPushButton(text)
+    def _trigger_button(text, mark, checked, pill=False):
+        button = TriggerPill(text) if pill else QPushButton(text)
+        button.setProperty("emptyText", text)
         button.setObjectName("TriggerButton")
         button.setCheckable(True)
         button.setChecked(checked)
@@ -605,8 +706,12 @@ class CommandEditor(QDialog):
         form.setContentsMargins(0, 3, 0, 0)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.schedule_mode = QComboBox()
-        for label, mode in (("Ежедневно", "daily"), ("Один раз", "once"), ("По дням недели", "weekly")):
+        for label, mode in (("Ежедневно", "daily"), ("Один раз", "once"), ("По дням недели", "weekly"),
+                            ("Каждые N минут", "interval")):
             self.schedule_mode.addItem(label, mode)
+        self.schedule_minutes = QSpinBox()
+        self.schedule_minutes.setRange(1, 1440)
+        self.schedule_minutes.setValue(int(settings.get("minutes", 15)))
         self.schedule_mode.setCurrentIndex(max(0, self.schedule_mode.findData(settings.get("mode", "daily"))))
         form.addRow("Повтор", self.schedule_mode)
         self.schedule_time = QTimeEdit(QTime.fromString(settings.get("time", "09:00"), "HH:mm"))
@@ -644,7 +749,14 @@ class CommandEditor(QDialog):
         self.event_type = QComboBox()
         self.event_type.addItem("При запуске приложения", "app_started")
         self.event_type.addItem("При подключении наушников", "headphones_connected")
+        from luxai.command_events import EVENTS
+        for kind, (_group, title, _need) in EVENTS.items():
+            if self.event_type.findData(kind) < 0:
+                self.event_type.addItem(title, kind)
         self.event_type.setCurrentIndex(max(0, self.event_type.findData(settings.get("type"))))
+        # a program outside the known list, and the card's own settings (kept only when set)
+        self._event_program = settings.get("app") if settings.get("app") not in APP_TARGETS else None
+        self._event_extra = {key: settings[key] for key in ("cooldown", "minutes", "percent") if key in settings}
         row.addWidget(self.event_type)
         self.event_app = QComboBox()
         for app in sorted(APP_TARGETS):
@@ -715,61 +827,40 @@ QFrame#CommandActionRow {{ border: 1px solid {p['border']}; border-radius: 10px;
 QPushButton#ActionRowButton {{ padding: 3px; border: none; background: transparent; }}
 QLabel#ActionNumber {{ color: {p['muted']}; font-size: 12px; }}
 QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}; border-radius: 8px; }}
+QFrame#CommandActionRow[invalid="true"] {{ border-color: #c2584e; }}
+QFrame#CommandActionRow[selected="true"] {{ border-color: {p['accent']}; }}
+QLabel#ActionGrip {{ color: {p['muted']}; font-size: 14px; }}
+QLabel#ActionRowTitle {{ color: {p['text']}; font-size: 13px; font-weight: 600; }}
+QLabel#EditorRowTitle {{ color: {p['text']}; font-size: 13px; font-weight: 600; }}
+QFrame#AdvancedLine {{ background: {p['border']}; border: none; }}
+QFrame#CommandActionRow QLineEdit, QFrame#CommandActionRow QComboBox, QFrame#CommandActionRow QSpinBox {{
+    padding: 5px 9px; border-radius: 8px; }}
 """)
         refresh_icons(self, theme, p["accent"])
         for switch in (self.ask_before_run, self.allow_chaining):
             switch.set_theme(theme, p["accent"], background)
 
     def _refresh_steps(self, selected=None):
+        from luxai.ui_action_rows import StepRow
         self.actions_list.clear()
+        self._rows = []
         for index, step in enumerate(self.steps):
-            details = CATALOG[step["action"]]
-            row = QFrame()
-            row.setObjectName("CommandActionRow")
-            layout = QHBoxLayout(row)
-            layout.setContentsMargins(10, 6, 8, 6)
-            layout.setSpacing(7)
-            number = _label(str(index + 1), "ActionNumber")
-            number.setFixedWidth(16)
-            layout.addWidget(number)
-            mark = QLabel()
-            mark.setObjectName("ActionIcon")
-            mark.setProperty("jarvisIconBoxSize", 34)
-            set_label_icon(mark, details["icon"], size=18, role="default")
-            layout.addWidget(mark)
-            text = QVBoxLayout()
-            text.setSpacing(3)
-            title = _label(tr(details["title"]), "EditorSectionTitle")
-            title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            text.addWidget(title)
-            target = str(step.get("target", ""))
-            description = _label(target[:72] + ("…" if len(target) > 72 else "") if target else tr(details["description"]), "Muted")
-            description.setToolTip(target)
-            description.setProperty("i18n_skip", bool(target))
-            description.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            text.addWidget(description)
-            layout.addLayout(text, 1)
-            for mark_name, tooltip, callback, enabled in (
-                ("arrow-up", "Выше", lambda: self.move_action(-1), index > 0),
-                ("arrow-down", "Ниже", lambda: self.move_action(1), index < len(self.steps) - 1),
-                ("pencil", "Изменить", self.edit_action, True),
-                ("trash-2", "Удалить", self.remove_action, True),
-            ):
-                button = QPushButton()
-                button.setObjectName("ActionRowButton")
-                button.setFixedSize(25, 28)
-                button.setToolTip(tr(tooltip))
-                button.setAccessibleName(tr(tooltip))
-                set_button_icon(button, mark_name, size=15, role="danger" if mark_name == "trash-2" else "muted")
-                button.setEnabled(enabled)
-                button.clicked.connect(lambda _checked=False, idx=index, action=callback: self._row_action(idx, action))
-                layout.addWidget(button)
+            row = StepRow(index, step)
+            row.changed.connect(self._step_changed)
+            row.replace_requested.connect(self._replace_step)
+            row.remove_requested.connect(self._remove_step)
+            row.pick_requested.connect(self._pick_point)
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 62))
+            item.setData(Qt.ItemDataRole.UserRole, index)
+            item.setSizeHint(QSize(0, max(50, row.sizeHint().height())))
             self.actions_list.addItem(item)
             self.actions_list.setItemWidget(item, row)
+            self._rows.append(row)
+        translate_widgets(self.actions_list, get_ui_language())
         count = len(self.steps)
-        self.actions_list.setFixedHeight(min(350, max(70, count * 66 + 8)))
+        heights = [self.actions_list.item(row).sizeHint().height() for row in range(count)]
+        # the whole list is shown (the page scrolls), not a small box with its own scroll bar
+        self.actions_list.setFixedHeight(max(56, sum(heights) + 2 * self.actions_list.spacing() * count + 6))
         if selected is not None and 0 <= selected < count:
             self.actions_list.setCurrentRow(selected)
         elif count:
@@ -785,6 +876,49 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
         self._update_buttons()
         self._update_readiness()
 
+    def _step_changed(self, index, target, location):
+        if 0 <= index < len(self.steps):
+            self.steps[index] = {"action": self.steps[index]["action"], "target": target, "location": location}
+            self._update_readiness()
+
+    def _replace_step(self, index):
+        """⟳ «Сменить действие»: the picker again; the new action takes this place."""
+        picker = ActionPicker(self)
+        if picker.exec() == QDialog.DialogCode.Accepted and picker.step and picker.step.get("action") in CATALOG:
+            self.steps[index] = _new_step(picker.step)
+            self._refresh_steps(index)
+
+    def _remove_step(self, index):
+        if 0 <= index < len(self.steps):
+            self.steps.pop(index)
+            self._refresh_steps(min(index, len(self.steps) - 1))
+
+    def _rows_moved(self, *_):
+        order = [self.actions_list.item(row).data(Qt.ItemDataRole.UserRole) for row in range(self.actions_list.count())]
+        if sorted(order) == list(range(len(self.steps))) and order != list(range(len(self.steps))):
+            moved = self.actions_list.currentRow()
+            self.steps = [self.steps[index] for index in order]
+            QTimer.singleShot(0, lambda: self._refresh_steps(moved))
+
+    def _pick_point(self, index, field):
+        """◎ «Куда переместить курсор»: Jarvis steps aside, the next click on the screen gives the point."""
+        from luxai.ui_trigger_dialogs import pick_point
+        top = self.window()
+        maximized = top.isMaximized()
+
+        def chosen(x, y):
+            field.setText(f"{x} {y}")
+            restore()
+
+        def restore():
+            top.showMaximized() if maximized else top.showNormal()
+            top.raise_()
+            top.activateWindow()
+
+        top.showMinimized()
+        self._pick_layers = []
+        QTimer.singleShot(300, lambda: self._pick_layers.extend(pick_point(chosen, on_cancel=restore)))
+
     def _row_action(self, index, callback):
         self.actions_list.setCurrentRow(index)
         callback()
@@ -792,6 +926,11 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
     def _update_buttons(self, *_):
         index = self.actions_list.currentRow()
         selected = 0 <= index < len(self.steps)
+        for number, row in enumerate(getattr(self, "_rows", [])):
+            if row.property("selected") != (number == index):
+                row.setProperty("selected", number == index)
+                row.style().unpolish(row)
+                row.style().polish(row)
         if not hasattr(self, "edit_button"):
             return
         self.edit_button.setEnabled(selected)
@@ -803,8 +942,9 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
         if self._legacy:
             return
         picker = ActionPicker(self)
-        if picker.exec() == QDialog.DialogCode.Accepted and picker.step:
-            self.steps.append(validate_step(picker.step))
+        if picker.exec() == QDialog.DialogCode.Accepted and picker.step and picker.step.get("action") in CATALOG:
+            # 0.4.5k (Luxify): added at once; its settings are filled in the row (checked on save)
+            self.steps.append(_new_step(picker.step))
             self._refresh_steps(len(self.steps) - 1)
 
     def replace_legacy_action(self):
@@ -988,7 +1128,9 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
             "allow_chaining": self.allow_chaining.isChecked(), "enabled": self.original.get("enabled", True),
             "learned": self.original.get("learned", False),
         })
-        if self.schedule_toggle.isChecked():
+        if self.schedule_toggle.isChecked() and self.schedule_mode.currentData() == "interval":
+            data["schedule"] = {"mode": "interval", "minutes": self.schedule_minutes.value()}
+        elif self.schedule_toggle.isChecked():
             mode = self.schedule_mode.currentData()
             data["schedule"] = {"mode": mode, "time": self.schedule_time.time().toString("HH:mm")}
             if mode == "once":
@@ -996,10 +1138,94 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
             elif mode == "weekly":
                 data["schedule"]["weekdays"] = [index for index, button in enumerate(self.weekday_buttons) if button.isChecked()]
         if self.event_toggle.isChecked():
-            data["event"] = {"type": self.event_type.currentData()}
-            if data["event"]["type"] == "app_started":
-                data["event"]["app"] = self.event_app.currentData()
+            kind = self.event_type.currentData()
+            data["event"] = {"type": kind}
+            if kind in ("app_started", "app_closed"):
+                data["event"]["app"] = self._event_program or self.event_app.currentData()
+            wanted = {"cooldown"} | ({"minutes"} if kind in ("user_idle", "user_returned") else set()) \
+                | ({"percent"} if kind == "battery_low" else set())
+            data["event"].update({key: value for key, value in self._event_extra.items() if key in wanted})
         return data
+
+    # ---- the «Запуск» cards (0.4.5k) ----
+
+    def _hotkey_value(self) -> str:
+        from luxai.command_triggers import normalize_hotkey
+        try:
+            return normalize_hotkey(self.hotkey.keySequence().toString(QKeySequence.SequenceFormat.PortableText))
+        except ValueError:
+            return ""
+
+    def _edit_hotkey(self, checked=False):
+        from luxai.ui_trigger_dialogs import HotkeyDialog
+        self.hotkey_toggle.setChecked(not checked)  # the click toggled it; the card decides
+        dialog = HotkeyDialog(self._hotkey_value() if self.hotkey_toggle.isChecked() else "", self)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.value:
+            names = {"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift", "win": "Meta"}
+            portable = "+".join(names.get(part, part.upper()) for part in dialog.value.split("+"))
+            self.hotkey.setKeySequence(QKeySequence(portable))
+            self.hotkey_toggle.setChecked(True)
+        self._refresh_trigger_pills()
+
+    def _current_schedule(self) -> dict:
+        toggled = self.schedule_toggle.isChecked()
+        self.schedule_toggle.setChecked(True)
+        value = self.get_data()["schedule"]
+        self.schedule_toggle.setChecked(toggled)
+        return value
+
+    def _edit_schedule(self, checked=False):
+        from luxai.ui_trigger_dialogs import ScheduleDialog
+        self.schedule_toggle.setChecked(not checked)
+        dialog = ScheduleDialog(self._current_schedule() if self.schedule_toggle.isChecked() else None, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._apply_schedule(dialog.value())
+            self.schedule_toggle.setChecked(True)
+        self._refresh_trigger_pills()
+
+    def _apply_schedule(self, value):
+        self.schedule_mode.setCurrentIndex(self.schedule_mode.findData(value["mode"]))
+        if value["mode"] == "interval":
+            self.schedule_minutes.setValue(value["minutes"])
+            return
+        self.schedule_time.setTime(QTime.fromString(value["time"], "HH:mm"))
+        if value["mode"] == "once":
+            self.schedule_date.setDate(QDate.fromString(value["date"], Qt.DateFormat.ISODate))
+        for index, button in enumerate(self.weekday_buttons):
+            button.setChecked(index in value.get("weekdays", []))
+
+    def _edit_event(self, checked=False):
+        from luxai.ui_trigger_dialogs import EventDialog
+        self.event_toggle.setChecked(not checked)
+        current = self.get_data()["event"] if self.event_toggle.isChecked() else None
+        dialog = EventDialog(current, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            value = dialog.value()
+            self.event_type.setCurrentIndex(self.event_type.findData(value["type"]))
+            app = value.get("app")
+            self._event_program = app if app and app not in APP_TARGETS else None
+            if app in APP_TARGETS:
+                self.event_app.setCurrentIndex(self.event_app.findData(app))
+            self._event_extra = {key: value[key] for key in ("cooldown", "minutes", "percent") if key in value}
+            self.event_toggle.setChecked(True)
+        self._refresh_trigger_pills()
+        self._update_readiness()
+
+    def _refresh_trigger_pills(self, *_):
+        if not hasattr(self, "event_extra_ready") and not hasattr(self, "_event_extra"):
+            return
+        from luxai.command_events import describe
+        from luxai.ui_trigger_dialogs import describe_schedule, pretty_hotkey
+        data = self.get_data()
+        values = ((self.hotkey_toggle, pretty_hotkey(data["hotkey"].casefold().replace("meta", "win"))
+                   if data["hotkey"] else ""),
+                  (self.schedule_toggle, describe_schedule(data["schedule"]) if data["schedule"] else ""),
+                  (self.event_toggle, tr(describe(data["event"])) if data["event"] else ""))
+        for pill, value in values:
+            active = pill.isChecked() and bool(value)
+            pill.setProperty("clearable", active)
+            pill.setText(value + "   ×" if active else tr(pill.property("emptyText")))
+            pill.setProperty("i18n_skip", active)
 
     def _validated_data(self):
         payload = self.get_data()
@@ -1030,7 +1256,14 @@ QLabel#ActionIcon {{ background: {p['control']}; border: 1px solid {p['border']}
         except (ValueError, TypeError):
             pass
         message = "Готово к запуску" if ready else "Добавьте название" if not data["title"] else "Добавьте действие" if not action_count else "Добавьте фразу" if data["voice_enabled"] and not data["phrases"] else "Проверьте настройки запуска"
-        self.readiness.setText(tr(message))
+        message = tr(message)
+        if not ready and data["title"] and action_count:
+            from luxai.ui_action_rows import step_problem
+            problems = [(index, step_problem(step)) for index, step in enumerate(self.steps)]
+            index, problem = next(((index, problem) for index, problem in problems if problem), (None, ""))
+            if problem:
+                message = tr("Шаг {number}: {problem}").format(number=index + 1, problem=tr(problem))
+        self.readiness.setText(message)
         self.readiness.setVisible(not ready)
         self.footer_status.setText(tr("Изменения ещё не сохранены."))
         self.save_button.setEnabled(ready and self._recorder is None)

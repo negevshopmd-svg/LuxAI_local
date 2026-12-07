@@ -1060,9 +1060,9 @@ class CommandsPage(QWidget):
         self.editor_title_changed.emit("")
 
     def editor_back(self):
-        """Header back arrow: same as the editor's Cancel."""
+        """Header back arrow: same as the editor's Cancel (asks about unsaved changes, 0.4.5k)."""
         if self.editor is not None:
-            self.editor.reject()
+            getattr(self.editor, "request_close", self.editor.reject)()
 
     def editor_title(self) -> str:
         if self.editor is None:

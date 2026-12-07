@@ -643,6 +643,70 @@ QListWidget#ActionCategories::item:selected {
     background: $selection;
     color: $text;
 }
+QFrame#SegmentBar, QFrame#InfoBox, QLabel#HotkeyBox, QListWidget#EventList, QListWidget#ProgramList {
+    background: $control;
+    border: 1px solid $border;
+    border-radius: 12px;
+}
+QLabel#HotkeyBox {
+    color: $text;
+    font-size: 15px;
+}
+QLabel#InfoTitle, QLabel#FieldLabel {
+    color: $text;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel#FieldLabel {
+    font-weight: 500;
+}
+QPushButton#SegmentButton {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: $muted;
+    padding: 7px 10px;
+}
+QPushButton#SegmentButton:hover {
+    color: $text;
+}
+QPushButton#SegmentButton:checked {
+    background: $hover;
+    color: $text;
+    font-weight: 600;
+}
+QPushButton#DayButton {
+    background: $control;
+    border: 1px solid $border;
+    border-radius: 8px;
+    padding: 6px 0;
+}
+QPushButton#DayButton:checked {
+    background: $selection;
+    border-color: $accent;
+    color: $text;
+}
+QListWidget#EventList::item, QListWidget#ProgramList::item {
+    border-radius: 8px;
+    padding: 7px 8px;
+    margin: 1px 4px;
+    color: $text;
+}
+QListWidget#ProgramList::item {
+    padding: 0;
+}
+QListWidget#EventList::item:disabled {
+    color: $muted;
+}
+QListWidget#EventList::item:selected, QListWidget#ProgramList::item:selected {
+    background: $selection;
+    color: $text;
+}
+QLabel#ProgramName {
+    color: $text;
+    font-weight: 600;
+    background: transparent;
+}
 QPushButton#PickerCancel, QPushButton#PickerEmpty {
     background: $control;
     border: 1px solid $border;

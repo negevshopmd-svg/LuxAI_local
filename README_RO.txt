@@ -1,5 +1,10 @@
-LUXAI LOCAL 0.4.5j — ACTUALIZARE 2026-12-07
+LUXAI LOCAL 0.4.5k — ACTUALIZARE 2026-12-07
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5k: «Comandă nouă» merge ca în Luxify: acțiunea se adaugă imediat și se completează
+direct în rândul ei (punct ales cu un clic pe ecran, «schimbă acțiunea», rândurile se trag).
+Tasta, programul și evenimentul au ferestre proprii; evenimente noi: program închis, sunet,
+încărcător, inactivitate, blocare, internet, Wi-Fi, pornirea Jarvis; «la fiecare N minute».
 
 0.4.5j: «Adaugă acțiune» arată ca în Luxify: un card în mijlocul ferestrei, care nu se mută
 și se închide la un clic alături. Are acum toate acțiunile din Luxify (clic pe text, scrie în

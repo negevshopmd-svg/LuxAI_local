@@ -1014,6 +1014,112 @@ X2,Y2, например 900,300|||X2,Y2, e.g. 900,300|||X2,Y2, de ex. 900,300
 Пауза в минутах|||Pause in minutes|||Pauză în minute
 Ждёт 1–30 секунд до следующего действия|||Waits 1–30 seconds before the next action|||Așteaptă 1–30 de secunde până la următoarea acțiune
 Свернуть Jarvis в трей|||Minimize Jarvis to the tray|||Minimizează Jarvis în tavă
+Jarvis запустился|||Jarvis started|||Jarvis a pornit
+Windows переключил звук на другое устройство.|||Windows switched the sound to another device.|||Windows a mutat sunetul pe alt dispozitiv.
+Windows сообщает, что подключения к интернету нет.|||Windows reports there is no internet connection.|||Windows anunță că nu există conexiune la internet.
+X Y, например 100 200|||X Y, e.g. 100 200|||X Y, de ex. 100 200
+{date} в {time}|||{date} at {time}|||{date} la {time}
+«Не чаще, чем раз в» — от 0 до 86400 секунд.|||“Not more often than once in” — 0 to 86400 seconds.|||„Nu mai des de o dată la” — între 0 și 86400 de secunde.
+«Открой Telegram и сверни окна» — одной фразой|||“Open Telegram and minimize windows” — in one phrase|||„Deschide Telegram și minimizează ferestrele” — într-o singură frază
+Активность|||Activity|||Activitate
+Без ввода не меньше|||Without input for at least|||Fără activitate cel puțin
+Без сохранения правки в карточке пропадут.|||Without saving, the changes on this card are lost.|||Fără salvare, modificările din această fișă se pierd.
+Ближайший запуск: {date} в {time}|||Next run: {date} at {time}|||Următoarea rulare: {date} la {time}
+Ближайший запуск: завтра в {time}|||Next run: tomorrow at {time}|||Următoarea rulare: mâine la {time}
+Ближайший запуск: сегодня в {time}|||Next run: today at {time}|||Următoarea rulare: azi la {time}
+Вы снова вошли в Windows после блокировки.|||You signed in to Windows again after it was locked.|||Ai intrat din nou în Windows după blocare.
+Выберите программу.|||Choose a program.|||Alege un program.
+Выберите событие из списка.|||Choose an event from the list.|||Alege un eveniment din listă.
+Выберите файл…|||Choose a file…|||Alege un fișier…
+Горячая клавиша|||Hotkey|||Tastă rapidă
+Готово|||Done|||Gata
+Для опасных команд: выключение, удаление|||For risky commands: shutting down, deleting|||Pentru comenzi riscante: oprire, ștergere
+Если в это время Jarvis выключен, пропущенный запуск не выполняется — Jarvis только скажет о нём при следующем запуске.|||If Jarvis is off at that time, the missed run is not done — Jarvis only mentions it the next time it starts.|||Dacă Jarvis e oprit atunci, rularea pierdută nu se face — Jarvis doar o amintește la următoarea pornire.
+Если событие повторится раньше, команда не запустится ещё раз.|||If the event happens again sooner, the command does not run again.|||Dacă evenimentul se repetă mai devreme, comanda nu mai rulează încă o dată.
+Закрыта: |||Closed: |||Închis:
+Запомнить окна|||Remember windows|||Memorează ferestrele
+Запуск по расписанию|||Run on a schedule|||Rulare după program
+Запуск по событию|||Run on an event|||Rulare la eveniment
+Запущена: |||Started: |||Pornit:
+Заряд батареи опустился ниже порога.|||The battery charge fell below the threshold.|||Bateria a scăzut sub prag.
+Заряд упал ниже порога|||Battery fell below the threshold|||Bateria a scăzut sub prag
+Каждые|||Every|||La fiecare
+Каждые N минут|||Every N minutes|||La fiecare N minute
+Каждый день|||Every day|||În fiecare zi
+Клавиатурой и мышью никто не пользуется заданное время.|||Nobody has used the keyboard or mouse for the chosen time.|||Nimeni n-a folosit tastatura sau mouse-ul în timpul ales.
+Команда выполнится сама, когда это случится на компьютере. Работает, пока запущен Jarvis.|||The command runs by itself when this happens on the computer. Works while Jarvis is running.|||Comanda rulează singură când se întâmplă asta pe computer. Funcționează cât timp rulează Jarvis.
+Команда выполнится, когда выбранная программа закроется.|||The command runs when the chosen program closes.|||Comanda rulează când programul ales se închide.
+Команда выполнится, когда выбранная программа откроется. Программы, которые уже работали, не считаются.|||The command runs when the chosen program opens. Programs that were already running do not count.|||Comanda rulează când programul ales se deschide. Programele care rulau deja nu se pun.
+Команда запустится сама в нужное время, пока Jarvis работает.|||The command starts by itself at the right time while Jarvis is running.|||Comanda pornește singură la ora potrivită, cât timp rulează Jarvis.
+Компьютер заблокирован|||Computer locked|||Computer blocat
+Компьютер отключился от сети Wi-Fi.|||The computer disconnected from Wi-Fi.|||Computerul s-a deconectat de la Wi-Fi.
+Компьютер подключился к сети Wi-Fi.|||The computer connected to Wi-Fi.|||Computerul s-a conectat la Wi-Fi.
+Компьютер разблокирован|||Computer unlocked|||Computer deblocat
+Кто-то снова взялся за клавиатуру или мышь после перерыва.|||Someone used the keyboard or mouse again after a break.|||Cineva a folosit din nou tastatura sau mouse-ul după o pauză.
+Куда переместить курсор|||Where to move the cursor|||Unde să mute cursorul
+Минуты без ввода — от 1 до 720.|||Minutes without input — 1 to 720.|||Minute fără activitate — între 1 și 720.
+На этом компьютере нет батареи|||This computer has no battery|||Acest computer nu are baterie
+Нажмите нужное сочетание — оно запустит команду из любой программы.|||Press the shortcut you want — it runs the command from any program.|||Apasă combinația dorită — va porni comanda din orice program.
+Нажмите сочетание клавиш…|||Press a key combination…|||Apasă o combinație de taste…
+Название программы или процесса, например chrome|||Program or process name, e.g. chrome|||Numele programului sau procesului, de ex. chrome
+Например, вы отключили наушники или колонки.|||For example, you unplugged headphones or speakers.|||De exemplu, ai deconectat căștile sau boxele.
+Например, вы подключили наушники или колонки.|||For example, you plugged in headphones or speakers.|||De exemplu, ai conectat căștile sau boxele.
+Не сохранять|||Don't save|||Nu salva
+Не чаще, чем раз в|||Not more often than once in|||Nu mai des de o dată la
+Нет ввода (человек ушёл)|||No input (the person left)|||Fără activitate (omul a plecat)
+Ноутбук отключили от зарядки.|||The laptop was unplugged from the charger.|||Laptopul a fost deconectat de la încărcător.
+Ноутбук подключили к зарядке.|||The laptop was plugged into the charger.|||Laptopul a fost conectat la încărcător.
+Один раз при каждом запуске Jarvis.|||Once every time Jarvis starts.|||O dată la fiecare pornire a lui Jarvis.
+Отключили зарядку|||Charger unplugged|||Încărcător deconectat
+Отключили устройство звука|||Sound device unplugged|||Dispozitiv audio deconectat
+Отключились от Wi-Fi|||Disconnected from Wi-Fi|||Deconectat de la Wi-Fi
+Перетащите, чтобы поменять порядок|||Drag to change the order|||Trage pentru a schimba ordinea
+Питание|||Power|||Alimentare
+По будням|||On weekdays|||În zilele lucrătoare
+По дням|||On days|||În anumite zile
+Подключение к интернету снова появилось.|||The internet connection is back.|||Conexiunea la internet a revenit.
+Подключены наушники или гарнитура (по названию устройства).|||Headphones or a headset were connected (by the device name).|||S-au conectat căști sau o cască (după numele dispozitivului).
+Подключили зарядку|||Charger plugged in|||Încărcător conectat
+Подключили наушники|||Headphones plugged in|||Căști conectate
+Подключили устройство звука|||Sound device plugged in|||Dispozitiv audio conectat
+Подключились к Wi-Fi|||Connected to Wi-Fi|||Conectat la Wi-Fi
+Порог заряда|||Charge threshold|||Pragul bateriei
+Порог заряда — от 1 до 99%.|||Charge threshold — 1 to 99%.|||Pragul bateriei — între 1 și 99%.
+Появился интернет|||Internet is back|||Internetul a revenit
+Программа закрылась|||A program closed|||Un program s-a închis
+Программа запустилась|||A program started|||Un program a pornit
+Программы|||Programs|||Programe
+Пропал интернет|||Internet lost|||Internetul a dispărut
+Сеть|||Network|||Rețea
+Сменилось устройство звука|||Sound device changed|||S-a schimbat dispozitivul audio
+Сменить действие|||Change action|||Schimbă acțiunea
+Событие|||Event|||Eveniment
+Сохранить изменения?|||Save the changes?|||Salvezi modificările?
+Сохранить новую команду?|||Save the new command?|||Salvezi comanda nouă?
+Человек вернулся|||The person came back|||Omul s-a întors
+Шаг {number}: {problem}|||Step {number}: {problem}|||Pasul {number}: {problem}
+Щёлкните в нужном месте экрана · Esc — отмена|||Click the place on the screen · Esc — cancel|||Dă clic pe locul dorit de pe ecran · Esc — anulare
+Экран Windows заблокирован (Win+L или сам).|||The Windows screen got locked (Win+L or by itself).|||Ecranul Windows s-a blocat (Win+L sau singur).
+Это время уже прошло|||This time has already passed|||Ora aceasta a trecut deja
+в|||at|||la
+запущена|||running|||rulează
+каждые {minutes} мин|||every {minutes} min|||la fiecare {minutes} min
+каждый день в {time}|||every day at {time}|||în fiecare zi la {time}
+куда X Y|||to X Y|||până la X Y
+надпись, например «Загрузка»|||caption, e.g. “Loading”|||etichetă, de ex. „Se încarcă”
+название программы (например: Telegram)|||program name (for example: Telegram)|||numele programului (de exemplu: Telegram)
+откуда X Y|||from X Y|||de la X Y
+по будням в {time}|||on weekdays at {time}|||în zilele lucrătoare la {time}
+подпись поля|||field caption|||eticheta câmpului
+сек.|||sec.|||sec.
+часть названия окна|||part of the window title|||o parte din titlul ferestrei
+что ввести|||what to type|||ce să scrie
+Дата|||Date|||Data
+Дни|||Days|||Zile
+Время|||Time|||Ora
+Один раз|||Once|||O dată
+Нет ввода {minutes} мин|||No input {minutes} min|||Fără activitate {minutes} min
+Заряд ниже {percent}%|||Battery below {percent}%|||Baterie sub {percent}%
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.

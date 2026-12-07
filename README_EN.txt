@@ -1,4 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.5j — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5k — UPDATE 2026-12-07
+
+0.4.5k: «New command» works like Luxify's: an action is added at once and set up right in its
+row (a point picked with a click on the screen, «change action», rows are dragged). Hotkey,
+schedule and event have their own cards; new events: program closed, sound, charger, idle,
+lock, internet, Wi-Fi, Jarvis started; «every N minutes».
 
 0.4.5j: «Add action» looks like Luxify's: a card in the middle of the window that cannot be
 dragged and closes with a click beside it. It now has every Luxify action (click on text, type
