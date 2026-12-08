@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5p — UPDATE 2026-12-08
+LUXAI LOCAL (JARVIS) 0.4.5q — UPDATE 2026-12-08
+
+0.4.5q: The island shows a paused video again: the other title came from YouTube itself (the same video
+has one title in its player and another on the page), not from another tab.
 
 0.4.5p: The island no longer shows an old paused video of another browser tab instead of the one
 you are watching (and ▶ cannot start it by mistake).

@@ -1,18 +1,18 @@
 {
  "format": 1,
- "version": "0.4.5p",
+ "version": "0.4.5q",
  "files": {
   ".gitattributes": "b4c7e9dbd4197e980d7a975f43a75d559750022ba697f96fe4685ce0282a08e2",
   ".github/workflows/ocr-windows.yml": "b41bcc35aea906f8737fcfe55cd9f904ed854e8c51bf46b6fdd4e5af842f1160",
   ".github/workflows/routing-check.yml": "976532e6e6001662d5e80f1be14e0d07de2c53b9e9049ad4da8ded62c99f8dea",
   ".gitignore": "b4dacaa33590a01683cdabd3b65badd9cfe4101803a2ca91cee4093319fa74f2",
-  "CHANGELOG.md": "9f5480bb1847ff6d723f0d86c8e14cbf65f7294b1c9abd359c4f5009f76b9f5b",
+  "CHANGELOG.md": "0a5cb4a56defe9d008faac7083a11f38651b153cb750502a3397c228d486da5f",
   "CLAUDE.md": "298b5aefbd30aaf3303cf67bb1f552be814710207bbcdca92ef347e59c888365",
   "PROJECT_HANDOFF.md": "59a640673bdffca128e06dd50490898b6ecc8b5c7fcec2fda9c31df416bed6f2",
   "README.md": "77940a0bdd385321c3d82c8510f70444e8939f53299e2b206177e2957bd375c0",
-  "README_EN.txt": "dadd1e1690e81901c5afa47fd6cccbb87b9470ffb76455e7c822370b818e5e40",
-  "README_RO.txt": "dfaa8e1c4d2db70db2df06d8121cf762b6d5434cd74de8014ba73bf8bf088668",
-  "README_RU.txt": "2ada8f7b368edaeec1144e7f1a416ba3f9e64da10370d89a50b7c16568e47412",
+  "README_EN.txt": "65c91e7b871387a901e5edc5de2297bf74ebdf5b678c1aa5492146a2ce106389",
+  "README_RO.txt": "8e18871ef04f530aef344f4b9fdc3cc54ee04c3220f9228c1a25cfac88a184c8",
+  "README_RU.txt": "d6abaa7955726d745ebe1654284333ff4bc71e1a229d575471e22796b8aba19f",
   "Update.bat": "1b5c820396729eeffcb267bb9b06fb18c3e6874f5f81d62a8cdb90bfc592c237",
   "Update.py": "3cb5ac16048286c3b965b0869082a5ad077c450c9607c1f78b7884c380b1e5b4",
   "assets/fonts/FuzzyBubbles-Bold.ttf": "f18fa58c66cf2540800f10ae4c9ae315c89149c41ace2a394c5efca7354c4ea8",
@@ -300,7 +300,7 @@
   "luxai/settings_updates.py": "56d1515a6d8b71bd5163f7b5fd4a423336b82417999302ed6182a4c32e5e268b",
   "luxai/short_names.py": "b5278c75732f956be643d308f85e6517b62e5a3e5746fd9044d21f1e8f4b1915",
   "luxai/sleep_timer.py": "16b733dcd1e287ed05ef1d43c54d970477c8a7959837b4560be163e4db0f5772",
-  "luxai/status_island.py": "f9e70b32907d2d18c98b99bacbac5d071208e3b78df77a341cd7cc415a818147",
+  "luxai/status_island.py": "2045d8d0757026b78393f8aee6611874a9c9cfa769e56b2e630e38f1da52a605",
   "luxai/steam_activity.py": "b2ed6f4705619c8a3884a99e6f1944e70225c46d6e4f20ee4b77809fce73e622",
   "luxai/steam_games.py": "102397dff420317bd448a03fb77d0f1086112b4fbdb1f35dd549e94f945db72f",
   "luxai/steam_profile_visual.py": "5240531d13e32b0ed7dd7edbd5b03badd582aece1f2c8f2c354e09ad0385819d",
@@ -365,7 +365,7 @@
   "main.py": "ef8236ace4551bf1a8a3671b14cc7d65092e5107577ff017af4c26478b8b24a1",
   "requirements.txt": "bf8a5c428740634f171f681dfc6669de5bdbe3841bb0eb58175464ed8ff69893",
   "run_windows.bat": "38048be3ab9cdfcde40c432b423ae879160befcbf5cfd55d334e6d48f39bd48a",
-  "runtime_cleanup_manifest.json": "c0fef180db836badf28c91938b0aaafcce5f364f564978a5b7d080e2d6631380",
+  "runtime_cleanup_manifest.json": "d08ed9f8f2de45d7a966875f73488dc0e7e717ae2394a9f94392058c45c24cd6",
   "scripts/fetch_updater.py": "d44d9513470be50b6ed80bd9daaea4860b796bf2090724e1317440f865692493",
   "scripts/install_windows.ps1": "51e5eb8d1ed562b9e71512adfa8830ea556e609cc9b05d35652252f22e9eeace",
   "scripts/release_signature.py": "511c5264b69f3974b8cfca902d2c8b023bd856a408d201cd513efbf72cd1a064",
@@ -490,7 +490,7 @@
   "tests/test_hover_hint_045e.py": "4ee33d1477423aa574eefc868df4452dfa7950eef6e0758b40960a982c6b18ad",
   "tests/test_icons.py": "d14e8e2f363bf5531d202e90f69abf66b462daa35942b3aecb5b854487db4aca",
   "tests/test_interface_localization_038a.py": "c6d8516effdcc9ea07cf1596d1adabb27bc7317e6292201705f5095d62275e35",
-  "tests/test_island_media_045p.py": "6d324bef954a7040715b35a18e2eb11e6da63c7243a8c966bfa4adee75deac4f",
+  "tests/test_island_media_045q.py": "fcbf1dcd8434f613f9ca0dbb6f66f1ece6080630cedccdc0a4e86aacbbb80ce0",
   "tests/test_jarvis_exe_041z.py": "7243d765875afb9e473889aa852601ffdd3fa42cab40e6af2ae7dbd1c19b2a58",
   "tests/test_keys_layout_041f.py": "ce5dda567a6bdad5688a7a985eaa51e3722abe39b33321de373ddbc2cbce4bdb",
   "tests/test_legacy_editor_093c.py": "3a694b4d1cda78ce533e1d4b20d07f02e1470b2e284a65171f5ca22b3d5e5e6f",
@@ -607,6 +607,6 @@
   "tests/test_windows_python_dependency_updates.py": "68afe560449ab27bd296bc6c6a12934d6914172fcc213ccacf8953ad71e5fb39",
   "tests/test_windows_startup.py": "8f4bac928de03456763cf42f734c39c11e281c4c27743b40a73548ef4a82f03d",
   "updater_config.json": "b2d180efa30a5e737ccb12f939c838f4094a695b0a3660435b6a2e31408b0552",
-  "version.txt": "5eee2543307acd69bdab8ca990061b00f39779c363f503380c39cbd71e083114"
+  "version.txt": "1d456bb534f12bf6088cf84914e0fc7471269238205b82b5d9b61bc6e42f57ae"
  }
 }

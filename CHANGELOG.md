@@ -1,3 +1,13 @@
+## 0.4.5q — undo 0.4.5p: it was the same video with two titles (2026-12-08)
+
+Reported back (screenshot): there was no other tab. The island's «Мафия в Реальной Жизни!…» was the video on
+screen — 0:51 / 22:42 on the page, 0:52 / 22:42 on the island, the same channel (ExileShow). YouTube gave the
+player (what Windows' media session shows) one title and the page / tab another («Я загрузил ИИ в Скайрим…»):
+a title test or an automatic translation. 0.4.5p hid a paused browser session whose title was in no window
+title, so it would have hidden exactly this video whenever it was paused. Removed: the island again shows the
+session Windows reports. Titles cannot tell browser tabs apart, so no such guess is made.
+Tests: `tests/test_island_media_045q.py` (replaces `test_island_media_045p.py`).
+
 ## 0.4.5p — the island no longer shows an old video of another browser tab (2026-12-08)
 
 Reported (screenshot): watching «Я загрузил ИИ в Скайрим…» on YouTube, the island showed «Мафия в Реальной

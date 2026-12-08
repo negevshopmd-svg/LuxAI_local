@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5p — ACTUALIZARE 2026-12-08
+LUXAI LOCAL 0.4.5q — ACTUALIZARE 2026-12-08
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5q: Insula arată din nou video-ul pus pe pauză: titlul diferit venea de la YouTube (același video
+are alt titlu în player decât pe pagină), nu de la alt tab.
 
 0.4.5p: Insula nu mai arată un video vechi, pus pe pauză, din alt tab al browserului în locul
 celui la care te uiți (și ▶ nu-l mai poate porni din greșeală).
