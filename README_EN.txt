@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5o — UPDATE 2026-12-07
+LUXAI LOCAL (JARVIS) 0.4.5p — UPDATE 2026-12-08
+
+0.4.5p: The island no longer shows an old paused video of another browser tab instead of the one
+you are watching (and ▶ cannot start it by mistake).
 
 0.4.5o: «Advanced» in «New command» starts closed; the arrow opens it.
 

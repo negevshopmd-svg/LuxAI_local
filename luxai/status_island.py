@@ -359,6 +359,47 @@ def enter_multithreaded_apartment() -> bool:
     return result in (0, 1)
 
 
+BROWSER_PROCESSES = {"chrome": "chrome.exe", "msedge": "msedge.exe", "brave": "brave.exe", "opera": "opera.exe",
+                     "vivaldi": "vivaldi.exe", "yandex": "browser.exe"}
+
+
+def _browser_process(app_id: str) -> str:
+    """chrome.exe / MSEdge / …\\Brave… → the browser's process name ("" for anything else)."""
+    value = app_id.casefold()
+    return next((process for key, process in BROWSER_PROCESSES.items() if key in value), "")
+
+
+def _comparable(text: str) -> str:
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in text.casefold()).split())
+
+
+def stale_browser_session(app_id: str, title: str, windows=None) -> bool:
+    """True when a browser's media session belongs to a tab that is not in front of any of its windows.
+
+    0.4.5p (reported: the island showed «Мафия…» paused while «Я загрузил ИИ в Скайрим…» was on screen):
+    Chrome gives Windows ONE session — the tab that last held the media keys — and keeps it after the user
+    went on to another tab or video. A browser window's title is its front tab, so a paused session whose
+    title is in none of them is an old one: not shown, and ▶ on the island cannot start it by mistake.
+    ``windows`` = [(process name, window title)] (read from Windows when None)."""
+    process = _browser_process(app_id)
+    wanted = _comparable(title)[:40]
+    if not process or len(wanted) < 4:
+        return False
+    if windows is None:
+        windows = _program_window_titles()
+    titles = [_comparable(window_title) for name, window_title in windows if name.casefold() == process]
+    return bool(titles) and not any(wanted in window_title for window_title in titles)
+
+
+def _program_window_titles():
+    try:
+        from luxai.window_tools import process_path, program_windows, window_pid, window_title
+        return [(process_path(window_pid(hwnd)).rsplit("\\", 1)[-1], window_title(hwnd))
+                for hwnd in program_windows()]
+    except (OSError, ValueError):
+        return []
+
+
 class MediaReader:
     """The Windows «now playing» session (the same one the volume flyout shows)."""
 
@@ -412,9 +453,12 @@ class MediaReader:
             reported = timeline.last_updated_time.timestamp() if timeline.last_updated_time else 0.0
             controls = playback.controls
             self._failures = 0
+            playing = int(playback.playback_status) == 4
+            if not playing and stale_browser_session(str(session.source_app_user_model_id or ""), title):
+                return None  # 0.4.5p: a paused video of another tab, not the one on screen
             return {
                 "app": str(session.source_app_user_model_id or ""), "title": title, "artist": artist,
-                "playing": int(playback.playback_status) == 4,
+                "playing": playing,
                 "position": _seconds(timeline.position), "duration": max(0.0, duration),
                 "reported": reported if 0 < reported <= time.time() + 5 else 0.0,
                 "can_next": bool(controls.is_next_enabled), "can_previous": bool(controls.is_previous_enabled),

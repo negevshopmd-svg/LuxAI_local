@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5o — ACTUALIZARE 2026-12-07
+LUXAI LOCAL 0.4.5p — ACTUALIZARE 2026-12-08
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5p: Insula nu mai arată un video vechi, pus pe pauză, din alt tab al browserului în locul
+celui la care te uiți (și ▶ nu-l mai poate porni din greșeală).
 
 0.4.5o: «Suplimentar» din «Comandă nouă» e închis la deschidere; îl deschizi cu săgeata.
 

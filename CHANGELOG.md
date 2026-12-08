@@ -1,3 +1,17 @@
+## 0.4.5p — the island no longer shows an old video of another browser tab (2026-12-08)
+
+Reported (screenshot): watching «Я загрузил ИИ в Скайрим…» on YouTube, the island showed «Мафия в Реальной
+Жизни!…» paused at 0:52 — the wrong video. Read live on this PC: Chrome gives Windows ONE media session (the
+tab that last held the media keys) and kept the paused «Мафия» session after the user went on, while the
+Chrome window title — its front tab — was the Skyrim video. The island trusted `get_current_session()`.
+- `status_island.stale_browser_session()`: a PAUSED session of a browser (Chrome, Edge, Brave, Opera,
+  Vivaldi, Yandex) whose title is in none of that browser's window titles belongs to an old tab: the island
+  does not show it, so its ▶ cannot start that video by mistake. A playing session is always shown (music in a
+  background tab), and the video on screen is shown paused too. Proved on this PC: the «Мафия» session is now
+  recognised as old and the island shows nothing for it.
+Not covered: when Chrome does not report the video on screen at all (it did not here), the island cannot show
+it — Windows has no session for it. Tests: `tests/test_island_media_045p.py`.
+
 ## 0.4.5o — «Дополнительно» closed when a command opens (2026-12-07)
 
 Reported: the «Дополнительно» section of «Новая команда» was always open; it should be closed and open only
