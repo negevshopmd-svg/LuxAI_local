@@ -66,10 +66,12 @@ from GitHub `main` — push first, then the index follows). Use it before editin
 - `graphify_callers`, `graphify_tests_for` → who breaks and which tests to run;
 - `graphify_file_neighbors` → what a file imports and who imports it; `query_graph` for «where does X happen?».
 Check `freshness.commit` in the answer: it describes the indexed commit, not the working tree.
-Visual module map (153 modules at 0.4.4j, zones, imports, tests): https://claude.ai/artifact/YCQ7u1eEcAmt3h5xxmjMQx
-Most imported (change carefully): `fast_intents` (22 modules), `icons` (21), `secure_keys` (18), `api_providers` (17),
-`visual_click` and `action_catalog` (15); biggest files: `main.py` (5.4k lines), `luxai/extensions_runtime.py` (4.8k),
-`luxai/ui_extension_settings.py` (2.1k), `Update.py` (2.0k), `luxai/extensions_catalog.py` (1.7k).
+Visual module map (170 modules at 0.4.5u, zones, imports, tests): https://claude.ai/artifact/YCQ7u1eEcAmt3h5xxmjMQx
+Most imported (change carefully): `icons` (26 modules), `fast_intents` (22), `ui_i18n` (20), `secure_keys` (18),
+`api_providers` (17), `action_catalog` (16); biggest files: `main.py` (5.6k lines), `luxai/extensions_runtime.py` (4.9k),
+`luxai/ui_extension_settings.py` (2.3k), `Update.py` (2.1k), `luxai/extensions_catalog.py` (1.9k).
+Cards over the window (pickers, questions, messages) are `luxai/ui_dialogs.py` (`ScrimDialog`, `MessageBox`,
+`InputDialog`, imported under the Qt names); never a plain QMessageBox / QInputDialog.
 New runtime parts live in mixins next to it: `runtime_island.py` (status island), `runtime_meeting.py` (call notes).
 
 ## Where things are (short)
