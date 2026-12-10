@@ -1,4 +1,4 @@
-"""0.4.2o: app icons, a separate Discord group and Discord buttons without the cloud."""
+"""App icons and Discord presets that run without the cloud."""
 import os
 import sys
 import tempfile
@@ -90,18 +90,19 @@ class LibraryViewTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_discord_is_a_separate_group_with_icons(self):
+    def test_discord_is_inside_defaults_with_its_app_icon(self):
         from luxai.icons import ICON_APP_ROLE
         from luxai.ui_commands import CommandsPage
         page = CommandsPage(CommandRegistry(os.path.join(tempfile.mkdtemp(), "c.json")))
         self.addCleanup(page.deleteLater)
         tops = [page.tree.topLevelItem(i) for i in range(page.tree.topLevelItemCount())]
-        discord = next(item for item in tops if "Discord" in item.text(0))
-        self.assertEqual(discord.data(0, ICON_APP_ROLE), "discord")
-        self.assertEqual(discord.childCount(), len(DISCORD_COMMANDS) + 1)  # + «open Discord»
+        self.assertFalse(any("Discord" in item.text(0) for item in tops))
         defaults = tops[0]
         groups = [defaults.child(i) for i in range(defaults.childCount())]
-        self.assertFalse(any("Discord" in group.text(0) for group in groups))
+        discord = next(item for item in groups if "Discord" in item.text(0))
+        self.assertEqual(discord.data(0, ICON_APP_ROLE), "discord")
+        self.assertEqual(sum(discord.child(i).childCount() for i in range(discord.childCount())),
+                         len(DISCORD_COMMANDS) + 1)  # Includes the launcher.
         self.assertEqual(groups[0].data(0, ICON_APP_ROLE), "windows")
         self.assertFalse(groups[0].icon(0).isNull())
 

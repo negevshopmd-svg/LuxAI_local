@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5w — ACTUALIZARE 2026-12-10
+LUXAI LOCAL 0.4.5x — ACTUALIZARE 2026-12-10
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5x: Discord e în Comenzi implicite, cu patru foldere. Comenzile oprite sunt roșii, iar grupurile parțial active sunt chihlimbarii.
 
 0.4.5w: Arborele din Comenzi are linii discrete între foldere, rânduri evidențiate cu colțuri rotunjite și două săgeți duble pentru toate ramurile.
 

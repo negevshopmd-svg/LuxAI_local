@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5w — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5x — UPDATE 2026-12-10
+
+0.4.5x: Discord is now inside Default Commands, with four folders. Disabled commands are red and partially enabled groups are amber.
 
 0.4.5w: The Commands tree has subtle folder guides, rounded row highlights, and distinct chevrons to expand or collapse every branch.
 

@@ -41,7 +41,6 @@ def count_label(count: int, language: str) -> str:
     return f"{count} {word}"
 
 
-DISCORD_GROUP = "Управление Discord"
 _DISCORD_ICONS = {  # only glyphs bundled in luxai/assets/icons/lucide
     "mic_off": "mic-off", "mic_on": "mic", "sound_off": "volume-x", "sound_on": "headphones",
     "answer_call": "bell-ring", "decline_call": "circle-x", "jump_call": "corner-down-left",
@@ -63,12 +62,18 @@ from luxai.action_catalog import CATALOG
 from luxai.ui_command_editor import CommandEditor
 from luxai.ui_command_menu import CommandContextMenu
 from luxai.command_transfer import export_payload, import_payload, is_agent_command
-from luxai.default_commands import WINDOWS_PRESET_GROUPS
-from luxai.default_windows_commands import WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESETS
+from luxai.default_discord_commands import DISCORD_FOLDERS, DISCORD_GROUP, DISCORD_PRESET_GROUPS
+from luxai.default_windows_commands import (
+    WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESET_GROUPS, WINDOWS_PRESETS,
+)
 from luxai.ui_command_tree import CommandTreeWidget
 
 
 GROUP_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+_DEFAULT_FOLDERS = {
+    WINDOWS_GROUP: (WINDOWS_PRESET_GROUPS, tuple(name for name, _ in WINDOWS_PRESETS) + (WINDOWS_EXTRA_GROUP,)),
+    DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
+}
 _ERROR_SOURCES = {
     "Command was deleted": "Команда была удалена.",
     "Unknown command": "Команда не найдена.",
@@ -386,11 +391,11 @@ class CommandsPage(QWidget):
         self._last_hover = None
         entries = self._visible_entries()
         named_groups = self._group_names("folders") + self._group_names("collections")
-        default_entries = ([] if self._agent_mode else
-                           [entry for entry in entries if entry["builtin"] and entry["category"] not in named_groups])
+        default_entries = [] if self._agent_mode else [
+            entry for entry in entries if entry["builtin"]
+            and (not entry.get("customized") or entry["category"] not in named_groups)
+        ]
         personal = [entry for entry in entries if entry not in default_entries]
-        discord_entries = [entry for entry in default_entries if self._default_group(entry) == DISCORD_GROUP]
-        default_entries = [entry for entry in default_entries if entry not in discord_entries]
         root = QTreeWidgetItem([tr("Команды по умолчанию", self.interface_language),
                                 f"{len(default_entries)}", "", ""])
         self._set_group_data(root, "defaults", "Команды по умолчанию", default_entries)
@@ -400,7 +405,7 @@ class CommandsPage(QWidget):
         groups = defaultdict(list)
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
-        order = [WINDOWS_GROUP, "Управление Google Chrome",
+        order = [WINDOWS_GROUP, DISCORD_GROUP, "Управление Google Chrome",
                  "Управление YouTube", "Управление Telegram",
                  "Управление Spotify", "Управление Word",
                  "Управление Yandex Music", "Другие приложения", "Игры Steam"]
@@ -413,8 +418,8 @@ class CommandsPage(QWidget):
             from luxai.app_icons import GROUP_KEYS
             set_item_app_icon(category, GROUP_KEYS.get(name, "other"), widget=self.tree, column=0)
             root.addChild(category)
-            if name == WINDOWS_GROUP:
-                self._add_windows_groups(category, groups[name], expanded)
+            if name in _DEFAULT_FOLDERS:
+                self._add_preset_folders(category, name, groups[name], expanded)
             else:
                 for entry in groups[name]:
                     self._add_entry(category, entry)
@@ -423,16 +428,6 @@ class CommandsPage(QWidget):
         root.setExpanded(expanded.get("defaults", True))
         if not self._agent_mode:
             self._attach_group_power(root, [item["id"] for item in default_entries])
-        if discord_entries:
-            # Everything Jarvis does in Discord by itself, without the cloud: buttons and shortcuts.
-            discord = QTreeWidgetItem([tr(DISCORD_GROUP, self.interface_language), "", "", ""])
-            self._set_group_data(discord, "default:" + DISCORD_GROUP, DISCORD_GROUP, discord_entries)
-            set_item_app_icon(discord, "discord", widget=self.tree, column=0)
-            self.tree.addTopLevelItem(discord)
-            for entry in discord_entries:
-                self._add_entry(discord, entry)
-            discord.setExpanded(expanded.get("default:" + DISCORD_GROUP, False))
-            self._attach_group_power(discord, [item["id"] for item in discord_entries])
 
         user_groups = defaultdict(list)
         for entry in personal:
@@ -515,15 +510,16 @@ class CommandsPage(QWidget):
         for index in range(self.tree.topLevelItemCount()):
             yield from visit(self.tree.topLevelItem(index))
 
-    def _add_windows_groups(self, category, entries, expanded):
+    def _add_preset_folders(self, category, group_name, entries, expanded):
+        preset_groups, folders = _DEFAULT_FOLDERS[group_name]
         groups = defaultdict(list)
         for entry in entries:
-            groups[WINDOWS_PRESET_GROUPS.get(entry["id"], WINDOWS_EXTRA_GROUP)].append(entry)
-        for name in [title for title, _ in WINDOWS_PRESETS] + [WINDOWS_EXTRA_GROUP]:
+            groups[preset_groups.get(entry["id"], folders[-1])].append(entry)
+        for name in folders:
             members = groups[name]
             if not members:
                 continue
-            key = f"default:{WINDOWS_GROUP}/{name}"
+            key = f"default:{group_name}/{name}"
             folder = QTreeWidgetItem([tr(name, self.interface_language), "", "", ""])
             self._set_group_data(folder, key, name, members)
             set_item_icon(folder, "folder", widget=self.tree, column=0, role="muted", pad=17)
@@ -536,7 +532,8 @@ class CommandsPage(QWidget):
     @staticmethod
     def _default_group(entry):
         category = entry.get("category")
-        if category == "Discord" or (category == "Приложения" and entry.get("target") == "discord"):
+        if (category == "Discord" or entry.get("id") in DISCORD_PRESET_GROUPS
+                or (category == "Приложения" and entry.get("target") == "discord")):
             return DISCORD_GROUP
         if category in ("Windows", "Файлы"):
             return WINDOWS_GROUP
@@ -550,17 +547,25 @@ class CommandsPage(QWidget):
         return category or "Другие приложения"
 
     def _attach_group_power(self, item, identifiers):
-        """Give folders the same right-hand power control as the reference UI."""
+        """Show whether all, some or none of the group's commands are active."""
         self._attach_more(item)
         button = QToolButton(self.tree)
         button.setObjectName("LibraryGroupPower")
         members = [entry for entry in self.registry.entries() if entry["id"] in identifiers]
-        enabled = bool(members) and all(entry["enabled"] for entry in members)
-        set_button_icon(button, "power", size=19, role="success" if enabled else "muted")
+        active = sum(entry["enabled"] for entry in members)
+        total = len(members)
+        role = ("muted" if not total else "success" if active == total
+                else "warning" if active else "danger")
+        set_button_icon(button, "power", size=19, role=role)
         button.setFixedSize(27, 28)
-        button.setToolTip(tr("Включить / отключить группу", self.interface_language))
+        action = tr("Включить / отключить группу", self.interface_language)
+        status = tr("Активные команды: {active} из {total}", self.interface_language).format(
+            active=active, total=total
+        )
+        button.setToolTip(f"{action}\n{status}")
+        button.setAccessibleName(f"{action}. {status}")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setEnabled(bool(identifiers))
+        button.setEnabled(bool(members))
         button.setStyleSheet("QToolButton#LibraryGroupPower {border:0; background:transparent; padding:3px;}")
         button.clicked.connect(lambda _checked=False, ids=tuple(identifiers): self._toggle_group(ids))
         self.tree.setItemWidget(item, 4, button)
@@ -587,8 +592,11 @@ class CommandsPage(QWidget):
         item.setToolTip(1, ", ".join(entry.get("phrases", [])))
         item.setSizeHint(0, QSize(0, 36))
         set_item_icon(item, _entry_icon(entry), widget=self.tree, column=0, pad=17)
-        set_item_icon(item, "power" if entry["enabled"] else "circle-minus",
-                      widget=self.tree, column=4, role="success" if entry["enabled"] else "muted", pad=19)
+        enabled = entry["enabled"]
+        set_item_icon(item, "power", widget=self.tree, column=4, role="success" if enabled else "danger", pad=19)
+        status = tr("Команда включена" if enabled else "Команда выключена", self.interface_language)
+        item.setToolTip(4, status)
+        item.setData(4, Qt.ItemDataRole.AccessibleTextRole, status)
         category.addChild(item)
         pencil = LibraryHoverButton(self.tree)
         pencil.setObjectName("LibraryMore")
@@ -644,7 +652,7 @@ class CommandsPage(QWidget):
 
     def _item_clicked(self, item, column):
         if column == 4 and item.data(0, Qt.ItemDataRole.UserRole):
-            # The green power icon at the far right is an actual toggle.
+            # The power icon toggles only the selected command.
             self.tree.setCurrentItem(item)
             self.toggle_selected()
 
@@ -916,12 +924,13 @@ class CommandsPage(QWidget):
 
     def _filter(self, keyword):
         keyword = keyword.strip().casefold()
-        def visit(item):
-            own = keyword in item.text(0).casefold() or keyword in item.text(1).casefold() or keyword in item.toolTip(0).casefold()
+        def visit(item, ancestor_matches=False):
+            fields = (item.text(0), item.text(1), item.toolTip(0))
+            matches = ancestor_matches or any(keyword in field.casefold() for field in fields)
             descendants = False
             for index in range(item.childCount()):
-                descendants = visit(item.child(index)) or descendants
-            shown = not keyword or own or descendants
+                descendants = visit(item.child(index), matches) or descendants
+            shown = matches or descendants
             item.setHidden(not shown)
             if keyword and descendants:
                 item.setExpanded(True)

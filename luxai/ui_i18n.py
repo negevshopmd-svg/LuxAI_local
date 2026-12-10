@@ -135,6 +135,9 @@ API-ключ Fish Audio|||Fish Audio API key|||Cheia API Fish Audio
 Включить|||Enable|||Activează
 Отключить|||Disable|||Dezactivează
 Включить / отключить группу|||Enable / disable group|||Activează / dezactivează grupul
+Активные команды: {active} из {total}|||Active commands: {active} of {total}|||Comenzi active: {active} din {total}
+Команда включена|||Command enabled|||Comandă activă
+Команда выключена|||Command disabled|||Comandă oprită
 Развернуть все|||Expand all|||Extinde tot
 Свернуть все|||Collapse all|||Restrânge tot
 Команды агента пока не настроены.|||Agent commands are not configured yet.|||Comenzile agentului nu sunt încă configurate.
@@ -787,6 +790,10 @@ Windows не удалось зарегистрировать сочетание.
 Некорректное необязательное слово.|||Invalid optional word.|||Cuvânt opțional nevalid.
 Запись поддерживает от 1 до 8 действий.|||Recording supports 1 to 8 actions.|||Înregistrarea acceptă între 1 și 8 acțiuni.
 Управление Discord|||Manage Discord|||Control Discord
+Голос и звонки|||Voice and calls|||Voce și apeluri
+Серверы и каналы|||Servers and channels|||Servere și canale
+Сообщения и чат|||Messages and chat|||Mesaje și chat
+Приложение и навигация|||App and navigation|||Aplicație și navigare
 Включить микрофон|||Unmute the microphone|||Pornește microfonul
 Выключить звук (наушники)|||Deafen (headphones off)|||Oprește sunetul (căștile)
 Включить звук (наушники)|||Undeafen (headphones on)|||Pornește sunetul (căștile)

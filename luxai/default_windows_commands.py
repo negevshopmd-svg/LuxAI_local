@@ -1,4 +1,6 @@
-"""Windows command presets written for the Jarvis library."""
+"""Default Windows presets and their library folders."""
+
+from luxai.default_preset import built_in
 
 WINDOWS_GROUP = "Управление Windows"
 WINDOWS_EXTRA_GROUP = "Инструменты Jarvis"
@@ -119,3 +121,59 @@ WINDOWS_SHORTCUT_LABELS = {
     for key, title, _ in presets
     if ":" not in key
 }
+
+
+WINDOWS_LEGACY_COMMANDS = [
+    built_in("Windows", "Блокнот", "open_app", "notepad", (
+        "открой блокнот", "запусти блокнот", "open notepad",
+    )),
+    built_in("Windows", "Калькулятор", "open_app", "calculator", (
+        "открой калькулятор", "запусти калькулятор", "open calculator",
+    )),
+    built_in("Windows", "Проводник", "open_app", "explorer", (
+        "открой проводник", "запусти проводник", "open file explorer",
+        "виндовс проводник", "deschide Explorer",
+    )),
+    built_in("Windows", "Свернуть окна", "minimize_windows", phrases=(
+        "сверни все окна", "свернуть все окна", "minimize all windows",
+        "arată desktopul", "minimizează toate ferestrele",
+    )),
+    built_in("Windows", "Время", "time", phrases=(
+        "сколько время", "сколько времени", "который час",
+        "what time is it", "cât e ceasul",
+    )),
+]
+
+WINDOWS_FILE_COMMANDS = [
+    built_in("Файлы", "Создать файл на рабочем столе", "create_file", "Новый файл.txt", (
+        "создай файл на рабочем столе", "создай файл",
+        "создать файл на рабочем столе", "create a file on desktop",
+    )),
+    built_in("Файлы", "Создать папку на рабочем столе", "create_folder", "Новая папка", (
+        "создай папку на рабочем столе", "создай папку",
+        "создать папку на рабочем столе", "create folder on desktop",
+    )),
+    built_in("Файлы", "Показать файлы на рабочем столе", "list_files", phrases=(
+        "покажи файлы на рабочем столе", "какие файлы на рабочем столе",
+        "list desktop files",
+    )),
+]
+
+
+def _windows_defaults():
+    commands = []
+    groups = dict(WINDOWS_LEGACY_GROUPS)
+    for group, presets in WINDOWS_PRESETS:
+        for key, title, phrases in presets:
+            action, separator, target = key.partition(":")
+            if not separator:
+                action, target = "windows_shortcut", key
+            entry = built_in("Windows", title, action, target, phrases)
+            entry["steps"] = [{"action": action, "target": target}]
+            entry["optional_words"] = ["Windows", "виндовс", "винда"]
+            groups[entry["id"]] = group
+            commands.append(entry)
+    return commands, groups
+
+
+WINDOWS_COMMANDS, WINDOWS_PRESET_GROUPS = _windows_defaults()

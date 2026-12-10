@@ -1,3 +1,14 @@
+## 0.4.5x — Discord folders and command power states (2026-12-10)
+
+- The default Commands collection now contains Discord, with 35 presets arranged under Voice and calls,
+  Servers and channels, Messages and chat, and App and navigation. Searching for a folder shows its contents.
+- A disabled command or fully disabled folder has a red power icon. Mixed groups are amber and show their active
+  command count in the tooltip. Turning off one command keeps its siblings enabled.
+- Application, Windows, Steam and Discord presets live in separate files. All 99 preset records are unchanged,
+  including their IDs and recognition order, so saved edits and disabled commands carry over.
+- Verified the library in a rendered Qt window. Not tested live: toggling commands in the installed elevated
+  Jarvis. Tests: test_builtin_folders_045x.py.
+
 ## 0.4.5w — Command tree guides and expand controls (2026-12-10)
 
 - The Commands library draws subtle vertical guides along expanded folders. Guides end at the last visible
