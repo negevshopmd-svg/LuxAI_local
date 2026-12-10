@@ -602,6 +602,7 @@ API-ключ|||API key|||Cheie API
 Развернуть|||Maximize|||Maximizează
 Восстановить|||Restore|||Restaurează
 Свернуть окно|||Minimize window|||Minimizează fereastra
+Свернуть окна|||Minimize all windows|||Minimizează toate ferestrele
 Переместить окно|||Move window|||Mută fereastra
 Подтвердите действие|||Confirm action|||Confirmă acțiunea
 Джарвис хочет выполнить действие:|||Jarvis wants to perform this action:|||Jarvis dorește să execute acțiunea:
@@ -1130,6 +1131,62 @@ X Y, например 100 200|||X Y, e.g. 100 200|||X Y, de ex. 100 200
 Изменения Jarvis по версиям, самые новые сверху.|||Jarvis changes by version, the newest first.|||Schimbările Jarvis pe versiuni, cele mai noi primele.
 Показать более ранние|||Show earlier ones|||Arată mai vechi
 Список изменений не найден.|||The list of changes was not found.|||Lista de schimbări nu a fost găsită.
+Окна и рабочий стол|||Windows and desktop|||Ferestre și desktop
+Переключить окно|||Switch windows|||Comută între ferestre
+Представление задач|||Task View|||Vizualizare activități
+Прикрепить окно слева|||Snap window left|||Fixează fereastra la stânga
+Прикрепить окно справа|||Snap window right|||Fixează fereastra la dreapta
+Развернуть окно|||Maximize window|||Maximizează fereastra
+Закрыть окно|||Close window|||Închide fereastra
+Создать рабочий стол|||New virtual desktop|||Desktop virtual nou
+Следующий рабочий стол|||Next virtual desktop|||Desktopul virtual următor
+Предыдущий рабочий стол|||Previous virtual desktop|||Desktopul virtual anterior
+Запуск и поиск|||Launch and search|||Lansare și căutare
+Поиск Windows|||Windows Search|||Căutare Windows
+Окно «Выполнить»|||Run dialog|||Fereastra Executare
+Параметры Windows|||Windows Settings|||Setări Windows
+Диспетчер задач|||Task Manager|||Manager de activități
+Меню «Пуск»|||Start menu|||Meniul Start
+Системное меню «Пуск»|||Quick Link menu|||Meniul de sistem Start
+Центр уведомлений Windows|||Windows notifications|||Notificări Windows
+Быстрые настройки Windows|||Windows Quick Settings|||Setări rapide Windows
+Виджеты Windows|||Windows Widgets|||Widgeturi Windows
+Клавиатура и ввод|||Keyboard and input|||Tastatură și introducere
+Смена раскладки|||Switch keyboard layout|||Schimbă aranjamentul tastaturii
+Голосовой ввод Windows|||Windows voice typing|||Tastare vocală Windows
+Включить экранную лупу|||Open Magnifier|||Pornește Lupa
+Выключить экранную лупу|||Close Magnifier|||Oprește Lupa
+Экранный диктор Windows|||Windows Narrator|||Narator Windows
+Снимки экрана и буфер обмена|||Screenshots and clipboard|||Capturi de ecran și clipboard
+Снимок области экрана|||Capture screen region|||Capturează o zonă a ecranului
+Снимок всего экрана|||Capture full screen|||Capturează întregul ecran
+История буфера Windows|||Windows clipboard history|||Istoric clipboard Windows
+Панель эмодзи Windows|||Windows emoji picker|||Panou emoji Windows
+Вставить|||Paste|||Lipește
+Вырезать|||Cut|||Decupează
+Отменить правку|||Undo edit|||Anulează editarea
+Повторить правку|||Redo edit|||Refă editarea
+Выделить всё|||Select all|||Selectează tot
+Звук и экран|||Sound and display|||Sunet și afișaj
+Сделать громче|||Volume up|||Mărește volumul
+Сделать тише|||Volume down|||Redu volumul
+Громкость 50%|||Volume 50%|||Volum 50%
+Проекция экрана|||Project display|||Proiecție ecran
+Питание компьютера|||Power|||Alimentare
+Заблокировать компьютер|||Lock computer|||Blochează calculatorul
+Инструменты Jarvis|||Jarvis tools|||Instrumente Jarvis
+Команда Windows|||Windows command|||Comandă Windows
+Выполняет выбранную встроенную команду Windows|||Runs the selected built-in Windows command|||Execută comanda Windows încorporată aleasă
+Неизвестная команда Windows.|||Unknown Windows command.|||Comandă Windows necunoscută.
+Сначала выберите окно другой программы.|||Select a window from another app first.|||Selectează mai întâi fereastra altei aplicații.
+Не удалось активировать целевое окно.|||Could not focus the target window.|||Fereastra vizată nu a putut fi activată.
+Активное окно изменилось.|||The active window changed.|||Fereastra activă s-a schimbat.
+Windows не приняла команду.|||Windows rejected the command.|||Windows a respins comanda.
+Панель виджетов доступна в Windows 11.|||The Widgets panel requires Windows 11.|||Panoul de widgeturi este disponibil în Windows 11.
+Команда передана Windows.|||Command sent to Windows.|||Comanda a fost trimisă către Windows.
+Закрыть окно другой программы?|||Close the other app's window?|||Închizi fereastra celeilalte aplicații?
+Звук выключен.|||Sound muted.|||Sunetul este oprit.
+Это действие поддерживается только на Windows|||This action is supported on Windows only.|||Această acțiune este disponibilă doar pe Windows.
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.

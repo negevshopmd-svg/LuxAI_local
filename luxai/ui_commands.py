@@ -63,6 +63,8 @@ from luxai.action_catalog import CATALOG
 from luxai.ui_command_editor import CommandEditor
 from luxai.ui_command_menu import CommandContextMenu
 from luxai.command_transfer import export_payload, import_payload, is_agent_command
+from luxai.default_commands import WINDOWS_PRESET_GROUPS
+from luxai.default_windows_commands import WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESETS
 from luxai.ui_command_tree import CommandTreeWidget
 
 
@@ -403,7 +405,7 @@ class CommandsPage(QWidget):
         groups = defaultdict(list)
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
-        order = ["Управление Windows", "Управление Google Chrome",
+        order = [WINDOWS_GROUP, "Управление Google Chrome",
                  "Управление YouTube", "Управление Telegram",
                  "Управление Spotify", "Управление Word",
                  "Управление Yandex Music", "Другие приложения", "Игры Steam"]
@@ -416,8 +418,11 @@ class CommandsPage(QWidget):
             from luxai.app_icons import GROUP_KEYS
             set_item_app_icon(category, GROUP_KEYS.get(name, "other"), widget=self.tree, column=0)
             root.addChild(category)
-            for entry in groups[name]:
-                self._add_entry(category, entry)
+            if name == WINDOWS_GROUP:
+                self._add_windows_groups(category, groups[name], expanded)
+            else:
+                for entry in groups[name]:
+                    self._add_entry(category, entry)
             category.setExpanded(expanded.get("default:" + name, False))
             self._attach_group_power(category, [item["id"] for item in groups[name]])
         root.setExpanded(expanded.get("defaults", True))
@@ -515,13 +520,31 @@ class CommandsPage(QWidget):
         for index in range(self.tree.topLevelItemCount()):
             yield from visit(self.tree.topLevelItem(index))
 
+    def _add_windows_groups(self, category, entries, expanded):
+        groups = defaultdict(list)
+        for entry in entries:
+            groups[WINDOWS_PRESET_GROUPS.get(entry["id"], WINDOWS_EXTRA_GROUP)].append(entry)
+        for name in [title for title, _ in WINDOWS_PRESETS] + [WINDOWS_EXTRA_GROUP]:
+            members = groups[name]
+            if not members:
+                continue
+            key = f"default:{WINDOWS_GROUP}/{name}"
+            folder = QTreeWidgetItem([tr(name, self.interface_language), "", "", ""])
+            self._set_group_data(folder, key, name, members)
+            set_item_app_icon(folder, "folder", widget=self.tree, column=0)
+            category.addChild(folder)
+            for entry in members:
+                self._add_entry(folder, entry)
+            folder.setExpanded(expanded.get(key, False))
+            self._attach_group_power(folder, [entry["id"] for entry in members])
+
     @staticmethod
     def _default_group(entry):
         category = entry.get("category")
         if category == "Discord" or (category == "Приложения" and entry.get("target") == "discord"):
             return DISCORD_GROUP
         if category in ("Windows", "Файлы"):
-            return "Управление Windows"
+            return WINDOWS_GROUP
         if category == "Приложения":
             return {
                 "chrome": "Управление Google Chrome",

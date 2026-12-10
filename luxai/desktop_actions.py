@@ -502,7 +502,7 @@ _KEYBOARD_MOUSE_ACTIONS = {
 }
 
 
-def execute_desktop_step(raw: dict) -> str:
+def execute_desktop_step(raw: dict, *, preferred_hwnd=0, approved_window=None) -> str:
     """Execute one saved, validated local action after confirmation.
 
     CMD, PowerShell and file launching are not available to cloud plan schemas.
@@ -510,6 +510,9 @@ def execute_desktop_step(raw: dict) -> str:
     """
     step = validate_step(raw)
     action, target = step["action"], step["target"]
+    if action == "windows_shortcut":
+        from luxai.windows_shortcuts import perform
+        return perform(target, preferred_hwnd, approved_window=approved_window)
     handler = _GENERAL_ACTIONS.get(action)
     if handler is not None:
         return handler(action, target)

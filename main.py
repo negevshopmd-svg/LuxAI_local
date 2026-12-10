@@ -3424,6 +3424,12 @@ class MainWindow(QMainWindow):
             return True
         protected_workflow = bool(is_discord_message_request(text) or detect_research_dm_request(text)
                                   or detect_discord_screen_review(text) or looks_like_discord_screen_review(text))
+        if saved and saved.get("builtin") and not protected_workflow:
+            from luxai.command_registry import phrase_matches
+            from luxai.default_commands import WINDOWS_PRESET_GROUPS
+            if saved.get("id") in WINDOWS_PRESET_GROUPS and saved.get("steps") and phrase_matches(saved, text, prefix):
+                self._execute_registered(text, saved)
+                return True
         ctx.update(saved=saved, feedback=feedback, protected_workflow=protected_workflow,
                    manual_saved=saved is not None and not saved.get("builtin", False)
                    and not saved.get("learned", False))
@@ -4064,10 +4070,34 @@ class MainWindow(QMainWindow):
         # Schedule instead of recursion so UI remains responsive.
         self._schedule_macro_step(0, ctx)
 
+    def _run_windows_shortcut(self, step, ctx):
+        from luxai.windows_shortcuts import external_target
+        preferred = int(getattr(self, "_last_external_hwnd", 0) or 0)
+        approved = None
+        if step["target"] == "close":
+            try:
+                approved = external_target(preferred)
+            except OSError as exc:
+                ctx["messages"].append(tr(str(exc)))
+                self._finish_visual_macro()
+                return
+            if not self.confirm_action("⚠ " + tr("Закрыть окно другой программы?")):
+                ctx["messages"].append(tr("Команда отменена."))
+                self._finish_visual_macro()
+                return
+        threading.Thread(
+            target=self._macro_worker, args=(step, ctx["index"]),
+            kwargs={"context": ctx, "windows_target": (preferred, approved)},
+            daemon=True, name="JarvisWindowsShortcut",
+        ).start()
+
     _PAUSES = {"wait_minutes": (60000, "мин"), "wait_seconds": (1000, "сек"), "wait_ms": (1, "мс")}
 
     def _macro_flow_step(self, step, ctx):
-        """Pauses and «Run command»: steps that only change when or what runs next. True when handled."""
+        """Handle steps before the standard macro executor. True when dispatched."""
+        if step["action"] == "windows_shortcut":
+            MainWindow._run_windows_shortcut(self, step, ctx)
+            return True
         if step["action"] in MainWindow._PAUSES:
             count = int(step["target"])
             factor, unit = MainWindow._PAUSES[step["action"]]
@@ -4459,17 +4489,23 @@ class MainWindow(QMainWindow):
             return
         self._schedule_macro_step(0, ctx)
 
-    def _macro_worker(self, step, index, context=None):
+    def _macro_worker(self, step, index, context=None, *, windows_target=None):
         context = context or getattr(self, "_macro_context", None)
         if self._closed or context is None or self._macro_context is not context:
             return
         from luxai.desktop_actions import execute_desktop_step
         try:
-            output = execute_desktop_step(step)
+            if windows_target is None:
+                output = execute_desktop_step(step)
+            else:
+                preferred, approved = windows_target
+                output = execute_desktop_step(step, preferred_hwnd=preferred, approved_window=approved)
             ok = True
         except Exception as exc:
             output = str(exc)
             ok = False
+        if windows_target is not None:
+            output = tr(output, reply_language(self.cfg, context["text"]))
         if not self._closed and self._macro_context is context:
             try:
                 self.macro_step_ready.emit(index, ok, output, context)

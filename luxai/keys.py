@@ -13,7 +13,8 @@ import time
 _VK = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B, "enter": 0x0D, "esc": 0x1B, "tab": 0x09,
        "insert": 0x2D, "delete": 0x2E, "home": 0x24, "end": 0x23, "left": 0x25, "up": 0x26, "right": 0x27,
        "down": 0x28, "backspace": 0x08, "space": 0x20, "pageup": 0x21, "pagedown": 0x22,
-       "oem_comma": 0xBC, "oem_quote": 0xDE}
+       "oem_comma": 0xBC, "oem_quote": 0xDE, "period": 0xBE,
+       "numpad_add": 0x6B, "print_screen": 0x2C}
 KEYUP = 0x0002
 
 
@@ -28,12 +29,15 @@ def vk_code(name: str) -> int:
     raise ValueError(f"unknown key {name}")
 
 
-def release_modifiers() -> None:
+def release_modifiers(*, include_ctrl=False) -> None:
     """Lift modifiers the user may still hold after a global shortcut."""
     if sys.platform != "win32":
         return
     user32 = ctypes.windll.user32
-    for code in (0x12, 0xA4, 0xA5, 0x10, 0xA0, 0xA1, 0x5B, 0x5C):
+    modifiers = (0x12, 0xA4, 0xA5, 0x10, 0xA0, 0xA1, 0x5B, 0x5C)
+    if include_ctrl:
+        modifiers += (0x11, 0xA2, 0xA3)
+    for code in modifiers:
         if user32.GetAsyncKeyState(code) & 0x8000:
             user32.keybd_event(code, 0, KEYUP, 0)
 

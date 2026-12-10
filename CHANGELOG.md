@@ -1,3 +1,15 @@
+## 0.4.5v — Windows commands in the library (2026-12-10)
+
+- Manage Windows now includes 47 presets across six folders: windows and virtual desktops, launch and search,
+  keyboard and input, screenshots and clipboard, sound and display, and power. The existing Jarvis tools live in
+  their own folder. Presets work from the library and have Romanian, Russian and English voice/chat phrases.
+- Editing shortcuts target a verified external window. Closing a window uses Jarvis' existing permission policy
+  and checks the approved window again. Power commands reuse the existing local executors and permission rules.
+- On Windows 10, notifications and quick settings both open Action Center. The Widgets panel requires Windows 11.
+- Tests: test_windows_presets_045v.py covers grouping, localized phrases, validation, focus changes, permission
+  handling and Windows 10/11 routing. Not tested live: sending the shortcuts to the real desktop, taking
+  screenshots, or locking, suspending, restarting and shutting down the PC.
+
 ## 0.4.5u — «BETA» on the version's line (2026-12-10)
 
 Reported (crop): «BETA» sat higher than «0.4.5t». The two labels had different fonts and heights — «BETA» the

@@ -196,6 +196,8 @@ def checked_command(raw, builtin=False):
     target = raw.get("target", "")
     location = raw.get("location", "desktop")
     raw_steps = raw.get("steps")
+    if action == "windows_shortcut" and not raw_steps:
+        raw_steps = [{"action": action, "target": target}]
     validated_steps = []
     if raw_steps:
         if not isinstance(raw_steps, list) or not raw_steps:
@@ -259,7 +261,8 @@ def checked_command(raw, builtin=False):
             raise ValueError("Invalid Steam game title")
     if action in ("create_file", "create_folder"):
         target = safe_name(target, is_folder=action == "create_folder")
-    if action not in ("create_file", "create_folder", "open_app", "launch_game", "steam_verified", "discord_key"):
+    if action not in ("create_file", "create_folder", "open_app", "launch_game",
+                      "steam_verified", "discord_key", "windows_shortcut"):
         target = ""
     if location not in ALLOWED_LOCATIONS:
         raise ValueError("Invalid destination")

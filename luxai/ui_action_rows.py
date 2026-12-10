@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from luxai.action_catalog import CATALOG, HOTKEYS, SINGLE_KEYS, validate_step
 from luxai.command_registry import APP_TARGETS
+from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
 from luxai.file_actions import ALLOWED_LOCATIONS
 from luxai.icons import set_button_icon, set_label_icon
 from luxai.steam_games import GAMES
@@ -37,7 +38,7 @@ def default_target(action: str) -> str:
         return str(SPIN_FIELDS[action][2])
     defaults = {
         "open_app": APP_TARGETS[0], "launch_game": next(iter(GAMES), ""), "press_key": "enter",
-        "hotkey": "ctrl+c", "app_volume": f"{APP_TARGETS[0]}:80", "sleep_timer": "30||pause",
+        "windows_shortcut": "switch_window", "hotkey": "ctrl+c", "app_volume": f"{APP_TARGETS[0]}:80", "sleep_timer": "30||pause",
         "ui_wait_text": "||30", "ui_wait_gone": "||30",
     }
     return defaults.get(action, "")
@@ -135,7 +136,7 @@ class StepRow(QFrame):
     def _build(self, action):
         target = str(self.step.get("target", ""))
         builders = (
-            (("open_app", "launch_game", "press_key", "hotkey", "run_command"), self._combo_field),
+            (("open_app", "launch_game", "press_key", "hotkey", "windows_shortcut", "run_command"), self._combo_field),
             (("app_volume",), self._app_volume),
             (("sleep_timer",), self._sleep_timer),
             (("create_file", "create_folder", "open_user_file", "list_files"), self._file_name),
@@ -222,6 +223,8 @@ class StepRow(QFrame):
             items = [(key.upper(), key) for key in sorted(SINGLE_KEYS)]
         elif action == "hotkey":
             items = [(key.upper(), key) for key in HOTKEYS]
+        elif action == "windows_shortcut":
+            items = [(title, key) for key, title in WINDOWS_SHORTCUT_LABELS.items()]
         else:  # run_command: the other saved commands
             try:
                 from luxai.command_registry import CommandRegistry

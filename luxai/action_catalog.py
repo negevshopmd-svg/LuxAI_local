@@ -36,6 +36,7 @@ _ACTIONS = [
     ("run_powershell", "Запуск", "Выполнить команду PowerShell", "Запускает вашу команду или скрипт PowerShell", True),
     # Клавиши
     ("type_text", "Клавиши", "Ввести текст", "Печатает текст в активном окне", True),
+    ("windows_shortcut", "Система", "Команда Windows", "Выполняет выбранную встроенную команду Windows", True),
     ("hotkey", "Клавиши", "Нажать клавишу или сочетание", "Например Ctrl+C, Alt+Tab или Ctrl+Shift+Esc", True),
     ("press_enter", "Клавиши", "Нажать Enter", "Подтверждает ввод в активном окне", True),
     ("save_document", "Клавиши", "Сохранить (Ctrl+S)", "Сохраняет документ в активном окне", True),
@@ -409,6 +410,13 @@ def _v_hotkey(target, raw):
     return target, None
 
 
+def _v_windows_shortcut(target, raw):
+    from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
+    if not isinstance(target, str) or target not in WINDOWS_SHORTCUT_LABELS:
+        raise ValueError("Неизвестная команда Windows.")
+    return target, None
+
+
 def _v_research_dm(target, raw):
     from luxai.discord_research import validate_research_dm_target
     topic, username = validate_research_dm_target(target)
@@ -562,6 +570,7 @@ _VALIDATORS = {
     "mouse_hold": _v_hold, "mouse_right_hold": _v_hold, "wait_minutes": _v_wait_minutes,
     "wait_seconds": _v_wait_seconds, "mouse_scroll": _v_scroll, "open_first_result": _v_first_result,
     "key_sequence": _v_key_sequence, "press_key": _v_press_key, "hotkey": _v_hotkey,
+    "windows_shortcut": _v_windows_shortcut,
     "discord_research_dm": _v_research_dm, "visual_click": _v_visual_click, "mouse_move": _v_mouse_move,
 }
 
@@ -590,6 +599,9 @@ def validate_step(raw):
 
 def describe_step(step: dict) -> str:
     title = CATALOG[step["action"]]["title"]
+    if step["action"] == "windows_shortcut":
+        from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
+        return WINDOWS_SHORTCUT_LABELS[step["target"]]
     if step["action"] == "key_sequence":
         return title + ": " + " → ".join(step["target"].upper().split(","))
     if step.get("target"):

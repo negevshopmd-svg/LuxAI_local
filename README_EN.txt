@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5u — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5v — UPDATE 2026-12-10
+
+0.4.5v: Commands → Manage Windows now has 47 presets in six folders, with Russian, Romanian and English phrases.
 
 0.4.5u: «BETA» now sits on the same line as the version, not higher.
 

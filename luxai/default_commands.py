@@ -5,6 +5,8 @@ in .luxai_data/commands.json and are never overwritten by an update.
 """
 import re
 
+from luxai.default_windows_commands import WINDOWS_LEGACY_GROUPS, WINDOWS_PRESETS
+
 def _built_in(category, title, action, target="", phrases=(), location="desktop"):
     return {
         "id": "built_" + re.sub(r"[^a-z0-9]+", "_", action + "_" + target + "_" + category.lower()).strip("_"),
@@ -49,9 +51,11 @@ BUILTINS = [
     )),
     _built_in("Windows", "Проводник", "open_app", "explorer", (
         "открой проводник", "запусти проводник", "open file explorer",
+        "виндовс проводник", "deschide Explorer",
     )),
     _built_in("Windows", "Свернуть окна", "minimize_windows", phrases=(
         "сверни все окна", "свернуть все окна", "minimize all windows",
+        "arată desktopul", "minimizează toate ferestrele",
     )),
     _built_in("Windows", "Время", "time", phrases=(
         "сколько время", "сколько времени", "который час",
@@ -89,6 +93,24 @@ BUILTINS = [
         "list desktop files",
     )),
 ]
+
+
+def _windows_defaults():
+    groups = dict(WINDOWS_LEGACY_GROUPS)
+    for group, presets in WINDOWS_PRESETS:
+        for key, title, phrases in presets:
+            action, separator, target = key.partition(":")
+            if not separator:
+                action, target = "windows_shortcut", key
+            entry = _built_in("Windows", title, action, target, phrases)
+            entry["steps"] = [{"action": action, "target": target}]
+            entry["optional_words"] = ["Windows", "виндовс", "винда"]
+            groups[entry["id"]] = group
+            BUILTINS.append(entry)
+    return groups
+
+
+WINDOWS_PRESET_GROUPS = _windows_defaults()
 
 
 # Discord without the cloud (0.4.2o): its account-bar buttons and its own shortcuts.
