@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5r — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5s — UPDATE 2026-12-10
+
+0.4.5s: The open sidebar shows «BETA» beside the version — until version 1.0.0.
 
 0.4.5r: «What's new» opens inside Jarvis (Settings → What's new): one card per version, like
 news in Steam, in the interface language.

@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from PySide6.QtCore import QPoint, QRect
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
@@ -28,7 +29,8 @@ class SidebarVersionTests(unittest.TestCase):
         expected = VERSION_FILE.read_text(encoding="utf-8-sig").strip()
         self.assertEqual(sidebar.version_label.text(), expected)
         layout = sidebar.layout()
-        self.assertEqual(layout.indexOf(sidebar.version_label), layout.indexOf(sidebar.collapse) + 1)
+        self.assertEqual(layout.indexOf(sidebar.version_row), layout.indexOf(sidebar.collapse) + 1)
+        self.assertIs(sidebar.version_label.parentWidget(), sidebar.version_row)  # beside the «BETA» chip
         for language in ("ro", "en", "ru"):
             sidebar.set_language(language)
             translate_widgets(sidebar, language)
@@ -46,11 +48,13 @@ class SidebarVersionTests(unittest.TestCase):
                 self.app.processEvents()
                 label = sidebar.version_label
                 self.assertTrue(label.isVisible())
-                self.assertGreater(label.geometry().top(), sidebar.collapse.geometry().bottom())
+                # 0.4.5s: the label sits in a row with the «BETA» chip: measure it in the sidebar's coordinates
+                placed = QRect(label.mapTo(sidebar, QPoint(0, 0)), label.size())
+                self.assertGreater(placed.top(), sidebar.collapse.geometry().bottom())
                 self.assertGreaterEqual(label.contentsRect().width(),
                                         label.fontMetrics().horizontalAdvance(label.text()))
                 self.assertGreaterEqual(label.contentsRect().height(), label.fontMetrics().height())
-                self.assertTrue(sidebar.rect().contains(label.geometry()))
+                self.assertTrue(sidebar.rect().contains(placed))
 
     def test_version_file_errors_do_not_prevent_sidebar_creation(self):
         with tempfile.TemporaryDirectory() as directory:

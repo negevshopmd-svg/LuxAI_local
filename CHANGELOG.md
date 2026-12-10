@@ -1,3 +1,11 @@
+## 0.4.5s — «BETA» beside the version until 1.0.0 (2026-12-10)
+
+Reported: in the open sidebar, show that Jarvis is a beta to the left of the version, until it reaches 1.x.x.
+- `ui_sidebar.is_beta()`: a version below 1.0.0 is a beta. The open sidebar shows an accent «BETA» chip to the
+  left of the number (both centred on one row); the narrow rail keeps only the number, and the version's
+  tooltip says «(Beta)». From 1.0.0 the chip is gone by itself.
+Tests: `tests/test_sidebar_beta_045s.py` (+ `test_sidebar_version` measures the label in sidebar coordinates).
+
 ## 0.4.5r — «Что нового» inside Jarvis, like a game's news in Steam (2026-12-10)
 
 Reported (with Steam news screenshots): «Что нового» opened the changelog on GitHub; it should be a page in

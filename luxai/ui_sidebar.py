@@ -23,6 +23,13 @@ def application_version() -> str:
         return "—"
 
 
+def is_beta(version: str) -> bool:
+    """Before 1.0.0 Jarvis is a beta (0.4.5r → True, 1.0.0 → False, «—» → False)."""
+    import re
+    match = re.match(r"v?(\d+)\.", str(version).strip())
+    return bool(match) and int(match.group(1)) < 1
+
+
 class BrandMark(QWidget):
     """The same scalable Jarvis mark used by the window and system tray."""
 
@@ -151,15 +158,34 @@ class NavigationSidebar(QFrame):
         column.addWidget(self.collapse)
 
         version = application_version()
+        beta = is_beta(version)
         self.version_label = VersionLabel(version)
         self.version_label.setObjectName("SidebarVersion")
         self.version_label.setTextFormat(Qt.TextFormat.PlainText)
         self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.version_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.version_label.setMinimumHeight(16)
-        self.version_label.setToolTip(f"Jarvis {version}")
-        self.version_label.setAccessibleName(f"Jarvis {version}")
-        column.addWidget(self.version_label)
+        name = f"Jarvis {version}" + (" (Beta)" if beta else "")
+        self.version_label.setToolTip(name)
+        self.version_label.setAccessibleName(name)
+        # 0.4.5s: «BETA» to the left of the number while the version is below 1.0.0 (open sidebar only)
+        self.version_row = QWidget()
+        self.version_row.setObjectName("SidebarVersionRow")
+        row = QHBoxLayout(self.version_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.beta_label = QLabel("BETA")
+        self.beta_label.setObjectName("SidebarBeta")
+        self.beta_label.setProperty("i18n_skip", True)
+        self.beta_label.setToolTip(name)
+        self.beta_label.setVisible(beta)
+        self._beta = beta
+        row.addStretch(1)
+        row.addWidget(self.beta_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addStretch(1)
+        self.version_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        column.addWidget(self.version_row)
 
     def set_active(self, index):
         for i, button in enumerate(self.nav_buttons):
@@ -181,6 +207,7 @@ class NavigationSidebar(QFrame):
         margin = 10 if self._collapsed else 14
         self.layout().setContentsMargins(margin, 18, margin, 18)
         self.brand_text.setVisible(not self._collapsed)
+        self.beta_label.setVisible(self._beta and not self._collapsed)  # no room in the narrow rail
         self.set_language(self._language)
 
     def toggle_collapsed(self):

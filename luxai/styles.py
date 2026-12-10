@@ -488,6 +488,19 @@ QLabel#SidebarVersion {
     font-weight: 400;
     padding: 0;
 }
+QWidget#SidebarVersionRow {
+    background: transparent;
+}
+QLabel#SidebarBeta {
+    /* 0.4.5s: Jarvis is a beta until 1.0.0 */
+    color: $accent;
+    background: transparent;
+    border: 1px solid $accent;
+    border-radius: 6px;
+    padding: 0 5px;
+    font-size: 9px;
+    font-weight: 700;
+}
 QPushButton#Nav {
     background: transparent;
     border: none;

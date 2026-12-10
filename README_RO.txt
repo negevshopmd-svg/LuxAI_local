@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5r — ACTUALIZARE 2026-12-10
+LUXAI LOCAL 0.4.5s — ACTUALIZARE 2026-12-10
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5s: În bara laterală deschisă, lângă versiune scrie «BETA» — până la versiunea 1.0.0.
 
 0.4.5r: «Noutăți» se deschide acum în Jarvis (Setări → Noutăți): câte un card pentru fiecare
 versiune, ca știrile din Steam, în limba interfeței.
