@@ -1,5 +1,8 @@
-LUXAI LOCAL 0.4.5q — ACTUALIZARE 2026-12-08
+LUXAI LOCAL 0.4.5r — ACTUALIZARE 2026-12-10
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5r: «Noutăți» se deschide acum în Jarvis (Setări → Noutăți): câte un card pentru fiecare
+versiune, ca știrile din Steam, în limba interfeței.
 
 0.4.5q: Insula arată din nou video-ul pus pe pauză: titlul diferit venea de la YouTube (același video
 are alt titlu în player decât pe pagină), nu de la alt tab.

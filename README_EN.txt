@@ -1,4 +1,7 @@
-LUXAI LOCAL (JARVIS) 0.4.5q — UPDATE 2026-12-08
+LUXAI LOCAL (JARVIS) 0.4.5r — UPDATE 2026-12-10
+
+0.4.5r: «What's new» opens inside Jarvis (Settings → What's new): one card per version, like
+news in Steam, in the interface language.
 
 0.4.5q: The island shows a paused video again: the other title came from YouTube itself (the same video
 has one title in its player and another on the page), not from another tab.

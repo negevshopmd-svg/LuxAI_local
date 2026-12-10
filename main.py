@@ -867,6 +867,8 @@ class MainWindow(QMainWindow):
             self.commands_page.editor_back()
         elif current is getattr(self, "extensions_page", None):
             self.extensions_page.go_back()
+        elif current is getattr(self, "settings_panel", None):
+            self.settings_panel.go_back()
 
     def _update_commands_header(self):
         """«‹ Jarvis | Команды | Новая команда» while a command is being edited."""
@@ -875,6 +877,15 @@ class MainWindow(QMainWindow):
         title = self.commands_page.editor_title()
         self.header_title.setText("Jarvis   |   " + tr("Команды") + (f"   |   {title}" if title else ""))
         if hasattr(self.window_header, "set_back_visible"):
+            self.window_header.set_back_visible(bool(title))
+
+    def _update_settings_header(self):
+        """«‹ Jarvis | Настройки | Что нового» while that page is open (0.4.5r)."""
+        if not hasattr(self, "settings_panel") or self.pages.currentWidget() is not self.settings_panel:
+            return
+        title = self.settings_panel.current_title()
+        self.header_title.setText("Jarvis   |   " + tr("Настройки") + (f"   |   {title}" if title else ""))
+        if hasattr(self, "window_header") and hasattr(self.window_header, "set_back_visible"):
             self.window_header.set_back_visible(bool(title))
 
     def _update_extensions_header(self):
@@ -1312,6 +1323,7 @@ class MainWindow(QMainWindow):
         self.settings_panel.restart_microphone.clicked.connect(self.restart_microphone)
         self.settings_panel.export_diagnostics.clicked.connect(self.export_diagnostics)
         self.settings_panel.updates.quit_requested.connect(self.quit_from_tray)
+        self.settings_panel.title_changed.connect(lambda _title: self._update_settings_header())
 
     def apply_ui_language(self):
         """Change UI language in-place without touching the voice/Whisper language."""
@@ -1353,6 +1365,8 @@ class MainWindow(QMainWindow):
         self.header_title.setText("Jarvis   |   " + tr(titles[index]))
         if index == 5:
             self._update_extensions_header()
+        elif index == 4 and hasattr(self, "settings_panel"):
+            self._update_settings_header()
         elif index == 1 and hasattr(self, "_update_commands_header"):
             self._update_commands_header()
         elif hasattr(self.window_header, "set_back_visible"):

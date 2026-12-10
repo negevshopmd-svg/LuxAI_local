@@ -405,6 +405,62 @@ QPushButton#FullAccessConfirm {
 QPushButton#FullAccessConfirm:hover {
     border-color: $permdangertext;
 }
+QWidget#WhatsNewView, QWidget#NewsContent, QScrollArea#NewsScroll, QStackedWidget#SettingsViews,
+QWidget#SettingsMainView {
+    background: transparent;
+}
+QScrollArea#NewsScroll > QWidget#qt_scrollarea_viewport {
+    background: transparent;
+}
+QFrame#NewsCard {
+    /* 0.4.5r: «Что нового» — one card per version, like a game's news in Steam */
+    background: $surface;
+    border: 1px solid $border;
+    border-radius: 14px;
+}
+QLabel#NewsKind {
+    color: $accent;
+    font-size: 11px;
+    font-weight: 700;
+    background: transparent;
+}
+QLabel#NewsMeta, QLabel#NewsDate, QLabel#NewsVersion {
+    color: $muted;
+    font-size: 11px;
+    background: transparent;
+}
+QLabel#NewsMeta {
+    font-weight: 600;
+}
+QLabel#NewsInstalled {
+    color: $accent;
+    background: $selection;
+    border: 1px solid $accent;
+    border-radius: 8px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QLabel#NewsTitle {
+    color: $text;
+    font-size: 21px;
+    font-weight: 700;
+    background: transparent;
+}
+QLabel#NewsBody {
+    color: $navtext;
+    font-size: 14px;
+    background: transparent;
+}
+QPushButton#NewsMore {
+    background: $control;
+    border: 1px solid $border;
+    border-radius: 18px;
+    padding: 9px 22px;
+}
+QPushButton#NewsMore:hover {
+    background: $hover;
+}
 QPushButton#MessageConfirm {
     /* 0.4.5n: message cards look like «Full access»; their «yes» button is the accent pill */
     background: $accent;

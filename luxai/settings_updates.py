@@ -120,6 +120,7 @@ def launch_updater_after_exit() -> None:
 class SettingsUpdates(QWidget):
     preferences_changed = Signal()
     quit_requested = Signal()
+    whats_new_requested = Signal()  # 0.4.5r: «Что нового» opens inside Jarvis, not on GitHub
     _check_finished = Signal(object, str)
 
     def __init__(self, config, parent=None):
@@ -139,8 +140,8 @@ class SettingsUpdates(QWidget):
         self.version_label.setTextFormat(Qt.TextFormat.PlainText)
         self.version_label.setProperty("i18n_skip", True)
         self.whats_new = QPushButton("Что нового")
-        set_button_icon(self.whats_new, "external-link")
-        self.whats_new.clicked.connect(lambda: webbrowser.open(CHANGELOG_URL))
+        set_button_icon(self.whats_new, "sparkles")
+        self.whats_new.clicked.connect(self.whats_new_requested.emit)
         body.addWidget(PreferenceRow("Установленная версия", "", self.version_label))
         links = QHBoxLayout()
         links.addStretch()

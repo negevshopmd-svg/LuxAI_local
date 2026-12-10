@@ -1123,6 +1123,13 @@ X Y, например 100 200|||X Y, e.g. 100 200|||X Y, de ex. 100 200
 Повторить|||Retry|||Reîncearcă
 Прервать|||Abort|||Întrerupe
 Пропустить|||Skip|||Sari peste
+Крупное обновление|||Major update|||Actualizare majoră
+Исправления и улучшения|||Fixes and improvements|||Corecturi și îmbunătățiri
+Опубликовано|||Published|||Publicat
+Ваша версия|||Your version|||Versiunea ta
+Изменения Jarvis по версиям, самые новые сверху.|||Jarvis changes by version, the newest first.|||Schimbările Jarvis pe versiuni, cele mai noi primele.
+Показать более ранние|||Show earlier ones|||Arată mai vechi
+Список изменений не найден.|||The list of changes was not found.|||Lista de schimbări nu a fost găsită.
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.

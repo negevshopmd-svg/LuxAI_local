@@ -1,3 +1,21 @@
+## 0.4.5r — «Что нового» inside Jarvis, like a game's news in Steam (2026-12-10)
+
+Reported (with Steam news screenshots): «Что нового» opened the changelog on GitHub; it should be a page in
+Jarvis — Jarvis | Настройки | Что нового — in all three languages, roughly like Steam's news, without likes,
+dislikes, comments or sharing.
+- `luxai/ui_whats_new.py`: one card per version, newest first: «КРУПНОЕ ОБНОВЛЕНИЕ» or «ИСПРАВЛЕНИЯ И
+  УЛУЧШЕНИЯ», «ОПУБЛИКОВАНО чт, 10 декабря», a title (the note's first short clause, else «Jarvis 0.4.5q»),
+  the text; the installed version is marked «Ваша версия». 20 cards at a time («Показать более ранние»).
+- `luxai/whats_new.py`: the notes come from the installation's README_RU / README_EN / README_RO.txt (one
+  «0.4.5q: …» paragraph per version, in the interface language); nothing is downloaded. When each version came
+  out and whether it was a feature (big) or a fix comes from the git history, written to
+  `luxai/assets/release_dates.json` by `tests/build_runtime_manifest.py` at every release (older versions from
+  the CHANGELOG headings; the version being released gets today).
+- Settings has pages now (a stack): the header shows «‹ Jarvis | Настройки | Что нового» and its back arrow
+  returns to the settings.
+Not tested live: the page inside the user's Jarvis (rendered with the user's colours and font in ru/en/ro).
+Tests: `tests/test_whats_new_045r.py`.
+
 ## 0.4.5q — undo 0.4.5p: it was the same video with two titles (2026-12-08)
 
 Reported back (screenshot): there was no other tab. The island's «Мафия в Реальной Жизни!…» was the video on

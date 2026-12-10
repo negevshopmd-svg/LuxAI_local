@@ -12,7 +12,7 @@ from luxai.secure_keys import has_api_key, clear_api_key, key_storage_status
 from luxai.api_providers import PROVIDERS
 from luxai.fish_tts import DEFAULT_FISH_VOICE, normalize_voice_id
 
-from PySide6.QtCore import QEvent, Qt, QTimer, QSignalBlocker
+from PySide6.QtCore import QEvent, Qt, QTimer, QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QProgressBar, QScrollArea, QSlider, QSizePolicy, QSpinBox, QVBoxLayout, QWidget, QMessageBox, QDialog,
@@ -32,6 +32,7 @@ from luxai.ui_preferences import (
 
 
 class SettingsPanel(QWidget):
+    title_changed = Signal(str)  # 0.4.5r: «Что нового» while that page is open, else ""
     SECTION_ICONS = ("mic", "volume-2", "list-checks", "palette", "bot", "audio-lines", "monitor", "download")
     SECTIONS = (
         ("Голосовой ввод", "Микрофон, распознавание и обращение"),
@@ -55,7 +56,18 @@ class SettingsPanel(QWidget):
         self.sections = []
         self.section_buttons = []
 
-        root = QHBoxLayout(self)
+        # 0.4.5r: the settings, or a page inside them («Что нового») — one at a time
+        from PySide6.QtWidgets import QStackedWidget
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.views = QStackedWidget()
+        self.views.setObjectName("SettingsViews")
+        outer.addWidget(self.views)
+        self.main_view = QWidget()
+        self.main_view.setObjectName("SettingsMainView")
+        self.views.addWidget(self.main_view)
+        self.whats_new_view = None
+        root = QHBoxLayout(self.main_view)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(18)
 
@@ -852,7 +864,31 @@ class SettingsPanel(QWidget):
         from luxai.settings_updates import SettingsUpdates
         panel = self._section("Обновления", "Версия программы и новые выпуски.")
         self.updates = SettingsUpdates(self.cfg, self)
+        self.updates.whats_new_requested.connect(self.open_whats_new)
         panel.addWidget(self.updates)
+
+    # ---- Jarvis | Настройки | Что нового (0.4.5r) ----
+
+    def open_whats_new(self):
+        from luxai.ui_whats_new import WhatsNewView
+        if self.whats_new_view is None:
+            self.whats_new_view = WhatsNewView(self)
+            self.views.addWidget(self.whats_new_view)
+        self.flush_auto_save()
+        self.whats_new_view.load(get_ui_language())
+        self.views.setCurrentWidget(self.whats_new_view)
+        self.title_changed.emit(self.current_title())
+
+    def current_title(self) -> str:
+        if self.whats_new_view is not None and self.views.currentWidget() is self.whats_new_view:
+            return tr("Что нового")
+        return ""
+
+    def go_back(self):
+        """The header's back arrow: from «Что нового» back to the settings."""
+        if self.views.currentWidget() is not self.main_view:
+            self.views.setCurrentWidget(self.main_view)
+            self.title_changed.emit("")
 
     def set_theme(self, theme, accent, background=None):
         for control in self.findChildren(ToggleSwitch) + self.findChildren(ColorSwatch):

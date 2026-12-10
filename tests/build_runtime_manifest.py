@@ -71,6 +71,9 @@ def main():
     target = ROOT / updater.CLEANUP_MANIFEST
     target.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Recorded {len(hashes)} source-only paths in {target.name}.")
+    # 0.4.5r: «Что нового» in Settings shows when each version came out — kept from the git history here
+    from luxai.whats_new import write_dates
+    print(f"Recorded the release dates of {write_dates(ROOT)} versions for «Что нового».")
 
 
 if __name__ == "__main__":
