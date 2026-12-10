@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5v — ACTUALIZARE 2026-12-10
+LUXAI LOCAL 0.4.5w — ACTUALIZARE 2026-12-10
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5w: Arborele din Comenzi are linii discrete între foldere, rânduri evidențiate cu colțuri rotunjite și două săgeți duble pentru toate ramurile.
 
 0.4.5v: În Comenzi → Control Windows găsești 47 de presetări în șase categorii, cu fraze în română, rusă și engleză.
 

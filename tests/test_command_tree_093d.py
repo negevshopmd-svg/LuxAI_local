@@ -37,8 +37,7 @@ class CommandTree093dTests(unittest.TestCase):
         tree.setStyleSheet(f"""
             QTreeWidget {{background:{colors['surface']}; color:{colors['text']}; border:0;}}
             QTreeWidget::item {{height:34px;}}
-            QTreeWidget::item:selected {{background:{colors['selection']};}}
-            QTreeWidget::item:hover {{background:{colors['hover']};}}
+            QTreeWidget::item:selected, QTreeWidget::item:hover {{background:transparent;}}
             QTreeWidget::branch {{background:#00ff00;}}
         """)
         root = QTreeWidgetItem(["Collection"])
@@ -56,12 +55,13 @@ class CommandTree093dTests(unittest.TestCase):
         row = tree.visualItemRect(item)
         image = tree.viewport().grab().toImage()
         self.assertGreater(row.left(), 0)
-        self.assertEqual(image.pixelColor(2, row.center().y()), QColor(background))
+        self.assertEqual(image.pixelColor(row.left() - 4, row.center().y()), QColor(background))
+        self.assertEqual(image.pixelColor(0, row.center().y()), QColor(tree._colors["surface"]))
         for y in range(row.top(), row.bottom() + 1):
             for x in range(row.left()):
                 self.assertNotEqual(image.pixelColor(x, y).name(), "#00ff00")
 
-    def test_selected_nested_and_root_rows_fill_the_entire_indentation(self):
+    def test_selected_rows_highlight_the_disclosure_cell_without_coloring_the_entire_gutter(self):
         for theme in ("dark", "light"):
             with self.subTest(theme=theme):
                 tree, root, folder, _leaf, colors = self.tree(theme)

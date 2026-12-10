@@ -1,3 +1,13 @@
+## 0.4.5w — Command tree guides and expand controls (2026-12-10)
+
+- The Commands library draws subtle vertical guides along expanded folders. Guides end at the last visible
+  child and follow the filtered tree in dark and light themes. Rounded row highlights start at the disclosure
+  cell and leave ancestor guides outside the highlight. Windows subfolders use simple outline icons.
+- The library header has separate outward and inward chevrons for expanding and collapsing the entire tree,
+  with localized names and a visible keyboard focus state.
+- Verified in rendered Qt widgets with Onest and the Jarvis dark and light palettes. Not tested live:
+  navigating the installed, elevated Jarvis with the mouse. Tests: test_command_tree_guides_045w.py.
+
 ## 0.4.5v — Windows commands in the library (2026-12-10)
 
 - Manage Windows now includes 47 presets across six folders: windows and virtual desktops, launch and search,

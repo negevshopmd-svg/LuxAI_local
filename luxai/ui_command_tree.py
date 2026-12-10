@@ -1,7 +1,7 @@
-"""Command-library branch painting independent of the Windows native style."""
+"""Command-library indentation, guides and chevrons in the app palette."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPersistentModelIndex, Qt
+from PySide6.QtCore import QPersistentModelIndex, QRect, QRectF, Qt
 from PySide6.QtGui import QColor, QCursor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QAbstractItemView, QTreeWidget
 
@@ -9,7 +9,7 @@ from luxai.styles import theme_colors
 
 
 class CommandTreeWidget(QTreeWidget):
-    """Paint the indentation gutter as part of each row, with plain chevrons.
+    """Paint the indentation gutter as part of each row, with tree guides.
 
     Native branch primitives may use the OS highlight palette rather than the
     application's item stylesheet. Keep QTreeWidget's expansion/keyboard logic,
@@ -43,16 +43,50 @@ class CommandTreeWidget(QTreeWidget):
             self.viewport().update()
         super().leaveEvent(event)
 
+    def drawRow(self, painter, option, index):
+        row = index.siblingAtColumn(0)
+        if self.selectionModel().isSelected(row):
+            self._draw_row_highlight(painter, option.rect, row, self._colors["selection"])
+        elif self._hovered_index == row:
+            self._draw_row_highlight(painter, option.rect, row, self._colors["hover"])
+        super().drawRow(painter, option, index)
+
+    def _draw_row_highlight(self, painter, row_rect, index, color):
+        # Start at the disclosure cell. Ancestor guides remain on the library surface.
+        rect = QRectF(row_rect).adjusted(2, 3, -3, -3)
+        content = self.visualRect(index)
+        inset = max(0, self.indentation() - 2)
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            rect.setRight(min(rect.right(), content.right() + inset))
+        else:
+            rect.setLeft(max(rect.left(), content.left() - inset))
+        if rect.isEmpty():
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(color))
+        painter.drawRoundedRect(rect, 7, 7)
+        painter.restore()
+
     def drawBranches(self, painter, rect, index):
         """Deliberately avoid the platform's PE_IndicatorBranch primitive."""
         row = index.siblingAtColumn(0)
         selected = self.selectionModel().isSelected(row)
         hovered = self._hovered_index == row
         colors = self._colors
-        background = colors["selection"] if selected else colors["hover"] if hovered else colors["surface"]
         painter.save()
         painter.setClipRect(rect)
-        painter.fillRect(rect, QColor(background))
+        # Qt paints a native selection rectangle through the branch gutter.
+        # Clear that primitive, then repeat only the clipped part of our highlight.
+        painter.fillRect(rect, QColor(colors["surface"]))
+        if selected or hovered:
+            row_rect = QRect(0, rect.y(), self.viewport().width(), rect.height())
+            self._draw_row_highlight(painter, row_rect, row, colors["selection"] if selected else colors["hover"])
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        cell = min(self.indentation(), rect.width())
+        x = rect.left() + (cell - 1) / 2 if rtl else rect.right() - (cell - 1) / 2
+        self._draw_guides(painter, rect, self.itemFromIndex(row), int(x), rtl)
         if self.model().hasChildren(row):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             pen = QPen(QColor(colors["text"] if selected or hovered else colors["muted"]))
@@ -61,9 +95,6 @@ class CommandTreeWidget(QTreeWidget):
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-            cell = min(self.indentation(), rect.width())
-            x = rect.left() + (cell - 1) / 2 if rtl else rect.right() - (cell - 1) / 2
             y = rect.center().y() + 0.5
             path = QPainterPath()
             if self.isExpanded(row):
@@ -77,3 +108,21 @@ class CommandTreeWidget(QTreeWidget):
                 path.lineTo(x - 1.5 * direction, y + 3)
             painter.drawPath(path)
         painter.restore()
+
+    def _draw_guides(self, painter, rect, item, x, rtl):
+        """Continue a parent rail only as far as its last visible child."""
+        guide = QColor(self._colors["muted"])
+        guide.setAlphaF(0.20)
+        step = self.indentation() * (1 if rtl else -1)
+        immediate = True
+        while item is not None and (parent := item.parent()) is not None:
+            x += step
+            if not rect.left() <= x <= rect.right():
+                break
+            following = range(parent.indexOfChild(item) + 1, parent.childCount())
+            continues = any(not parent.child(i).isHidden() for i in following)
+            if immediate or continues:
+                end = rect.bottom() if continues else rect.center().y()
+                painter.fillRect(x, rect.top(), 1, end - rect.top() + 1, guide)
+            item = parent
+            immediate = False

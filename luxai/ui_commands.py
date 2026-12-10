@@ -138,10 +138,15 @@ class CommandsPage(QWidget):
             QTreeWidget#CommandTree {background: transparent; border: none;
                                      outline: none; color: #edf2f8; font-size: 13px;}
             QTreeWidget#CommandTree::item {height: 36px; border-radius: 0; padding: 3px;}
-            QTreeWidget#CommandTree::item:hover {background: #2b3443;}
-            QTreeWidget#CommandTree::item:selected {background: #2f425e; color: #edf2f8;}
+            QTreeWidget#CommandTree::item:hover {background: transparent;}
+            QTreeWidget#CommandTree::item:selected {background: transparent; color: #edf2f8;}
             QHeaderView::section {background: transparent; color: #a9b2c2;
                                   border: none; padding: 4px;}
+            QToolButton#LibraryBranchControl {background: transparent; border: 1px solid transparent;
+                                             border-radius: 7px; padding: 0;}
+            QToolButton#LibraryBranchControl:hover {background: #2b3443;}
+            QToolButton#LibraryBranchControl:pressed {background: #2f425e;}
+            QToolButton#LibraryBranchControl:focus {border-color: #397ef6;}
             QToolButton#LibraryMore {background: transparent; border: 0;
                                      padding: 2px; color: #c9d6e8; font-size: 19px;}
         """)
@@ -198,19 +203,9 @@ class CommandsPage(QWidget):
         self.library_heading = heading
         row.addWidget(heading)
         row.addStretch()
-        self.expand_all = QPushButton("⌄")
-        self.expand_all.setText("")
-        set_button_icon(self.expand_all, "chevron-down", size=15)
-        self.expand_all.setToolTip(tr("Развернуть все", self.interface_language))
-        self.expand_all.setFixedSize(27, 27)
-        self.expand_all.clicked.connect(self.tree_expand_all)
+        self.expand_all = self._branch_control("tree-expand-all", "Развернуть все", self.tree_expand_all)
+        self.collapse_all = self._branch_control("tree-collapse-all", "Свернуть все", self.tree_collapse_all)
         row.addWidget(self.expand_all)
-        self.collapse_all = QPushButton("⌃")
-        self.collapse_all.setText("")
-        set_button_icon(self.collapse_all, "chevron-up", size=15)
-        self.collapse_all.setFixedSize(27, 27)
-        self.collapse_all.setToolTip(tr("Свернуть все", self.interface_language))
-        self.collapse_all.clicked.connect(self.tree_collapse_all)
         row.addWidget(self.collapse_all)
         area.addLayout(row)
         subtitle = QLabel(tr("Двойной щелчок по команде — открыть её.", self.interface_language))
@@ -531,7 +526,7 @@ class CommandsPage(QWidget):
             key = f"default:{WINDOWS_GROUP}/{name}"
             folder = QTreeWidgetItem([tr(name, self.interface_language), "", "", ""])
             self._set_group_data(folder, key, name, members)
-            set_item_app_icon(folder, "folder", widget=self.tree, column=0)
+            set_item_icon(folder, "folder", widget=self.tree, column=0, role="muted", pad=17)
             category.addChild(folder)
             for entry in members:
                 self._add_entry(folder, entry)
@@ -933,6 +928,19 @@ class CommandsPage(QWidget):
             return shown
         for i in range(self.tree.topLevelItemCount()):
             visit(self.tree.topLevelItem(i))
+
+    def _branch_control(self, icon_name, label, callback):
+        button = QToolButton()
+        button.setObjectName("LibraryBranchControl")
+        text = tr(label, self.interface_language)
+        button.setToolTip(text)
+        button.setAccessibleName(text)
+        button.setFixedSize(27, 27)
+        button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        set_button_icon(button, icon_name, size=17)
+        button.clicked.connect(callback)
+        return button
 
     def tree_expand_all(self):
         self.tree.expandAll()

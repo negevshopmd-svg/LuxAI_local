@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5v — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5w — UPDATE 2026-12-10
+
+0.4.5w: The Commands tree has subtle folder guides, rounded row highlights, and distinct chevrons to expand or collapse every branch.
 
 0.4.5v: Commands → Manage Windows now has 47 presets in six folders, with Russian, Romanian and English phrases.
 
