@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5t — ACTUALIZARE 2026-12-10
+LUXAI LOCAL 0.4.5u — ACTUALIZARE 2026-12-10
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5u: «BETA» stă acum pe aceeași linie cu versiunea, nu mai sus.
 
 0.4.5t: «BETA» de lângă versiune nu mai are chenar și stă exact pe mijloc.
 

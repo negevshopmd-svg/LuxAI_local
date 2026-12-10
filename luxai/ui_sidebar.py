@@ -49,6 +49,11 @@ class VersionLabel(QLabel):
     def __init__(self, text):
         super().__init__(text)
         self._fitting_font = False
+        self.companion = None  # 0.4.5u: the «BETA» word beside it, kept in the same font and line
+        self._fit_font()
+
+    def set_companion(self, label):
+        self.companion = label
         self._fit_font()
 
     def _set_font_size(self, pixels):
@@ -67,6 +72,18 @@ class VersionLabel(QLabel):
         )
         if self.styleSheet() != style:
             self.setStyleSheet(style)
+        companion = getattr(self, "companion", None)
+        if companion is not None:
+            # the same family and size as the number (only bolder), so both stand on one baseline;
+            # different fonts centred in one row put «BETA» higher than the version (reported)
+            bold = QFont(font)
+            bold.setWeight(QFont.Weight.Bold)
+            bold.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1)
+            companion.setFont(bold)
+            companion_style = (f"font-family:'Segoe UI','Onest'; font-size:{pixels}px; "
+                               "font-weight:700; letter-spacing:1px; padding:0; border:none;")
+            if companion.styleSheet() != companion_style:
+                companion.setStyleSheet(companion_style)
 
     def _fit_font(self):
         if self._fitting_font:
@@ -81,6 +98,11 @@ class VersionLabel(QLabel):
                 if self.fontMetrics().horizontalAdvance(self.text()) <= self.contentsRect().width():
                     break
             self.setMinimumHeight(max(16, self.fontMetrics().height()))
+            companion = getattr(self, "companion", None)
+            if companion is not None:  # one height for both: the same vertical place for the same font
+                height = max(16, self.fontMetrics().height(), companion.fontMetrics().height())
+                self.setFixedHeight(height)
+                companion.setFixedHeight(height)
         finally:
             self._fitting_font = False
 
@@ -189,6 +211,7 @@ class NavigationSidebar(QFrame):
         self.beta_label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.version_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         self.beta_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+        self.version_label.set_companion(self.beta_label)
         column.addWidget(self.version_row)
 
     def set_active(self, index):

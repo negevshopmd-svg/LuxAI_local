@@ -1,3 +1,12 @@
+## 0.4.5u — «BETA» on the version's line (2026-12-10)
+
+Reported (crop): «BETA» sat higher than «0.4.5t». The two labels had different fonts and heights — «BETA» the
+app font (Onest) from the stylesheet, the number Segoe UI fitted by `VersionLabel` — and each was centred in
+the row on its own, so their letters did not share a baseline. «BETA» is now the version label's companion:
+the same family and pixel size (only bold, 1 px letter spacing), refitted with it, and both get one fixed
+height, so they stand on the same baseline.
+Tests: `tests/test_sidebar_beta_045s.py` (same family, size, height, top and ascent).
+
 ## 0.4.5t — «BETA» without an outline, the version line centred (2026-12-10)
 
 Reported (crop): «BETA 0.4.5s» sat a bit to the right, and «BETA» was circled. Measured on the user's screen:

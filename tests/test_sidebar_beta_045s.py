@@ -61,6 +61,20 @@ class BetaTests(unittest.TestCase):
         rule = re.search(r"QLabel#SidebarBeta \{(.*?)\}", build_styles("dark"), flags=re.S).group(1)
         self.assertIn("border: none", rule)
 
+    def test_beta_stands_on_the_version_s_baseline(self):
+        # 0.4.5u (reported: «BETA» sat higher than the version): one font, one size, one height, one top
+        from PySide6.QtCore import QPoint
+        from luxai.styles import build_styles
+        sidebar = self.sidebar("0.4.5u")
+        sidebar.setStyleSheet(build_styles("dark", "#f97316", "#000000"))
+        self.app.processEvents()
+        beta, version = sidebar.beta_label, sidebar.version_label
+        self.assertEqual(beta.font().family(), version.font().family())
+        self.assertEqual(beta.font().pixelSize(), version.font().pixelSize())
+        self.assertEqual(beta.height(), version.height())
+        self.assertEqual(beta.mapTo(sidebar, QPoint(0, 0)).y(), version.mapTo(sidebar, QPoint(0, 0)).y())
+        self.assertEqual(beta.fontMetrics().ascent(), version.fontMetrics().ascent())
+
     def test_from_one_point_zero_there_is_no_chip(self):
         sidebar = self.sidebar("1.0.0")
         self.assertFalse(sidebar.beta_label.isVisible())
