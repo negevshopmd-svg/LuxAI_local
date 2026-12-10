@@ -1,9 +1,8 @@
 """Real application icons for the command library (0.4.2o), as in Luxify.
 
-The icon comes from the program installed on this PC (its .exe, through the
-Windows shell), drawn on a small rounded tile in the app's theme. A program
-that is not installed gets a simple glyph in its own colour. Nothing is
-downloaded and no brand artwork is shipped.
+App icons come from the Windows shell when the program is installed. The
+Microsoft Office group uses a bundled mark. Both use the library's themed
+rounded tiles, with a colored glyph as the fallback.
 """
 from __future__ import annotations
 
@@ -81,7 +80,7 @@ def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0)
     cache = (key, theme, size, ratio)
     if cache in _icons:
         return _icons[cache]
-    from luxai.icons import icon as glyph
+    from luxai.icons import ASSET_DIR, icon as glyph
     from luxai.styles import DARK, LIGHT
     palette = LIGHT if theme == "light" else DARK
     canvas = QPixmap(int(size * ratio), int(size * ratio))
@@ -97,10 +96,11 @@ def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0)
     painter.drawPath(tile)
     inner = round(size * 0.62)
     offset = (size - inner) / 2
-    picture = _program_pixmap(key, inner)
+    picture = (QPixmap(str(ASSET_DIR / "project" / "microsoft-office.png"))
+               if key == "office" else _program_pixmap(key, inner))
     if key == "windows":
         _draw_panes(painter, offset, inner)
-    elif picture is not None:
+    elif picture is not None and not picture.isNull():
         painter.drawPixmap(QRectF(offset, offset, inner, inner), picture, QRectF(picture.rect()))
     else:
         name, colour = FALLBACK.get(key, ("folder", ""))

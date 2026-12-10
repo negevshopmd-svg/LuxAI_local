@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5y — ACTUALIZARE 2026-12-11
+LUXAI LOCAL 0.4.5z — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5z: Grupul Microsoft Office din Comenzi implicite are sigla Office cu fundal transparent.
 
 0.4.5y: Comenzi implicite → Microsoft Office are foldere pentru Word, Excel și PowerPoint. În chat poți cere fișiere DOCX, XLSX și PPTX sau atașa un fișier de editat. Verifică propunerea înainte de salvare.
 

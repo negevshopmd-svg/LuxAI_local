@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5y — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.5z — UPDATE 2026-12-11
+
+0.4.5z: The Microsoft Office group in Default Commands uses the Office logo with a transparent background.
 
 0.4.5y: Default Commands → Microsoft Office has Word, Excel and PowerPoint folders. Ask for a DOCX, XLSX or PPTX in chat, or attach a file to edit. Review the result before saving.
 

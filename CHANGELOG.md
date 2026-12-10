@@ -1,3 +1,8 @@
+## 0.4.5z — Microsoft Office command-group icon (2026-12-11)
+
+- The Microsoft Office command group uses the Office mark with a transparent background.
+- Verified the icon in the Qt command tree in dark and light themes. Not tested live: mouse navigation in the installed command tree.
+
 ## 0.4.5y — Microsoft Office commands and AI file editing (2026-12-11)
 
 - Default Commands now has a Microsoft Office group with Word, Excel and PowerPoint. Word includes
