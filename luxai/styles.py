@@ -492,14 +492,14 @@ QWidget#SidebarVersionRow {
     background: transparent;
 }
 QLabel#SidebarBeta {
-    /* 0.4.5s: Jarvis is a beta until 1.0.0 */
+    /* 0.4.5s: Jarvis is a beta until 1.0.0; 0.4.5t: just the word, no outline */
     color: $accent;
     background: transparent;
-    border: 1px solid $accent;
-    border-radius: 6px;
-    padding: 0 5px;
-    font-size: 9px;
+    border: none;
+    padding: 0;
+    font-size: 10px;
     font-weight: 700;
+    letter-spacing: 1px;
 }
 QPushButton#Nav {
     background: transparent;

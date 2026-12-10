@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5s — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5t — UPDATE 2026-12-10
+
+0.4.5t: «BETA» beside the version has no outline and sits exactly in the middle.
 
 0.4.5s: The open sidebar shows «BETA» beside the version — until version 1.0.0.
 

@@ -45,6 +45,22 @@ class BetaTests(unittest.TestCase):
         sidebar.toggle_collapsed()
         self.assertTrue(sidebar.beta_label.isVisible())
 
+    def test_the_pair_is_centred_and_has_no_outline(self):
+        # 0.4.5t (reported: «a bit to the right» and «why is it circled»)
+        import re
+        from PySide6.QtCore import QPoint
+        from luxai.styles import build_styles
+        sidebar = self.sidebar("0.4.5t")
+        sidebar.setStyleSheet(build_styles("dark", "#f97316", "#000000"))
+        self.app.processEvents()
+        left = sidebar.beta_label.mapTo(sidebar, QPoint(0, 0)).x()
+        right = sidebar.version_label.mapTo(sidebar, QPoint(0, 0)).x() + sidebar.version_label.width()
+        self.assertLessEqual(abs((left + right) / 2 - sidebar.width() / 2), 2)
+        version = sidebar.version_label
+        self.assertLessEqual(version.width() - version.fontMetrics().horizontalAdvance(version.text()), 2)
+        rule = re.search(r"QLabel#SidebarBeta \{(.*?)\}", build_styles("dark"), flags=re.S).group(1)
+        self.assertIn("border: none", rule)
+
     def test_from_one_point_zero_there_is_no_chip(self):
         sidebar = self.sidebar("1.0.0")
         self.assertFalse(sidebar.beta_label.isVisible())

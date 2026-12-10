@@ -1,3 +1,11 @@
+## 0.4.5t — «BETA» without an outline, the version line centred (2026-12-10)
+
+Reported (crop): «BETA 0.4.5s» sat a bit to the right, and «BETA» was circled. Measured on the user's screen:
+the pair was within ~2 px of the sidebar's middle, but the heavy rounded outline beside the small number and the
+uneven gap made it read as shifted. «BETA» is now just the word (accent colour, bold, no outline), both labels
+hug their text and sit 5 px apart, so the pair is centred as one piece (89 px of a 177 px sidebar).
+Tests: `tests/test_sidebar_beta_045s.py` (the pair is centred within 2 px; no outline).
+
 ## 0.4.5s — «BETA» beside the version until 1.0.0 (2026-12-10)
 
 Reported: in the open sidebar, show that Jarvis is a beta to the left of the version, until it reaches 1.x.x.

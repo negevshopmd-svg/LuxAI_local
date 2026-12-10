@@ -173,7 +173,7 @@ class NavigationSidebar(QFrame):
         self.version_row.setObjectName("SidebarVersionRow")
         row = QHBoxLayout(self.version_row)
         row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
+        row.setSpacing(5)
         self.beta_label = QLabel("BETA")
         self.beta_label.setObjectName("SidebarBeta")
         self.beta_label.setProperty("i18n_skip", True)
@@ -184,7 +184,11 @@ class NavigationSidebar(QFrame):
         row.addWidget(self.beta_label, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.version_label, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addStretch(1)
-        self.version_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        # 0.4.5t: both hug their text, so the pair is centred as one piece (a wider label read as «to the right»)
+        self.version_label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.beta_label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.version_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        self.beta_label.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
         column.addWidget(self.version_row)
 
     def set_active(self, index):
