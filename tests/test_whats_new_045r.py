@@ -64,7 +64,7 @@ class NotesTests(unittest.TestCase):
 
     def test_dates_from_the_changelog_for_older_versions(self):
         text = "## 0.4.2n — Update.bat works again (2026-11-19)\n\n## 0.4.2m — no date here\n"
-        self.assertEqual(whats_new.dates_from_changelog(text), {"0.4.2n": {"date": "2026-11-19", "kind": "fix"}})
+        self.assertEqual(whats_new.dates_from_changelog(text), {"0.4.2n": {"date": "2026-11-19"}})
 
     def test_days_in_three_languages(self):
         day = date(2026, 12, 10)

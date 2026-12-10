@@ -119,7 +119,7 @@ def dates_from_changelog(text: str) -> dict:
     """Older versions released before the commit subjects named them: «## 0.4.2n — … (2026-11-19)»."""
     result = {}
     for match in re.finditer(r"^## (\d+\.\d+\.\d+[a-z]?)\b.*?\((\d{4}-\d{2}-\d{2})\)\s*$", text, flags=re.MULTILINE):
-        result.setdefault(match.group(1), {"date": match.group(2), "kind": "fix"})
+        result.setdefault(match.group(1), {"date": match.group(2)})  # the kind only git knows
     return result
 
 
