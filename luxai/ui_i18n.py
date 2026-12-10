@@ -1194,6 +1194,150 @@ Windows не приняла команду.|||Windows rejected the command.|||Wi
 Закрыть окно другой программы?|||Close the other app's window?|||Închizi fereastra celeilalte aplicații?
 Звук выключен.|||Sound muted.|||Sunetul este oprit.
 Это действие поддерживается только на Windows|||This action is supported on Windows only.|||Această acțiune este disponibilă doar pe Windows.
+Управление Microsoft Office|||Microsoft Office|||Control Microsoft Office
+Файлы Office|||Files|||Fișiere
+Редактирование Office|||Editing|||Editare
+Форматирование Word|||Formatting|||Formatare
+Листы и данные|||Worksheets and data|||Foi și date
+Слайды и показ|||Slides and slideshow|||Diapozitive și prezentare
+Документы с AI|||Work with AI|||Lucru cu AI
+Команда Microsoft Office|||Microsoft Office command|||Comandă Microsoft Office
+Отправляет выбранное сочетание в окно Word, Excel или PowerPoint|||Sends a shortcut to the Word, Excel or PowerPoint window|||Trimite o scurtătură către fereastra Word, Excel sau PowerPoint
+Файл Office с AI|||Office file with AI|||Fișier Office cu AI
+Готовит создание или правку файла Office в чате|||Starts drafting or editing an Office file in chat|||Pregătește crearea sau editarea unui fișier Office în chat
+Неизвестная команда Microsoft Office.|||Unknown Office command.|||Comandă Office necunoscută.
+Выберите окно нужного приложения Microsoft Office.|||Focus the correct Microsoft Office window.|||Selectează fereastra aplicației Microsoft Office potrivite.
+Команда передана Microsoft Office.|||Command sent to Microsoft Office.|||Comanda a fost trimisă către Microsoft Office.
+Откройте чат Jarvis на компьютере для работы с Office.|||Open the Jarvis chat on the PC to work with Office.|||Deschide chatul Jarvis pe calculator ca să lucrezi cu Office.
+Создай документ Word на тему|||Create a Word document about|||Creează un document Word despre
+Создай таблицу Excel на тему|||Create an Excel workbook about|||Creează un registru Excel despre
+Создай презентацию PowerPoint на тему|||Create a PowerPoint presentation about|||Creează o prezentare PowerPoint despre
+Выберите файл Office|||Choose an Office file|||Alege un fișier Office
+Измени прикреплённый файл:|||Edit the attached file:|||Modifică fișierul atașat astfel:
+Дополните запрос в чате и отправьте его.|||Complete your request in the chat and send it.|||Completează cererea în chat și trimite-o.
+Готовлю черновик Office…|||Preparing an Office draft…|||Pregătesc o ciornă Office…
+Просмотреть черновик:|||Review draft:|||Verifică ciorna:
+Документ сохранён:|||Document saved:|||Document salvat:
+Просмотр черновика Office|||Review Office draft|||Verifică ciorna Office
+Проверьте черновик перед сохранением.|||Review the draft before saving.|||Verifică ciorna înainte de salvare.
+Сохранить файл Office…|||Save Office file…|||Salvează fișierul Office…
+Проверьте изменения и сохраните новую копию Office.|||Review the changes and save a new Office copy.|||Verifică modificările și salvează o copie Office nouă.
+Создать документ Word с AI|||Draft a Word document with AI|||Redactează un document Word cu AI
+Изменить прикреплённый документ Word|||Edit an attached Word document|||Editează un document Word atașat
+Создать пустой документ|||New blank document|||Document gol nou
+Microsoft Word · Создать пустой документ|||Microsoft Word · New blank document|||Microsoft Word · Document gol nou
+Открыть документ|||Open document|||Deschide un document
+Microsoft Word · Открыть документ|||Microsoft Word · Open document|||Microsoft Word · Deschide un document
+Сохранить документ|||Save document|||Salvează documentul
+Microsoft Word · Сохранить документ|||Microsoft Word · Save document|||Microsoft Word · Salvează documentul
+Сохранить документ как|||Save document as|||Salvează documentul ca
+Microsoft Word · Сохранить документ как|||Microsoft Word · Save document as|||Microsoft Word · Salvează documentul ca
+Открыть параметры печати|||Open print settings|||Deschide opțiunile de imprimare
+Microsoft Word · Открыть параметры печати|||Microsoft Word · Open print settings|||Microsoft Word · Deschide opțiunile de imprimare
+Закрыть документ|||Close document|||Închide documentul
+Microsoft Word · Закрыть документ|||Microsoft Word · Close document|||Microsoft Word · Închide documentul
+Вставить разрыв страницы|||Insert page break|||Inserează un sfârșit de pagină
+Microsoft Word · Вставить разрыв страницы|||Microsoft Word · Insert page break|||Microsoft Word · Inserează un sfârșit de pagină
+Microsoft Word · Отменить правку|||Microsoft Word · Undo edit|||Microsoft Word · Anulează editarea
+Microsoft Word · Повторить правку|||Microsoft Word · Redo edit|||Microsoft Word · Refă editarea
+Microsoft Word · Копировать|||Microsoft Word · Copy|||Microsoft Word · Copiază
+Microsoft Word · Вставить|||Microsoft Word · Paste|||Microsoft Word · Lipește
+Microsoft Word · Вырезать|||Microsoft Word · Cut|||Microsoft Word · Decupează
+Microsoft Word · Выделить всё|||Microsoft Word · Select all|||Microsoft Word · Selectează tot
+Найти в документе|||Find in document|||Caută în document
+Microsoft Word · Найти в документе|||Microsoft Word · Find in document|||Microsoft Word · Caută în document
+Открыть поиск и замену|||Open find and replace|||Deschide căutarea și înlocuirea
+Microsoft Word · Открыть поиск и замену|||Microsoft Word · Open find and replace|||Microsoft Word · Deschide căutarea și înlocuirea
+Вставить гиперссылку|||Insert hyperlink|||Inserează un hyperlink
+Microsoft Word · Вставить гиперссылку|||Microsoft Word · Insert hyperlink|||Microsoft Word · Inserează un hyperlink
+Добавить комментарий|||Add comment|||Adaugă un comentariu
+Microsoft Word · Добавить комментарий|||Microsoft Word · Add comment|||Microsoft Word · Adaugă un comentariu
+Полужирный шрифт|||Bold|||Aldin
+Microsoft Word · Полужирный шрифт|||Microsoft Word · Bold|||Microsoft Word · Aldin
+Курсив|||Italic|||Cursiv
+Microsoft Word · Курсив|||Microsoft Word · Italic|||Microsoft Word · Cursiv
+Подчёркивание|||Underline|||Subliniază
+Microsoft Word · Подчёркивание|||Microsoft Word · Underline|||Microsoft Word · Subliniază
+Выровнять по центру|||Align center|||Centrează textul
+Microsoft Word · Выровнять по центру|||Microsoft Word · Align center|||Microsoft Word · Centrează textul
+Выровнять по левому краю|||Align left|||Aliniază la stânga
+Microsoft Word · Выровнять по левому краю|||Microsoft Word · Align left|||Microsoft Word · Aliniază la stânga
+Выровнять по правому краю|||Align right|||Aliniază la dreapta
+Microsoft Word · Выровнять по правому краю|||Microsoft Word · Align right|||Microsoft Word · Aliniază la dreapta
+Выровнять по ширине|||Justify text|||Justifică textul
+Microsoft Word · Выровнять по ширине|||Microsoft Word · Justify text|||Microsoft Word · Justifică textul
+Увеличить шрифт|||Increase font size|||Mărește fontul
+Microsoft Word · Увеличить шрифт|||Microsoft Word · Increase font size|||Microsoft Word · Mărește fontul
+Уменьшить шрифт|||Decrease font size|||Micșorează fontul
+Microsoft Word · Уменьшить шрифт|||Microsoft Word · Decrease font size|||Microsoft Word · Micșorează fontul
+Очистить формат символов|||Clear character formatting|||Șterge formatarea caracterelor
+Microsoft Word · Очистить формат символов|||Microsoft Word · Clear character formatting|||Microsoft Word · Șterge formatarea caracterelor
+Применить заголовок первого уровня|||Apply Heading 1|||Aplică Titlu 1
+Microsoft Word · Применить заголовок первого уровня|||Microsoft Word · Apply Heading 1|||Microsoft Word · Aplică Titlu 1
+Применить заголовок второго уровня|||Apply Heading 2|||Aplică Titlu 2
+Microsoft Word · Применить заголовок второго уровня|||Microsoft Word · Apply Heading 2|||Microsoft Word · Aplică Titlu 2
+Включить маркированный список|||Apply bullets|||Adaugă listă cu marcatori
+Microsoft Word · Включить маркированный список|||Microsoft Word · Apply bullets|||Microsoft Word · Adaugă listă cu marcatori
+Переключить запись исправлений|||Toggle Track Changes|||Comută Urmărire modificări
+Microsoft Word · Переключить запись исправлений|||Microsoft Word · Toggle Track Changes|||Microsoft Word · Comută Urmărire modificări
+Создать книгу Excel с AI|||Draft an Excel workbook with AI|||Creează un registru Excel cu AI
+Изменить прикреплённую книгу Excel|||Edit an attached Excel workbook|||Editează un registru Excel atașat
+Создать пустую книгу|||New blank workbook|||Registru gol nou
+Microsoft Excel · Создать пустую книгу|||Microsoft Excel · New blank workbook|||Microsoft Excel · Registru gol nou
+Открыть книгу Excel|||Open workbook|||Deschide un registru
+Microsoft Excel · Открыть книгу Excel|||Microsoft Excel · Open workbook|||Microsoft Excel · Deschide un registru
+Сохранить книгу|||Save workbook|||Salvează registrul
+Microsoft Excel · Сохранить книгу|||Microsoft Excel · Save workbook|||Microsoft Excel · Salvează registrul
+Сохранить книгу как|||Save workbook as|||Salvează registrul ca
+Microsoft Excel · Сохранить книгу как|||Microsoft Excel · Save workbook as|||Microsoft Excel · Salvează registrul ca
+Добавить лист Excel|||Add worksheet|||Adaugă o foaie
+Microsoft Excel · Добавить лист Excel|||Microsoft Excel · Add worksheet|||Microsoft Excel · Adaugă o foaie
+Следующий лист Excel|||Next worksheet|||Foaia următoare
+Microsoft Excel · Следующий лист Excel|||Microsoft Excel · Next worksheet|||Microsoft Excel · Foaia următoare
+Предыдущий лист Excel|||Previous worksheet|||Foaia anterioară
+Microsoft Excel · Предыдущий лист Excel|||Microsoft Excel · Previous worksheet|||Microsoft Excel · Foaia anterioară
+Создать таблицу Excel|||Create an Excel table|||Transformă selecția în tabel
+Microsoft Excel · Создать таблицу Excel|||Microsoft Excel · Create an Excel table|||Microsoft Excel · Transformă selecția în tabel
+Переключить фильтр Excel|||Toggle Excel filters|||Comută filtrele
+Microsoft Excel · Переключить фильтр Excel|||Microsoft Excel · Toggle Excel filters|||Microsoft Excel · Comută filtrele
+Открыть формат ячеек|||Format cells|||Formatează celulele
+Microsoft Excel · Открыть формат ячеек|||Microsoft Excel · Format cells|||Microsoft Excel · Formatează celulele
+Вставить автосумму|||Insert AutoSum|||Inserează AutoSum
+Microsoft Excel · Вставить автосумму|||Microsoft Excel · Insert AutoSum|||Microsoft Excel · Inserează AutoSum
+Найти в книге Excel|||Find in workbook|||Caută în registru
+Microsoft Excel · Найти в книге Excel|||Microsoft Excel · Find in workbook|||Microsoft Excel · Caută în registru
+Перейти к ячейке|||Go to cell|||Mergi la o celulă
+Microsoft Excel · Перейти к ячейке|||Microsoft Excel · Go to cell|||Microsoft Excel · Mergi la o celulă
+Отменить правку Excel|||Undo in Excel|||Anulează editarea în Excel
+Microsoft Excel · Отменить правку Excel|||Microsoft Excel · Undo in Excel|||Microsoft Excel · Anulează editarea în Excel
+Создать презентацию PowerPoint с AI|||Draft a PowerPoint presentation with AI|||Creează o prezentare PowerPoint cu AI
+Изменить прикреплённую презентацию PowerPoint|||Edit an attached PowerPoint presentation|||Editează o prezentare PowerPoint atașată
+Создать пустую презентацию|||New blank presentation|||Prezentare goală nouă
+Microsoft PowerPoint · Создать пустую презентацию|||Microsoft PowerPoint · New blank presentation|||Microsoft PowerPoint · Prezentare goală nouă
+Открыть презентацию|||Open presentation|||Deschide o prezentare
+Microsoft PowerPoint · Открыть презентацию|||Microsoft PowerPoint · Open presentation|||Microsoft PowerPoint · Deschide o prezentare
+Сохранить презентацию|||Save presentation|||Salvează prezentarea
+Microsoft PowerPoint · Сохранить презентацию|||Microsoft PowerPoint · Save presentation|||Microsoft PowerPoint · Salvează prezentarea
+Сохранить презентацию как|||Save presentation as|||Salvează prezentarea ca
+Microsoft PowerPoint · Сохранить презентацию как|||Microsoft PowerPoint · Save presentation as|||Microsoft PowerPoint · Salvează prezentarea ca
+Добавить слайд|||Add slide|||Adaugă un diapozitiv
+Microsoft PowerPoint · Добавить слайд|||Microsoft PowerPoint · Add slide|||Microsoft PowerPoint · Adaugă un diapozitiv
+Дублировать слайд|||Duplicate slide|||Duplică diapozitivul
+Microsoft PowerPoint · Дублировать слайд|||Microsoft PowerPoint · Duplicate slide|||Microsoft PowerPoint · Duplică diapozitivul
+Следующий слайд|||Next slide|||Diapozitivul următor
+Microsoft PowerPoint · Следующий слайд|||Microsoft PowerPoint · Next slide|||Microsoft PowerPoint · Diapozitivul următor
+Предыдущий слайд|||Previous slide|||Diapozitivul anterior
+Microsoft PowerPoint · Предыдущий слайд|||Microsoft PowerPoint · Previous slide|||Microsoft PowerPoint · Diapozitivul anterior
+Начать показ с начала|||Start slideshow from beginning|||Prezintă de la început
+Microsoft PowerPoint · Начать показ с начала|||Microsoft PowerPoint · Start slideshow from beginning|||Microsoft PowerPoint · Prezintă de la început
+Начать показ с текущего слайда|||Start slideshow from current slide|||Prezintă de la diapozitivul curent
+Microsoft PowerPoint · Начать показ с текущего слайда|||Microsoft PowerPoint · Start slideshow from current slide|||Microsoft PowerPoint · Prezintă de la diapozitivul curent
+Завершить показ слайдов|||End slideshow|||Oprește prezentarea
+Microsoft PowerPoint · Завершить показ слайдов|||Microsoft PowerPoint · End slideshow|||Microsoft PowerPoint · Oprește prezentarea
+Найти в презентации|||Find in presentation|||Caută în prezentare
+Microsoft PowerPoint · Найти в презентации|||Microsoft PowerPoint · Find in presentation|||Microsoft PowerPoint · Caută în prezentare
+Отменить правку PowerPoint|||Undo in PowerPoint|||Anulează editarea în PowerPoint
+Microsoft PowerPoint · Отменить правку PowerPoint|||Microsoft PowerPoint · Undo in PowerPoint|||Microsoft PowerPoint · Anulează editarea în PowerPoint
 """
 
 # Every entry is a Russian source string and an English/Romanian translation.

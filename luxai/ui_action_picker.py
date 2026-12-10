@@ -21,6 +21,7 @@ from luxai.icons import icon, set_button_icon, set_label_icon
 from luxai.action_catalog import CATALOG, CATEGORIES, HOTKEYS, SINGLE_KEYS, validate_step
 from luxai.command_registry import APP_TARGETS
 from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
+from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
 from luxai.file_actions import ALLOWED_LOCATIONS
 from luxai.steam_games import GAMES
 
@@ -29,7 +30,7 @@ APP_LABELS = {
     "chrome": "Google Chrome", "firefox": "Mozilla Firefox",
     "edge": "Microsoft Edge", "spotify": "Spotify",
     "notepad": "Блокнот", "calculator": "Калькулятор",
-    "word": "Microsoft Word",
+    "word": "Microsoft Word", "excel": "Microsoft Excel", "powerpoint": "Microsoft PowerPoint",
     "explorer": "Проводник Windows",
 }
 LOCATION_LABELS = {
@@ -233,6 +234,7 @@ class ActionOptionsDialog(ScrimDialog):
             (("launch_game",), self._game_list),
             (("press_key", "hotkey"), self._key_list),
             (("windows_shortcut",), self._windows_shortcut_list),
+            (("office_shortcut", "office_assist"), self._office_action_list),
             (("app_volume",), self._app_volume),
             (("create_file", "create_folder", "list_files", "open_user_file"), self._file_fields),
             (("close_program", "open_program"), self._program_name),
@@ -279,6 +281,12 @@ class ActionOptionsDialog(ScrimDialog):
     def _windows_shortcut_list(self, action):
         choices = ((title, key) for key, title in WINDOWS_SHORTCUT_LABELS.items())
         self.target = self._combo(choices, self.current_step.get("target"), "Команда Windows")
+        return self.target.currentData
+
+    def _office_action_list(self, action):
+        actions = OFFICE_SHORTCUT_LABELS if action == "office_shortcut" else OFFICE_ASSIST_LABELS
+        choices = ((tr(title), key) for key, title in actions.items())
+        self.target = self._combo(choices, self.current_step.get("target"), tr("Команда Microsoft Office"))
         return self.target.currentData
 
     def _app_volume(self, action):

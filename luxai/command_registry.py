@@ -24,7 +24,7 @@ REGISTRY_FILE = DATA_DIR / "commands.json"
 MAX_USER_COMMANDS = 300
 APP_TARGETS = (
     "telegram", "discord", "steam", "chrome", "firefox", "edge",
-    "spotify", "notepad", "calculator", "explorer", "word",
+    "spotify", "notepad", "calculator", "explorer", "word", "excel", "powerpoint",
 )
 GAME_TARGETS = tuple(GAMES)
 ACTIONS = {
@@ -196,7 +196,7 @@ def checked_command(raw, builtin=False):
     target = raw.get("target", "")
     location = raw.get("location", "desktop")
     raw_steps = raw.get("steps")
-    if action == "windows_shortcut" and not raw_steps:
+    if action in {"windows_shortcut", "office_shortcut", "office_assist"} and not raw_steps:
         raw_steps = [{"action": action, "target": target}]
     validated_steps = []
     if raw_steps:
@@ -262,7 +262,7 @@ def checked_command(raw, builtin=False):
     if action in ("create_file", "create_folder"):
         target = safe_name(target, is_folder=action == "create_folder")
     if action not in ("create_file", "create_folder", "open_app", "launch_game",
-                      "steam_verified", "discord_key", "windows_shortcut"):
+                      "steam_verified", "discord_key", "windows_shortcut", "office_shortcut", "office_assist"):
         target = ""
     if location not in ALLOWED_LOCATIONS:
         raise ValueError("Invalid destination")

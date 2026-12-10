@@ -63,6 +63,7 @@ from luxai.ui_command_editor import CommandEditor
 from luxai.ui_command_menu import CommandContextMenu
 from luxai.command_transfer import export_payload, import_payload, is_agent_command
 from luxai.default_discord_commands import DISCORD_FOLDERS, DISCORD_GROUP, DISCORD_PRESET_GROUPS
+from luxai.default_office_commands import OFFICE_APPS, OFFICE_GROUP, OFFICE_PRESET_GROUPS, office_section
 from luxai.default_windows_commands import (
     WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESET_GROUPS, WINDOWS_PRESETS,
 )
@@ -73,6 +74,7 @@ GROUP_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 _DEFAULT_FOLDERS = {
     WINDOWS_GROUP: (WINDOWS_PRESET_GROUPS, tuple(name for name, _ in WINDOWS_PRESETS) + (WINDOWS_EXTRA_GROUP,)),
     DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
+    OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
 }
 _ERROR_SOURCES = {
     "Command was deleted": "Команда была удалена.",
@@ -405,9 +407,9 @@ class CommandsPage(QWidget):
         groups = defaultdict(list)
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
-        order = [WINDOWS_GROUP, DISCORD_GROUP, "Управление Google Chrome",
+        order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, "Управление Google Chrome",
                  "Управление YouTube", "Управление Telegram",
-                 "Управление Spotify", "Управление Word",
+                 "Управление Spotify",
                  "Управление Yandex Music", "Другие приложения", "Игры Steam"]
         for name in order + sorted(set(groups) - set(order)):
             if name not in groups:
@@ -520,14 +522,35 @@ class CommandsPage(QWidget):
             if not members:
                 continue
             key = f"default:{group_name}/{name}"
-            folder = QTreeWidgetItem([tr(name, self.interface_language), "", "", ""])
-            self._set_group_data(folder, key, name, members)
-            set_item_icon(folder, "folder", widget=self.tree, column=0, role="muted", pad=17)
-            category.addChild(folder)
-            for entry in members:
-                self._add_entry(folder, entry)
-            folder.setExpanded(expanded.get(key, False))
-            self._attach_group_power(folder, [entry["id"] for entry in members])
+            folder = self._add_library_folder(category, key, name, members, expanded)
+            if group_name == OFFICE_GROUP:
+                from luxai.default_office_commands import OFFICE_APP_KEYS
+                set_item_app_icon(folder, OFFICE_APP_KEYS[name], widget=self.tree, column=0)
+                self._add_office_sections(folder, key, members, expanded)
+            else:
+                for entry in members:
+                    self._add_entry(folder, entry)
+
+    def _add_library_folder(self, parent, key, label, entries, expanded):
+        folder = QTreeWidgetItem([tr(label, self.interface_language), "", "", ""])
+        self._set_group_data(folder, key, label, entries)
+        set_item_icon(folder, "folder", widget=self.tree, column=0, role="muted", pad=17)
+        parent.addChild(folder)
+        folder.setExpanded(expanded.get(key, False))
+        self._attach_group_power(folder, [entry["id"] for entry in entries])
+        return folder
+
+    def _add_office_sections(self, folder, key, entries, expanded):
+        from luxai.default_office_commands import OFFICE_SECTION_ORDER
+        sections = defaultdict(list)
+        for entry in entries:
+            sections[office_section(entry)].append(entry)
+        for label in OFFICE_SECTION_ORDER:
+            members = sections.get(label)
+            if members:
+                subsection = self._add_library_folder(folder, f"{key}/{label}", label, members, expanded)
+                for entry in members:
+                    self._add_entry(subsection, entry)
 
     @staticmethod
     def _default_group(entry):
@@ -535,6 +558,8 @@ class CommandsPage(QWidget):
         if (category == "Discord" or entry.get("id") in DISCORD_PRESET_GROUPS
                 or (category == "Приложения" and entry.get("target") == "discord")):
             return DISCORD_GROUP
+        if entry.get("id") in OFFICE_PRESET_GROUPS or category == "Microsoft Office":
+            return OFFICE_GROUP
         if category in ("Windows", "Файлы"):
             return WINDOWS_GROUP
         if category == "Приложения":
@@ -542,7 +567,6 @@ class CommandsPage(QWidget):
                 "chrome": "Управление Google Chrome",
                 "telegram": "Управление Telegram",
                 "spotify": "Управление Spotify",
-                "word": "Управление Word",
             }.get(entry.get("target"), "Другие приложения")
         return category or "Другие приложения"
 

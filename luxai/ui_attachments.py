@@ -2,24 +2,25 @@
 from __future__ import annotations
 
 import base64
+import re
 from pathlib import Path
 import threading
 
-from PySide6.QtCore import Qt, Signal, QSize, QTimer
+from PySide6.QtCore import Qt, Signal, QSize, QTimer, QStandardPaths
 from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
     QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
     QScrollArea, QSizePolicy, QTabWidget, QVBoxLayout,
 )
-from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
+from luxai.ui_dialogs import ScrimDialog, MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.chat_attachments import (
     AttachmentError, apply_text_edit, load_attachment, load_attachments,
-    propose_text_edit, save_text_copy,
+    propose_text_edit, save_office_draft, save_text_copy,
 )
 from luxai.icons import icon, set_label_icon
-from luxai.ui_i18n import get_ui_language, normalize_language
+from luxai.ui_i18n import get_ui_language, normalize_language, tr
 
 
 def _t(ru, en, ro, language=None):
@@ -433,6 +434,7 @@ class AttachmentEditDialog(QDialog):
         self.tabs.addTab(self.original_view, _t("Оригинал", "Original", "Original"))
         self.new_text = QPlainTextEdit()
         self.new_text.setPlainText(proposal.new_text)
+        self.new_text.setReadOnly(bool(getattr(proposal, "copy_suffix", "")))
         # Audit 2 #32: a long document is compared once typing pauses (300 ms), not on every key.
         self._diff_timer = QTimer(self)
         self._diff_timer.setSingleShot(True)
@@ -459,6 +461,8 @@ class AttachmentEditDialog(QDialog):
         self._update_warning()
 
     def _current_proposal(self):
+        if getattr(self.proposal, "copy_suffix", ""):
+            return self.proposal
         return propose_text_edit((self.proposal.attachment,), self.proposal.attachment.id,
                                  self.new_text.toPlainText())
 
@@ -483,7 +487,10 @@ class AttachmentEditDialog(QDialog):
         proposal = proposal or self.proposal
         export_only = bool(getattr(proposal, "export_only", False))
         notes = list(getattr(proposal, "warnings", ()) or ())
-        if export_only:
+        if getattr(proposal, "copy_suffix", ""):
+            notice = tr("Проверьте изменения и сохраните новую копию Office.")
+            self.notice.setText(notice)
+        elif export_only:
             notes.insert(0, _t("Это изменение можно сохранить только как текстовую копию.",
                                "This change can only be saved as a text copy.",
                                "Această modificare poate fi salvată doar ca o copie text."))
@@ -519,10 +526,12 @@ class AttachmentEditDialog(QDialog):
         except (AttachmentError, ValueError) as exc:
             self._show_error(exc)
             return
-        suffix = ".txt" if getattr(current, "export_only", False) else current.attachment.path.suffix
+        office_suffix = getattr(current, "copy_suffix", "")
+        suffix = office_suffix or (".txt" if getattr(current, "export_only", False) else current.attachment.path.suffix)
         initial = current.attachment.path.with_name(current.attachment.path.stem + "-edited" + suffix)
+        filter_title = f"Office (*{office_suffix})" if office_suffix else _t("Файлы", "Files", "Fișiere") + " (*)"
         chosen, _ = QFileDialog.getSaveFileName(self, _t("Сохранить копию", "Save a copy", "Salvează o copie"),
-                                               str(initial), _t("Файлы", "Files", "Fișiere") + " (*)")
+                                               str(initial), filter_title)
         if not chosen:
             return
         try:
@@ -531,4 +540,52 @@ class AttachmentEditDialog(QDialog):
             self._show_error(exc)
             return
         self.saved_copy.emit(str(getattr(saved, "path", saved)))
+        self.accept()
+
+
+class OfficeDraftDialog(ScrimDialog):
+    """The model result is only a preview until the user chooses a new file."""
+    saved = Signal(str)
+
+    def __init__(self, draft, parent=None):
+        super().__init__(parent)
+        self.draft = draft
+        self.setWindowTitle(tr("Просмотр черновика Office"))
+        layout = QVBoxLayout(self.card)
+        layout.setContentsMargins(22, 20, 22, 18)
+        title = _plain_label(draft.title)
+        title.setObjectName("PageTitle")
+        title.setProperty("i18n_skip", True)
+        layout.addWidget(title)
+        layout.addWidget(_plain_label(tr("Проверьте черновик перед сохранением.")))
+        self.preview = QPlainTextEdit(draft.preview)
+        self.preview.setReadOnly(True)
+        layout.addWidget(self.preview, 1)
+        box = QDialogButtonBox()
+        save = box.addButton(tr("Сохранить файл Office…"), QDialogButtonBox.ButtonRole.ActionRole)
+        save.setObjectName("Primary")
+        save.setAutoDefault(False)
+        cancel = box.addButton(tr("Отмена"), QDialogButtonBox.ButtonRole.RejectRole)
+        cancel.setDefault(True)
+        save.clicked.connect(self.save_draft)
+        box.rejected.connect(self.reject)
+        layout.addWidget(box)
+
+    def save_draft(self):
+        stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", self.draft.title).strip(" .")[:90].rstrip(" .")
+        directory = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        suffix = "." + self.draft.kind
+        initial = Path(directory) / ((stem or "Jarvis") + suffix)
+        chosen, _ = QFileDialog.getSaveFileName(self, self.windowTitle(), str(initial), f"Office (*{suffix})")
+        if not chosen:
+            return
+        destination = Path(chosen)
+        if not destination.suffix:
+            destination = destination.with_suffix(suffix)
+        try:
+            result = save_office_draft(self.draft, destination)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("Ошибка"), str(exc))
+            return
+        self.saved.emit(str(result.path))
         self.accept()

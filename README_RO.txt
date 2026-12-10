@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5x — ACTUALIZARE 2026-12-10
+LUXAI LOCAL 0.4.5y — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.5y: Comenzi implicite → Microsoft Office are foldere pentru Word, Excel și PowerPoint. În chat poți cere fișiere DOCX, XLSX și PPTX sau atașa un fișier de editat. Verifică propunerea înainte de salvare.
 
 0.4.5x: Discord e în Comenzi implicite, cu patru foldere. Comenzile oprite sunt roșii, iar grupurile parțial active sunt chihlimbarii.
 

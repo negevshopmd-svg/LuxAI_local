@@ -36,6 +36,8 @@ _ACTIONS = [
     ("run_powershell", "Запуск", "Выполнить команду PowerShell", "Запускает вашу команду или скрипт PowerShell", True),
     # Клавиши
     ("type_text", "Клавиши", "Ввести текст", "Печатает текст в активном окне", True),
+    ("office_shortcut", "Клавиши", "Команда Microsoft Office", "Отправляет выбранное сочетание в окно Word, Excel или PowerPoint", True),
+    ("office_assist", "Программа", "Файл Office с AI", "Готовит создание или правку файла Office в чате", True),
     ("windows_shortcut", "Система", "Команда Windows", "Выполняет выбранную встроенную команду Windows", True),
     ("hotkey", "Клавиши", "Нажать клавишу или сочетание", "Например Ctrl+C, Alt+Tab или Ctrl+Shift+Esc", True),
     ("press_enter", "Клавиши", "Нажать Enter", "Подтверждает ввод в активном окне", True),
@@ -417,6 +419,14 @@ def _v_windows_shortcut(target, raw):
     return target, None
 
 
+def _v_office(target, raw):
+    from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
+    choices = OFFICE_SHORTCUT_LABELS if raw.get("action") == "office_shortcut" else OFFICE_ASSIST_LABELS
+    if not isinstance(target, str) or target not in choices:
+        raise ValueError("Неизвестная команда Microsoft Office.")
+    return target, None
+
+
 def _v_research_dm(target, raw):
     from luxai.discord_research import validate_research_dm_target
     topic, username = validate_research_dm_target(target)
@@ -570,7 +580,7 @@ _VALIDATORS = {
     "mouse_hold": _v_hold, "mouse_right_hold": _v_hold, "wait_minutes": _v_wait_minutes,
     "wait_seconds": _v_wait_seconds, "mouse_scroll": _v_scroll, "open_first_result": _v_first_result,
     "key_sequence": _v_key_sequence, "press_key": _v_press_key, "hotkey": _v_hotkey,
-    "windows_shortcut": _v_windows_shortcut,
+    "windows_shortcut": _v_windows_shortcut, "office_shortcut": _v_office, "office_assist": _v_office,
     "discord_research_dm": _v_research_dm, "visual_click": _v_visual_click, "mouse_move": _v_mouse_move,
 }
 
@@ -602,6 +612,10 @@ def describe_step(step: dict) -> str:
     if step["action"] == "windows_shortcut":
         from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
         return WINDOWS_SHORTCUT_LABELS[step["target"]]
+    if step["action"] in {"office_shortcut", "office_assist"}:
+        from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
+        choices = OFFICE_SHORTCUT_LABELS if step["action"] == "office_shortcut" else OFFICE_ASSIST_LABELS
+        return choices[step["target"]]
     if step["action"] == "key_sequence":
         return title + ": " + " → ".join(step["target"].upper().split(","))
     if step.get("target"):

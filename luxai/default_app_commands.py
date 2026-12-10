@@ -27,6 +27,6 @@ APP_COMMANDS = [
     )),
     built_in("Приложения", "Microsoft Word", "open_app", "word", (
         "открой word", "открой ворд", "открой microsoft word",
-        "запусти word", "запусти ворд",
+        "запусти word", "запусти ворд", "open word", "deschide word", "word", "ворд",
     )),
 ]

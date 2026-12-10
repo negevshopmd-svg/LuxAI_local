@@ -67,6 +67,7 @@ class EditProposal:
     diff: str
     export_only: bool = False
     warnings: tuple[str, ...] = ()
+    copy_suffix: str = ""
 
 
 @dataclass(frozen=True)
@@ -341,8 +342,17 @@ def load_attachment(path: str | Path) -> Attachment:
         return Attachment(**common, kind=suffix[1:], text=text, warnings=tuple(notes),
                           editable=suffix == ".docx" and not truncated and docx_editable(data),
                           truncated=truncated)
+    if suffix in {".xlsx", ".pptx"}:
+        from luxai.office_files import extract_office
+        try:
+            text, truncated = extract_office(data, suffix[1:], max_chars=MAX_EXTRACTED_CHARS)
+        except ValueError as exc:
+            raise AttachmentError(str(exc)) from exc
+        notes = ("Only an excerpt is available; use a shorter file to prepare an edit.",) if truncated else ()
+        return Attachment(**common, kind=suffix[1:], text=text, truncated=truncated,
+                          editable=not truncated, warnings=notes)
     raise AttachmentError(
-        f"Unsupported file type {suffix or '(no extension)'}. Attach text/code, PDF, DOCX, PNG, JPEG or WebP. "
+        f"Unsupported file type {suffix or '(no extension)'}. Attach text, PDF, DOCX, XLSX, PPTX or a supported image. "
         "This file has not been executed or modified."
     )
 
@@ -485,6 +495,20 @@ def propose_text_edit(attachments, attachment_id: str, new_text: str) -> EditPro
     return EditProposal(attachment, normalized, content, diff, export_only, notes)
 
 
+def propose_office_edit(attachment: Attachment, operations: list) -> EditProposal:
+    from luxai.office_files import revise_office
+    if attachment.kind not in {"xlsx", "pptx"} or attachment.truncated or not attachment.editable:
+        raise AttachmentError("Select a complete Excel workbook or PowerPoint presentation.")
+    try:
+        content, changes = revise_office(attachment.content, attachment.kind, operations)
+    except ValueError as exc:
+        raise AttachmentError(str(exc)) from exc
+    diff = "\n\n".join(f"{label}\n− {before}\n+ {after}" for label, before, after in changes)
+    summary = "\n\n".join(f"{label}\n{after}" for label, _, after in changes)
+    return EditProposal(attachment, summary, content, diff, export_only=True,
+                        copy_suffix="." + attachment.kind)
+
+
 def _verify_original(attachment: Attachment) -> None:
     current, signature = _read_file(attachment.path)
     if hashlib.sha256(current).hexdigest() != attachment.sha256 or signature != attachment.stat_signature:
@@ -545,7 +569,13 @@ def save_text_copy(proposal: EditProposal, chosen_path: str | Path) -> EditResul
     if destination.exists():
         raise AttachmentError("The copy destination already exists. Choose a new filename.")
     suffix = destination.suffix.casefold()
-    if suffix == ".docx" and proposal.attachment.kind == "docx" and not proposal.export_only:
+    copy_suffix = getattr(proposal, "copy_suffix", "")
+    if copy_suffix:
+        if suffix != copy_suffix:
+            raise AttachmentError("Choose the original Office file extension for the revised copy.")
+        _verify_original(proposal.attachment)
+        data = proposal.new_content
+    elif suffix == ".docx" and proposal.attachment.kind == "docx" and not proposal.export_only:
         data = proposal.new_content
     elif suffix == ".txt":
         data = proposal.new_text.replace("\v", "\n").encode("utf-8")
@@ -553,18 +583,31 @@ def save_text_copy(proposal: EditProposal, chosen_path: str | Path) -> EditResul
         data = proposal.new_content
     else:
         raise AttachmentError("Choose .txt for a plain-text export, or the supported original document format.")
-    # Audit 7 #20: written beside the destination first and renamed only when complete — a failure
-    # (full disk, unplugged drive) no longer leaves a partial file that blocks the next attempt.
-    # os.rename never replaces an existing file on Windows, so «never overwrite» still holds.
+    return _write_new_copy(data, destination)
+
+
+def save_office_draft(draft, chosen_path: str | Path) -> EditResult:
+    """Write a reviewed draft only to a new user-selected Office file."""
+    destination = Path(chosen_path).expanduser().absolute()
+    if draft.kind not in {"docx", "xlsx", "pptx"} or destination.suffix.casefold() != "." + draft.kind:
+        raise AttachmentError("Select a new file with the matching Office extension.")
+    return _write_new_copy(draft.content, destination)
+
+
+def _write_new_copy(data: bytes, destination: Path) -> EditResult:
+    _check_path(destination, file_required=False)
+    if destination.exists():
+        raise AttachmentError("The copy destination already exists. Choose a new filename.")
     staging = destination.with_name(f".{destination.name}.{uuid.uuid4().hex[:8]}.partial")
     try:
         with staging.open("xb") as output:
             output.write(data)
             output.flush()
             os.fsync(output.fileno())
-        if destination.exists():
-            raise FileExistsError(str(destination))
-        os.rename(staging, destination)
+        if os.name == "nt":
+            os.rename(staging, destination)  # On Windows a rename can never replace the destination.
+        else:
+            os.link(staging, destination)  # Atomic exclusive publication on POSIX.
     except FileExistsError as exc:
         raise AttachmentError("The copy destination already exists. Choose a new filename.") from exc
     except OSError as exc:

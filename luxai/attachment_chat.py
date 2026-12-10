@@ -5,13 +5,14 @@ data, model replies cannot select filesystem paths, and no write happens here.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 import re
 import time
 
 from luxai.api_providers import model_for
-from luxai.chat_attachments import AttachmentError, propose_text_edit
+from luxai.chat_attachments import AttachmentError, propose_office_edit, propose_text_edit
+from luxai.office_files import OfficeDraft, prepare_draft
 from luxai.cloud_http import request_timeout
 from luxai.gguf_backend import GGUFWorkerError
 from luxai.model_json import parse_model_json
@@ -44,10 +45,42 @@ class AttachmentReply:
     edits: tuple = ()
     source: str = "local"
     warnings: tuple[str, ...] = ()
+    draft: OfficeDraft | None = None
 
 
 def _message(config, ru, en, ro, text=""):
     return {"ru": ru, "en": en, "ro": ro}[reply_language(config, text)]
+
+
+_OFFICE_EDITS = (
+    'For XLSX or PPTX the following rules replace the content field rule above. '
+    'For an editable XLSX, use {"attachment_id":"id","operations":[{"sheet":"exact name","cell":"A2",'
+    '"value":12}]} instead of content. Values may be strings, numbers, booleans, null or {"formula":"=SUM(A2:A9)"}. '
+    'Formulas are same-sheet only and may use SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, ROUND, IF, AND, OR, ABS. '
+    'For an editable PPTX, use {"attachment_id":"id","operations":[{"slide":1,"shape":2,'
+    '"paragraph":1,"text":"replacement paragraph"}]}. Indices are 1-based, matching the supplied snapshot. '
+    'To add a PowerPoint slide use {"append":{"title":"heading","bullets":["one short point"]}} in operations. '
+    'Propose changes only to files the user asked to edit. The user reviews and saves a revised Office copy.'
+)
+_DRAFT_SCHEMAS = {
+    "docx": '{"title":"document title","sections":[{"heading":"section heading","paragraphs":["paragraph text"]}]}',
+    "xlsx": '{"title":"workbook title","sheets":[{"name":"Sheet name","rows":[["header", "total"],["value", 12]]}]}',
+    "pptx": '{"title":"presentation title","slides":[{"title":"slide title","bullets":["brief point"]}]}',
+}
+
+
+def _draft_system(config, text, kind):
+    return (
+        "You are Jarvis drafting a " + kind.upper() + " file from the user's request. "
+        + language_instruction(reply_language(config, text)) + " "
+        "Use only the supplied request. You have no tools or filesystem access. "
+        "Do not invent a path or claim to have saved a file. The user reviews the draft before saving. "
+        'Return exactly {"reply":"short message","draft":object} where draft matches: '
+        + _DRAFT_SCHEMAS[kind]
+        + (' Excel cells may contain numbers, strings, booleans, null or {"formula":"=SUM(A2:A8)"}.'
+           if kind == "xlsx" else "")
+        + " If the topic is missing, ask one question in reply and set draft to null."
+    )
 
 
 def _system(config, text):
@@ -100,8 +133,9 @@ def _context(attachments, *, local=False):
             byte_remaining -= len(supplied.encode("utf-8"))
         remaining -= len(supplied)
         truncated = bool(getattr(item, "truncated", False) or len(supplied) != len(original))
-        can_edit = (item.kind in {"text", "docx", "pdf"}
-                    and not truncated and (bool(original) or item.kind == "text"))
+        office_edit = item.kind in {"xlsx", "pptx"} and getattr(item, "editable", False)
+        can_edit = not truncated and (office_edit or
+                   (item.kind in {"text", "docx", "pdf"} and (bool(original) or item.kind == "text")))
         if can_edit:
             allowed.add(item.id)
         if truncated:
@@ -115,10 +149,16 @@ def _context(attachments, *, local=False):
     return documents, allowed, tuple(dict.fromkeys(warnings))
 
 
-def attachment_messages(text, attachments, config, provider, *, local=False, allow_edits=None):
+def attachment_messages(text, attachments, config, provider, *, local=False, allow_edits=None, office_kind=None):
     """Build provider-native image blocks without sending paths or raw binaries."""
     if local and len(str(text)) > MAX_LOCAL_REQUEST_CHARS:
         raise AttachmentError("Shorten the local-model instruction to 1024 characters or use cloud AI.")
+    if office_kind:
+        if office_kind not in _DRAFT_SCHEMAS or attachments:
+            raise AttachmentError("Office drafting needs a format and a standalone request.")
+        prompt = json.dumps({"request": str(text)[:12_000]}, ensure_ascii=False)
+        return [{"role": "system", "content": _draft_system(config, text, office_kind)},
+                {"role": "user", "content": prompt}], set(), ()
     documents, allowed, warnings = _context(attachments, local=local)
     editing = wants_attachment_edit(text) if allow_edits is None else bool(allow_edits)
     if not editing:
@@ -143,47 +183,67 @@ def attachment_messages(text, attachments, config, provider, *, local=False, all
                     "url": item.image_data_url, "detail": "auto",
                 }})
     content = blocks if len(blocks) > 1 else prompt
-    return [{"role": "system", "content": _system(config, text)},
+    system = _system(config, text)
+    if any(item.kind in {"xlsx", "pptx"} for item in attachments):
+        system += "\n" + _OFFICE_EDITS
+    return [{"role": "system", "content": system},
             {"role": "user", "content": content}], allowed, warnings
 
 
-def _decode_reply(raw, attachments, allowed, source, warnings=()):
+def _decode_reply(raw, attachments, allowed, source, warnings=(), *, office_kind=None):
     parsed = parse_model_json(raw)
-    if set(parsed) - {"reply", "edits"}:
+    allowed_fields = {"reply", "draft"} if office_kind else {"reply", "edits"}
+    if set(parsed) - allowed_fields:
         raise ValueError("Unexpected attachment response fields")
     answer, edits = parsed.get("reply"), parsed.get("edits", [])
     if not isinstance(answer, str) or not answer.strip() or len(answer) > MAX_REPLY_CHARS:
         raise ValueError("Missing or oversized attachment reply")
+    if office_kind:
+        data = parsed.get("draft")
+        draft = prepare_draft(office_kind, data) if data is not None else None
+        return AttachmentReply(answer.strip(), source=source, warnings=tuple(warnings), draft=draft)
     if not isinstance(edits, list) or len(edits) > len(attachments):
         raise ValueError("Invalid attachment edit list")
     proposals, seen, total = [], set(), 0
+    by_id = {item.id: item for item in attachments}
     for change in edits:
-        if not isinstance(change, dict) or set(change) != {"attachment_id", "content"}:
+        if not isinstance(change, dict):
             raise ValueError("Invalid attachment edit")
-        identifier, content = change["attachment_id"], change["content"]
+        identifier = change.get("attachment_id")
         if not isinstance(identifier, str) or identifier not in allowed or identifier in seen:
             raise ValueError("Edit refers to an unavailable or incomplete attachment")
-        if not isinstance(content, str):
-            raise ValueError("Edit content must be text")
-        total += len(content)
+        item = by_id[identifier]
+        office = item.kind in {"xlsx", "pptx"}
+        field = "operations" if office else "content"
+        if set(change) != {"attachment_id", field} or not isinstance(change[field], list if office else str):
+            raise ValueError("The edit does not match the attachment format.")
+        total += len(json.dumps(change[field], ensure_ascii=False)) if office else len(change[field])
         if total > MAX_EDIT_CHARS:
             raise ValueError("Attachment edits exceed the size limit")
         seen.add(identifier)
-        proposals.append(propose_text_edit(attachments, identifier, content))
+        proposal = (propose_office_edit(item, change[field]) if office
+                    else propose_text_edit(attachments, identifier, change[field]))
+        proposals.append(proposal)
     return AttachmentReply(answer.strip(), tuple(proposals), source, tuple(warnings))
 
 
 def _review_notice(result, config, text):
     if not result.edits:
         return result
+    if all(edit.copy_suffix for edit in result.edits):
+        notice = _message(config,
+            "Просмотрите правки и нажмите «Сохранить копию», чтобы записать новую версию.",
+            "Review the edits and select Save copy to write the revised file.",
+            "Verifică modificările și apasă «Salvează o copie» pentru a scrie versiunea revizuită.", text)
+        return replace(result, warnings=(notice, *result.warnings))
     notice = _message(config,
         "Это предложения изменений. Исходные файлы не сохранены: просмотрите изменения и нажмите «Применить» или «Сохранить копию».",
         "These are proposed changes. Original files are unchanged: review the edits and select Apply or Save copy.",
         "Acestea sunt propuneri de modificare. Originalele sunt nemodificate: verifică diferențele și apasă Aplică ori Salvează o copie.", text)
-    return AttachmentReply(result.text, result.edits, result.source, (notice, *result.warnings))
+    return replace(result, warnings=(notice, *result.warnings))
 
 
-def _local_reply(agent, text, attachments, config, allow_edits=None):
+def _local_reply(agent, text, attachments, config, allow_edits=None, office_kind=None):
     if len(text) > MAX_LOCAL_REQUEST_CHARS:
         notice = _message(config,
             "Запрос для локальной модели слишком длинный. Сократите его до 1024 символов или используйте облачный AI. Файлы не изменены.",
@@ -195,10 +255,15 @@ def _local_reply(agent, text, attachments, config, allow_edits=None):
             "Instrucțiunea nu a fost scurtată și nu a fost trimisă modelului local.", text)
         return AttachmentReply(notice, warnings=(warning,))
     messages, allowed, warnings = attachment_messages(
-        text, attachments, config, "local", local=True, allow_edits=allow_edits,
+        text, attachments, config, "local", local=True, allow_edits=allow_edits, office_kind=office_kind,
     )
     llm = agent._load_llm() if agent is not None else None
     if llm is None:
+        if office_kind:
+            return AttachmentReply(_message(config,
+                "Выберите локальную модель GGUF или включите облачный AI для создания черновика.",
+                "Choose a local GGUF model or enable cloud AI to draft the file.",
+                "Alege un model GGUF local sau activează AI cloud pentru a redacta fișierul.", text))
         documents = json.loads(messages[1]["content"])["attachments"]
         unreadable = _message(config, "[нет извлечённого текста]", "[no readable text]",
                               "[nu există text lizibil]", text)
@@ -222,13 +287,14 @@ def _local_reply(agent, text, attachments, config, allow_edits=None):
     # Some local models wrap a correct JSON answer with a closed thinking block.
     if isinstance(raw, str):
         raw = re.sub(r"^\s*<think>.*?</think>\s*", "", raw, flags=re.S | re.I)
-    return _decode_reply(raw, attachments, allowed, "local", warnings)
+    return _decode_reply(raw, attachments, allowed, "local", warnings, office_kind=office_kind)
 
 
-def respond_to_attachments(planner, local_agent, text, attachments, *, allow_cloud=None, allow_edits=None):
+def respond_to_attachments(planner, local_agent, text, attachments, *,
+                           allow_cloud=None, allow_edits=None, office_kind=None):
     """Run on a worker after Send; never upload, execute or write during selection."""
     attachments = tuple(attachments)
-    if not attachments or len(attachments) > 8:
+    if len(attachments) > 8 or (not attachments and office_kind is None):
         raise AttachmentError("Select between one and eight attachments.")
     if not isinstance(text, str) or len(text) > 12_000:
         raise AttachmentError("Attachment request is missing or too long.")
@@ -251,17 +317,17 @@ def respond_to_attachments(planner, local_agent, text, attachments, *, allow_clo
                 configured = None
             model = model_for(provider, configured)
             messages, allowed, warnings = attachment_messages(text, attachments, config, provider,
-                                                              allow_edits=allow_edits)
+                                                              allow_edits=allow_edits, office_kind=office_kind)
             response = planner._request(provider, model, key, messages,
                                         request_timeout(config), max_tokens=6000)
             result = _decode_reply(planner._extract_text(response, provider),
-                                   attachments, allowed, "cloud", warnings)
+                                   attachments, allowed, "cloud", warnings, office_kind=office_kind)
             return _review_notice(result, config, text)
         except (ValueError, TypeError, KeyError, AttributeError, OSError, RuntimeError):
             # Do not echo a provider body, file contents or keys into diagnostics.
             cloud_error = True
     try:
-        result = _local_reply(local_agent, text, attachments, config, allow_edits)
+        result = _local_reply(local_agent, text, attachments, config, allow_edits, office_kind)
     except GGUFWorkerError as exc:
         if exc.code == "busy":
             return AttachmentReply(_message(config,
@@ -282,6 +348,5 @@ def respond_to_attachments(planner, local_agent, text, attachments, *, allow_clo
             "Облачный AI недоступен или вернул некорректный ответ; использована локальная обработка.",
             "Cloud AI was unavailable or returned an invalid reply; local processing was used.",
             "AI cloud nu a fost disponibil sau a returnat un răspuns invalid; am folosit procesarea locală.", text)
-        result = AttachmentReply(result.text, result.edits, result.source,
-                                 (notice, *result.warnings))
+        result = replace(result, warnings=(notice, *result.warnings))
     return _review_notice(result, config, text)

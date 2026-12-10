@@ -34,6 +34,9 @@ ALIASES = {
     "ворд": "word",
     "ворде": "word",
     "microsoft word": "word",
+    "эксель": "excel", "эксел": "excel", "microsoft excel": "excel",
+    "пауэрпоинт": "powerpoint", "паверпойнт": "powerpoint",
+    "power point": "powerpoint", "microsoft powerpoint": "powerpoint",
     "калькулятор": "calculator",
     "проводник": "explorer",
     "стим": "steam",
@@ -67,6 +70,8 @@ EXEC_NAMES = {
     "settings": ("SystemSettings.exe",),
     "notepad": ("notepad.exe",),
     "word": ("WINWORD.EXE",),
+    "excel": ("EXCEL.EXE",),
+    "powerpoint": ("POWERPNT.EXE",),
     "calculator": ("calc.exe", "Calculator.exe", "CalculatorApp.exe"),
     "explorer": ("explorer.exe",),
     "vscode": ("Code.exe",),
@@ -86,6 +91,8 @@ COMMON_DIRS = {
     "telegram": ("Telegram Desktop/Telegram.exe",),
     "steam": ("Steam/steam.exe",),
     "spotify": ("Spotify/Spotify.exe",),
+    **{app: tuple(f"Microsoft Office/{folder}/{exe}" for folder in ("root/Office16", "Office16", "Office15"))
+       for app, exe in (("word", "WINWORD.EXE"), ("excel", "EXCEL.EXE"), ("powerpoint", "POWERPNT.EXE"))},
     "vscode": (
         "Programs/Microsoft VS Code/Code.exe",
         "Microsoft VS Code/Code.exe",

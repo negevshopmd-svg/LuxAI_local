@@ -15,12 +15,15 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
 # group key -> the program whose icon is shown («windows» is drawn: four panes)
 SOURCES = {
     "windows": None, "chrome": "chrome", "telegram": "telegram", "spotify": "spotify", "word": "word",
+    "excel": "excel", "powerpoint": "powerpoint", "office": None,
     "discord": "discord", "steam": "steam", "firefox": "firefox", "edge": "edge", "youtube": None,
     "yandex_music": None, "other": None, "defaults": None, "folder": None,
 }
 FALLBACK = {  # glyph, colour — only when the program is not installed
     "windows": ("monitor", "#3b82f6"), "chrome": ("globe", "#4285f4"), "telegram": ("send", "#2aa3e0"),
     "spotify": ("audio-lines", "#1db954"), "word": ("file-text", "#2b5eb4"), "discord": ("message-square", "#5865f2"),
+    "excel": ("layout-grid", "#178553"), "powerpoint": ("panels-top-left", "#c45434"),
+    "office": ("layers", "#6279b2"),
     "steam": ("gamepad-2", "#5fa9df"), "firefox": ("globe", "#ff7139"), "edge": ("globe", "#1b9de2"),
     "youtube": ("play", "#ff2d2d"), "yandex_music": ("file-music", "#ffcc00"), "other": ("layout-grid", ""), "defaults": ("package", ""), "folder": ("folder", ""),
 }
@@ -28,7 +31,7 @@ GROUP_KEYS = {
     "Управление Windows": "windows", "Управление Google Chrome": "chrome", "Управление YouTube": "youtube",
     "Управление Telegram": "telegram", "Управление Spotify": "spotify", "Управление Word": "word",
     "Управление Yandex Music": "yandex_music", "Управление Discord": "discord", "Игры Steam": "steam",
-    "Другие приложения": "other",
+    "Другие приложения": "other", "Управление Microsoft Office": "office",
 }
 _paths: dict[str, Path | None] = {}
 _icons: dict[tuple, QIcon] = {}

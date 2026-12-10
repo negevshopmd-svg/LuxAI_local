@@ -1220,7 +1220,7 @@ class MainWindow(QMainWindow):
     def _pick_chat_files(self):
         chosen, _ = QFileDialog.getOpenFileNames(
             self, tr("Добавить фотографии и файлы"), "",
-            tr("Фотографии и документы") + " (*.png *.jpg *.jpeg *.webp *.txt *.md *.csv *.json *.py *.js *.html *.css *.xml *.yaml *.yml *.log *.pdf *.docx);;"
+            tr("Фотографии и документы") + " (*.png *.jpg *.jpeg *.webp *.txt *.md *.csv *.json *.py *.js *.html *.css *.xml *.yaml *.yml *.log *.pdf *.docx *.xlsx *.pptx);;"
             + tr("Все файлы") + " (*)")
         if chosen:
             self.attachment_tray.add_paths(chosen)
@@ -1232,7 +1232,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "attachment_tray"):
             self.attachment_tray.set_delivery_mode(self.online_planner.enabled())
 
-    def _start_attachment_chat(self, text, attachments, *, config=None, allow_cloud=None):
+    def _start_attachment_chat(self, text, attachments, *, config=None, allow_cloud=None, office_kind=None):
         from luxai.attachment_chat import respond_to_attachments
         self._attachment_token += 1
         token = self._attachment_token
@@ -1241,11 +1241,13 @@ class MainWindow(QMainWindow):
         config = dict(self.cfg) if config is None else dict(config)
         if allow_cloud is None:
             allow_cloud = self.online_planner.enabled()
-        self.mic_status.setText(tr("Читаю прикреплённые файлы…"))
+        self.mic_status.setText(tr("Готовлю черновик Office…" if office_kind else "Читаю прикреплённые файлы…"))
+        options = {"office_kind": office_kind} if office_kind else {}
+
         def work():
             try:
                 result = respond_to_attachments(OnlinePlanner(config), LocalAgent(config),
-                                                text, tuple(attachments), allow_cloud=allow_cloud)
+                                                text, tuple(attachments), allow_cloud=allow_cloud, **options)
                 error = ""
             except Exception as exc:
                 result, error = None, self._error_message(exc)
@@ -1266,21 +1268,14 @@ class MainWindow(QMainWindow):
         if result is not None:
             self._current_route = "cloud: файлы" if result.source == "cloud" else "локальные файлы"
             for proposal in result.edits:
-                label = tr("Просмотреть изменения:") + " " + proposal.attachment.name
-                button = QPushButton()
-                button.setText(button.fontMetrics().elidedText(
-                    label, Qt.TextElideMode.ElideMiddle,
-                    max(280, self.attachment_edits.viewport().width() - 48)))
-                button.setAccessibleName(label)
-                button.setStyleSheet("text-align: left;")
-                button.setProperty("i18n_skip", True)
-                button.setToolTip(proposal.attachment.name)
-                button.setMinimumWidth(0)
-                button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-                set_button_icon(button, "file-text", role="accent")
-                button.clicked.connect(lambda _checked=False, edit=proposal: self._preview_attachment_edit(edit))
-                self.attachment_edit_layout.addWidget(button)
-            self.attachment_edits.setVisible(bool(result.edits))
+                name = proposal.attachment.name
+                self._add_attachment_review(tr("Просмотреть изменения:") + " " + name, name,
+                                            lambda edit=proposal: self._preview_attachment_edit(edit))
+            draft = getattr(result, "draft", None)
+            if draft is not None:
+                self._add_attachment_review(tr("Просмотреть черновик:") + " " + draft.title, draft.title,
+                                            lambda: self._preview_office_draft(draft))
+            self.attachment_edits.setVisible(bool(result.edits or draft is not None))
             answer = result.text
             if result.warnings:
                 answer += "\n\n" + "\n".join(result.warnings)
@@ -1289,6 +1284,30 @@ class MainWindow(QMainWindow):
             self.attachment_edits.hide()
             answer = error or tr("Не удалось прочитать прикреплённые файлы.")
         self._resolved_command(text, answer)
+
+    def _add_attachment_review(self, label, title, callback):
+        button = QPushButton()
+        button.setText(button.fontMetrics().elidedText(
+            label, Qt.TextElideMode.ElideMiddle, max(280, self.attachment_edits.viewport().width() - 48)))
+        button.setAccessibleName(label)
+        button.setStyleSheet("text-align: left;")
+        button.setProperty("i18n_skip", True)
+        button.setToolTip(title)
+        button.setMinimumWidth(0)
+        button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        set_button_icon(button, "file-text", role="accent")
+        button.clicked.connect(lambda _checked=False: callback())
+        self.attachment_edit_layout.addWidget(button)
+
+    def _preview_office_draft(self, draft):
+        from luxai.ui_attachments import OfficeDraftDialog
+        dialog = OfficeDraftDialog(draft, self)
+        self._attachment_dialogs.append(dialog)
+        dialog.saved.connect(lambda path: self.append_message(
+            "Jarvis", tr("Документ сохранён:") + " " + path, "#a5b9dc"))
+        dialog.finished.connect(lambda _code: self._attachment_dialogs.remove(dialog)
+                                if dialog in self._attachment_dialogs else None)
+        dialog.open()
 
     def _preview_attachment_edit(self, proposal):
         from luxai.ui_attachments import AttachmentEditDialog
@@ -2797,7 +2816,10 @@ class MainWindow(QMainWindow):
             word.strip() for word in self.cfg.get("command_chain_words", "и затем, потом").split(",")
             if word.strip()
         ]
-        if isinstance(self.command_registry, CommandRegistry):
+        from luxai.office_shortcuts import office_draft_kind
+        if office_draft_kind(text, self.cfg.get("wake_prefix", "Jarvis")):
+            connectors = []
+        elif isinstance(self.command_registry, CommandRegistry):
             chain_words = list(dict.fromkeys(connectors + [
                 "и затем", "потом", "и", "and then", "then", "and", "și apoi", "si apoi", "apoi", "și", "si",
             ]))
@@ -3424,11 +3446,23 @@ class MainWindow(QMainWindow):
             return True
         protected_workflow = bool(is_discord_message_request(text) or detect_research_dm_request(text)
                                   or detect_discord_screen_review(text) or looks_like_discord_screen_review(text))
-        if saved and saved.get("builtin") and not protected_workflow:
-            from luxai.command_registry import phrase_matches
+        from luxai.command_registry import phrase_matches
+        exact_saved = saved is not None and phrase_matches(saved, text, prefix)
+        if exact_saved and saved.get("builtin") and not protected_workflow:
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
-            if saved.get("id") in WINDOWS_PRESET_GROUPS and saved.get("steps") and phrase_matches(saved, text, prefix):
+            from luxai.default_office_commands import OFFICE_PRESET_GROUPS
+            if (saved.get("id") in WINDOWS_PRESET_GROUPS or saved.get("id") in OFFICE_PRESET_GROUPS
+                    ) and saved.get("steps"):
                 self._execute_registered(text, saved)
+                return True
+        if not protected_workflow and (not exact_saved or saved.get("learned")):
+            from luxai.office_shortcuts import office_draft_kind
+            kind = office_draft_kind(text, prefix)
+            if kind:
+                if current.get("origin"):
+                    self._resolved_command(text, tr("Откройте чат Jarvis на компьютере для работы с Office."))
+                else:
+                    self._start_attachment_chat(text, (), office_kind=kind)
                 return True
         ctx.update(saved=saved, feedback=feedback, protected_workflow=protected_workflow,
                    manual_saved=saved is not None and not saved.get("builtin", False)
@@ -4095,8 +4129,11 @@ class MainWindow(QMainWindow):
 
     def _macro_flow_step(self, step, ctx):
         """Handle steps before the standard macro executor. True when dispatched."""
-        if step["action"] == "windows_shortcut":
+        if step["action"] in {"windows_shortcut", "office_shortcut"}:
             MainWindow._run_windows_shortcut(self, step, ctx)
+            return True
+        if step["action"] == "office_assist":
+            MainWindow._prepare_office_composer(self, step["target"], ctx)
             return True
         if step["action"] in MainWindow._PAUSES:
             count = int(step["target"])
@@ -4108,6 +4145,37 @@ class MainWindow(QMainWindow):
             MainWindow._insert_command_steps(self, step, ctx)
             return True
         return False
+
+    def _prepare_office_composer(self, target, ctx):
+        from luxai.default_office_commands import FORMATS, OFFICE_APPS
+        app, _, mode = target.partition(":")
+        if self._command_queue and self._command_queue[0].get("origin"):
+            ctx["messages"].append(tr("Откройте чат Jarvis на компьютере для работы с Office."))
+        else:
+            self.show_page(3)
+            commands = {
+                "word": "Создай документ Word на тему ",
+                "excel": "Создай таблицу Excel на тему ",
+                "powerpoint": "Создай презентацию PowerPoint на тему ",
+            }
+            prompt = tr(commands[app]).rstrip() + " "
+            if mode == "edit":
+                chosen, _ = QFileDialog.getOpenFileName(self, tr("Выберите файл Office"), "",
+                                                        f"{OFFICE_APPS[app]} (*.{FORMATS[app]})")
+                if not chosen:
+                    ctx["messages"].append(tr("Команда отменена."))
+                    self._finish_visual_macro()
+                    return
+                self.attachment_tray.add_paths([chosen])
+                prompt = tr("Измени прикреплённый файл:") + " "
+            if not self.command.toPlainText().strip():
+                self.command.setPlainText(prompt)
+                cursor = self.command.textCursor()
+                cursor.movePosition(cursor.MoveOperation.End)
+                self.command.setTextCursor(cursor)
+            self.command.setFocus()
+            ctx["messages"].append(tr("Дополните запрос в чате и отправьте его."))
+        self._schedule_macro_step(0, ctx)
 
     MAX_COMMAND_EXPANSIONS = 20
 

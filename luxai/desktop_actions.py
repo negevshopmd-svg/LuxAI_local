@@ -510,6 +510,9 @@ def execute_desktop_step(raw: dict, *, preferred_hwnd=0, approved_window=None) -
     """
     step = validate_step(raw)
     action, target = step["action"], step["target"]
+    if action == "office_shortcut":
+        from luxai.office_shortcuts import perform_office_shortcut
+        return perform_office_shortcut(target, preferred_hwnd)
     if action == "windows_shortcut":
         from luxai.windows_shortcuts import perform
         return perform(target, preferred_hwnd, approved_window=approved_window)

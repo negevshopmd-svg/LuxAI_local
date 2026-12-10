@@ -1,3 +1,15 @@
+## 0.4.5y — Microsoft Office commands and AI file editing (2026-12-11)
+
+- Default Commands now has a Microsoft Office group with Word, Excel and PowerPoint. Word includes
+  the 28 requested actions and adds heading styles, bullets and Track Changes. Excel includes
+  worksheet navigation, filters, tables and AutoSum. PowerPoint includes slide editing and slideshow actions.
+- Jarvis can draft DOCX, XLSX and PPTX files in chat and preview them before saving. Attach a file
+  to propose Word text edits, Excel cell and formula changes, or PowerPoint text changes and new
+  slides. Excel and PowerPoint revisions save to a new copy. Word's existing in-place editing
+  applies to compatible text edits with the original paragraph structure.
+- Tests: test_office_045y.py covers native files, the simulated model response, command folders and
+  focus checks. Not tested live: sending shortcuts to Microsoft Office or using a configured AI model.
+
 ## 0.4.5x — Discord folders and command power states (2026-12-10)
 
 - The default Commands collection now contains Discord, with 35 presets arranged under Voice and calls,

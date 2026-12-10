@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5x — UPDATE 2026-12-10
+LUXAI LOCAL (JARVIS) 0.4.5y — UPDATE 2026-12-11
+
+0.4.5y: Default Commands → Microsoft Office has Word, Excel and PowerPoint folders. Ask for a DOCX, XLSX or PPTX in chat, or attach a file to edit. Review the result before saving.
 
 0.4.5x: Discord is now inside Default Commands, with four folders. Disabled commands are red and partially enabled groups are amber.
 
