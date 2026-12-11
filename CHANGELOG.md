@@ -1,3 +1,8 @@
+## 0.4.6e — Continuous guides in the command tree (2026-12-11)
+
+- The vertical guide now continues through an expanded last folder and ends at its last visible command. Collapsing or filtering folders updates the guide length.
+- Verified in the Qt command tree in dark and light themes. Not tested live: clicking in the elevated installed window.
+
 ## 0.4.6d — Steam navigation and game launch by title (2026-12-11)
 
 - Manage Steam replaces Steam Games with ten client commands for the library, downloads, screenshots, store, friends, news, settings, game servers, Big Picture, and the Steam launcher.

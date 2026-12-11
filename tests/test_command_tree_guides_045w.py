@@ -67,9 +67,19 @@ class CommandTreeGuidesTests(unittest.TestCase):
                 last.setHidden(True)
                 self.app.processEvents()
                 image = tree.viewport().grab().toImage()
-                self.assertEqual(image.pixelColor(parent_x, first_row.center().y()), surface)
+                folder = first.parent()
+                folder_row = tree.visualItemRect(folder)
+                self.assertEqual(image.pixelColor(parent_x, folder_row.bottom()), rail)
+                self.assertEqual(image.pixelColor(parent_x, first_row.top()), rail)
+                self.assertEqual(image.pixelColor(parent_x, first_row.bottom() - 2), surface)
                 self.assertEqual(image.pixelColor(folder_x, first_row.bottom() - 2), surface)
                 self.assertEqual(image.pixelColor(folder_x, first_row.top() + 2), rail)
+
+                folder.setExpanded(False)
+                self.app.processEvents()
+                image = tree.viewport().grab().toImage()
+                self.assertEqual(image.pixelColor(parent_x, folder_row.top()), rail)
+                self.assertEqual(image.pixelColor(parent_x, folder_row.bottom() - 2), surface)
 
     def test_selected_folder_keeps_its_parent_guide_outside_the_rounded_highlight(self):
         tree, _, first, _, surface = self.tree("dark")

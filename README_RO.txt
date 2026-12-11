@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6d — ACTUALIZARE 2026-12-11
+LUXAI LOCAL 0.4.6e — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6e: Linia din arborele comenzilor continuă prin ultimul dosar deschis, până la ultima comandă vizibilă.
 
 0.4.6d: Control Steam are 10 comenzi pentru client. Spune «Deschide [titlul jocului]» pentru a găsi un joc din bibliotecile Steam de pe PC.
 

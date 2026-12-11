@@ -110,19 +110,20 @@ class CommandTreeWidget(QTreeWidget):
         painter.restore()
 
     def _draw_guides(self, painter, rect, item, x, rtl):
-        """Continue a parent rail only as far as its last visible child."""
+        """Keep every rail continuous through its visible subtree."""
         guide = QColor(self._colors["muted"])
         guide.setAlphaF(0.20)
         step = self.indentation() * (1 if rtl else -1)
-        immediate = True
+        continues = item is not None and item.isExpanded() and any(
+            not item.child(i).isHidden() for i in range(item.childCount())
+        )
         while item is not None and (parent := item.parent()) is not None:
             x += step
             if not rect.left() <= x <= rect.right():
                 break
             following = range(parent.indexOfChild(item) + 1, parent.childCount())
-            continues = any(not parent.child(i).isHidden() for i in following)
-            if immediate or continues:
-                end = rect.bottom() if continues else rect.center().y()
-                painter.fillRect(x, rect.top(), 1, end - rect.top() + 1, guide)
+            # Later visible rows in an inner branch also extend the outer rail.
+            continues = continues or any(not parent.child(i).isHidden() for i in following)
+            end = rect.bottom() if continues else rect.center().y()
+            painter.fillRect(x, rect.top(), 1, end - rect.top() + 1, guide)
             item = parent
-            immediate = False

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6d — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6e — UPDATE 2026-12-11
+
+0.4.6e: Command-tree guides continue through the last expanded folder to the last visible command.
 
 0.4.6d: Manage Steam adds 10 client commands. Say “Open [game title]” to find a game in the local Steam libraries.
 
