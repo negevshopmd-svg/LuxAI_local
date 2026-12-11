@@ -1,3 +1,9 @@
+## 0.4.6d — Steam navigation and game launch by title (2026-12-11)
+
+- Manage Steam replaces Steam Games with ten client commands for the library, downloads, screenshots, store, friends, news, settings, game servers, Big Picture, and the Steam launcher.
+- Say or type “Open [game title]” to look up an exact title in the local Steam libraries. Existing game presets and standalone Firefox and Edge launches are hidden from the default tree. Customized legacy presets appear under personal commands.
+- Verified local manifests, command routing, and simulated Steam requests. Not tested live: opening Steam pages or starting a game.
+
 ## 0.4.6c — Telegram Desktop commands (2026-12-11)
 
 - The default Telegram group now contains 29 commands across Chats, Folders, Drafts, and Window. Open Saved Messages, search the active chat, navigate folders and archive, and prepare or format a draft.

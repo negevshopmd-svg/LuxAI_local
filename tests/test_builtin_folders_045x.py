@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from luxai.command_registry import CommandRegistry
-from luxai.default_commands import BUILTINS
+from luxai.default_commands import BUILTINS, HIDDEN_DEFAULT_IDS
 from luxai.default_discord_commands import DISCORD_PRESET_GROUPS
 from luxai.icons import ICON_COLOR_ROLE
 from luxai.ui_commands import CommandsPage, GROUP_ROLE
@@ -43,7 +43,8 @@ class BuiltinFoldersTests(unittest.TestCase):
         self.assertEqual(discord.text(0), "Control Discord")
         self.assertEqual(personal.text(0), "Discord")
         self.assertEqual(personal.child(0).data(0, Qt.ItemDataRole.UserRole), personal_command["id"])
-        self.assertEqual(set(defaults.data(0, GROUP_ROLE)["ids"]), {entry["id"] for entry in BUILTINS})
+        self.assertEqual(set(defaults.data(0, GROUP_ROLE)["ids"]),
+                         {entry["id"] for entry in BUILTINS} - HIDDEN_DEFAULT_IDS)
         self.assertEqual(set(discord.data(0, GROUP_ROLE)["ids"]), set(DISCORD_PRESET_GROUPS))
         self.assertEqual([discord.child(i).childCount() for i in range(discord.childCount())], [8, 10, 11, 6])
 

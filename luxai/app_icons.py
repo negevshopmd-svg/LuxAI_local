@@ -29,7 +29,7 @@ FALLBACK = {  # glyph, colour — only when the program is not installed
 GROUP_KEYS = {
     "Управление Windows": "windows", "Управление Google Chrome": "chrome", "Управление YouTube": "youtube",
     "Управление Telegram": "telegram", "Управление Spotify": "spotify", "Управление Word": "word",
-    "Управление Yandex Music": "yandex_music", "Управление Discord": "discord", "Игры Steam": "steam",
+    "Управление Yandex Music": "yandex_music", "Управление Discord": "discord", "Управление Steam": "steam",
     "Другие приложения": "other", "Управление Microsoft Office": "office",
 }
 _paths: dict[str, Path | None] = {}

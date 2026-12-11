@@ -337,6 +337,24 @@ Q,W,E,R,D — от 2 до 24 клавиш|||Q,W,E,R,D — 2 to 24 keys|||Q,W,E,R
 Изменения сохраняются между обновлениями.|||Changes are kept across updates.|||Modificările se păstrează după actualizări.
 Приложения|||Applications|||Aplicații
 Игры Steam|||Steam games|||Jocuri Steam
+Управление Steam|||Manage Steam|||Control Steam
+Библиотека и загрузки Steam|||Steam library and downloads|||Bibliotecă și descărcări Steam
+Открыть библиотеку Steam|||Open Steam library|||Deschide biblioteca Steam
+Открыть загрузки Steam|||Open Steam downloads|||Deschide descărcările Steam
+Открыть скриншоты Steam|||Open Steam screenshots|||Deschide capturile Steam
+Магазин и друзья Steam|||Steam store and friends|||Magazin și prieteni Steam
+Открыть магазин Steam|||Open Steam store|||Deschide magazinul Steam
+Открыть список друзей Steam|||Open Steam friends list|||Deschide lista de prieteni Steam
+Открыть новости Steam|||Open Steam news|||Deschide știrile Steam
+Клиент Steam|||Steam client|||Client Steam
+Открыть настройки Steam|||Open Steam settings|||Deschide setările Steam
+Открыть игровые серверы Steam|||Open Steam game servers|||Deschide serverele Steam
+Открыть Steam Big Picture|||Open Steam Big Picture|||Deschide Steam Big Picture
+Раздел Steam|||Steam section|||Secțiune Steam
+Открывает выбранный раздел в клиенте Steam|||Opens a selected section in the Steam client|||Deschide secțiunea aleasă în clientul Steam
+Неизвестный раздел Steam.|||Unknown Steam section.|||Secțiune Steam necunoscută.
+Не удалось открыть раздел Steam.|||Could not open the Steam section.|||Secțiunea Steam nu a putut fi deschisă.
+Команда передана Steam.|||Request sent to Steam.|||Comanda a fost trimisă către Steam.
 Файлы|||Files|||Fișiere
 Мои команды|||My commands|||Comenzile mele
 Выученные команды|||Learned commands|||Comenzi învățate

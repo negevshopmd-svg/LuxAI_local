@@ -296,6 +296,7 @@ class MainWindow(QMainWindow):
     discord_call_ready = Signal(str, str)
     discord_quick_ready = Signal(str, str, str)
     steam_profile_ready = Signal(str, str)
+    steam_game_ready = Signal(str, str, object)
     visual_reasoner_ready = Signal(str, str)
     adaptive_task_ready = Signal(str, str, object)
     adaptive_task_progress = Signal(str, str)
@@ -331,6 +332,7 @@ class MainWindow(QMainWindow):
         self.online_planner = OnlinePlanner(self.cfg)
         self.online_plan_ready.connect(self._on_online_plan)
         self.direct_task_ready.connect(self._on_direct_task_ready)
+        self.steam_game_ready.connect(self._on_steam_game_ready)
         self.screen_inspection_ready.connect(self._on_screen_inspection_ready)
         self.ocr_setup_ready.connect(self._on_ocr_setup_ready)
         self.selected_summary_ready.connect(self._on_selected_summary_ready)
@@ -2997,6 +2999,7 @@ class MainWindow(QMainWindow):
         title = GAMES.get(plan["target"], (None, plan["target"]))[1]
         verbs = {
             "launch_game": {"ru": "Запустить", "ro": "Pornește", "en": "Launch"},
+            "steam_verified": {"ru": "Запустить", "ro": "Pornește", "en": "Launch"},
             "close_app": {"ru": "Закрыть", "ro": "Închide", "en": "Close"},
             "set_system_volume": {"ru": "Громкость Windows", "ro": "Volumul Windows", "en": "Windows volume"},
             "get_system_volume": {"ru": "Прочитать громкость Windows", "ro": "Citește volumul Windows", "en": "Read Windows volume"},
@@ -3452,8 +3455,10 @@ class MainWindow(QMainWindow):
             from luxai.default_chrome_commands import CHROME_PRESET_GROUPS
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
             from luxai.default_office_commands import OFFICE_PRESET_GROUPS
+            from luxai.default_steam_commands import STEAM_PRESET_GROUPS
             from luxai.default_telegram_commands import TELEGRAM_PRESET_GROUPS
-            preset_groups = (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS, TELEGRAM_PRESET_GROUPS)
+            preset_groups = (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS,
+                             TELEGRAM_PRESET_GROUPS, STEAM_PRESET_GROUPS)
             preset_id = saved.get("id")
             if saved.get("steps") and any(preset_id in group for group in preset_groups):
                 self._execute_registered(text, saved)
@@ -3680,6 +3685,10 @@ class MainWindow(QMainWindow):
                 kwargs={"generation": self._command_generation},
                 daemon=True, name="JarvisLiveMacroPlanner",
             ).start()
+            return True
+        from luxai.steam_games import steam_launch_title
+        if not protected_workflow and steam_launch_title(text):
+            self._start_adaptive_task(text)
             return True
         return False
 
@@ -4581,7 +4590,7 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             output = str(exc)
             ok = False
-        if windows_target is not None:
+        if windows_target is not None or step["action"] == "steam_page":
             output = tr(output, reply_language(self.cfg, context["text"]))
         if not self._closed and self._macro_context is context:
             try:
@@ -4672,10 +4681,30 @@ class MainWindow(QMainWindow):
                          args=(token, text, runtime, task_id, clarification, feedback),
                          daemon=True, name="JarvisAdaptiveTask").start()
 
+    def _on_steam_game_ready(self, token, text, plan):
+        if self._closed or self._adaptive_token != token or not self._processing or self._active_text != text:
+            return
+        self._adaptive_token = None
+        self._adaptive_runtime = None
+        self._start_native_plan(text, plan)
+
     def _adaptive_task_worker(self, token, text, runtime, task_id, clarification, feedback):
         from luxai.desktop_agent import CloudTaskDecider
         from luxai.task_agent import run_task, TaskResult
         try:
+            if not (task_id or clarification or feedback or runtime.cancel_event.is_set()):
+                from luxai.command_registry import APP_TARGETS
+                from luxai.steam_games import installed_steam_game, steam_launch_title
+                title = steam_launch_title(text)
+                match = (installed_steam_game(title) if title and
+                         getattr(runtime, "direct_app", None) not in APP_TARGETS else None)
+                if match is not None:
+                    if not self._closed and self._adaptive_token == token and not runtime.cancel_event.is_set():
+                        appid, name = match
+                        self.steam_game_ready.emit(token, text, {
+                            "action": "steam_verified", "target": name, "appid": appid,
+                        })
+                    return
             memory = self._task_memory()
             result = run_task(text, CloudTaskDecider(runtime), runtime, memory=memory,
                               task_id=task_id, clarification=clarification,

@@ -22,7 +22,7 @@ GAMES = {
 
 ALIASES = {
     "dota2": ("dota", "dota 2", "дота", "доту", "доты", "дота 2", "доту 2"),
-    "cs2": ("cs2", "cs 2", "csgo", "cs:go", "кс2", "кс 2", "контр страйк", "counter strike"),
+    "cs2": ("cs", "кс", "cs2", "cs 2", "csgo", "cs:go", "кс2", "кс 2", "контр страйк", "counter strike"),
     "warthunder": (
         "war thunder", "warthunder", "war-thunder", "war tander", "war tunder",
         "war thunder game", "вар тандер", "вартандер", "вар тандр", "вар тандэр", "war-tunder",
@@ -57,18 +57,11 @@ def mentions_known_game(text: str) -> bool:
     )
 
 
-def local_game_request(text: str) -> dict | None:
-    """Recognize one complete named-game request, without an API or app scan.
-
-    Do not extract a launch verb from quoted speech, a message body, a how-to
-    question, a negative instruction or only the first half of a compound task.
-    The known game ID still comes from GAMES, never from the user's words.
-    """
+def _named_game_command(text: str, *, literal_title=False) -> tuple[str, str] | None:
+    """Read a game title only after a complete, leading launch or close verb."""
     from luxai.fast_intents import command_text
-    value = command_text(text).casefold().translate(str.maketrans({
-        "ă": "a", "â": "a", "î": "i", "ș": "s", "ț": "t",
-    }))
-    value = re.sub(r"\s+", " ", value).strip().rstrip(" .!?")
+    title_text = " ".join(command_text(text).casefold().split()).rstrip(" .!?")
+    value = title_text.translate(str.maketrans("ăâîșț", "aaist"))
     launch = (
         r"открой|открыть|открывай|откроешь|запусти|запустить|запускай|"
         r"включи|включить|open|launch|start|run|play|deschide(?:-mi)?|deschidea|"
@@ -85,23 +78,66 @@ def local_game_request(text: str) -> dict | None:
     # quoted message or a compound goal into a different game command.
     courtesy = r"(?:(?:пожалуйста|please|te rog(?: frumos)?)[,;]?\s+)?"
     article = r"(?:the\s+)?(?:(?:игру|игры|окно(?:\s+игры)?|приложение|(?:game|app|application|window)(?:\s+(?:of|for))?|jocul|joc|fereastra(?:\s+jocului)?)\s+)?"
+    if literal_title:
+        article = ""
     platform = r"(?:\s+(?:в стим(?:е)?|в steam|через steam|in steam|on steam|through steam|prin steam|din steam|in steam))?"
     for action, verbs in (("launch_game", launch), ("close_app", close)):
         match = re.fullmatch(prefix + r"(?:" + verbs + r")[\s,:]+" + courtesy + article + r"(.+?)" + platform + r"(?:\s+(?:acum|now|сейчас))?", value)
         if not match:
             continue
-        target = match.group(1).strip()
-        target = re.sub(r"\s+(?:window|окно)$", "", target)
+        target = title_text[match.start(1):match.end(1)].strip()
+        if not literal_title:
+            target = re.sub(r"\s+(?:window|окно)$", "", target)
         # Quotes around the explicitly named game are data, not a second
         # command; the complete action phrase must still have matched above.
         if len(target) >= 2 and (target[0], target[-1]) in {
             ('"', '"'), ("'", "'"), ("«", "»"), ("“", "”"),
         }:
             target = target[1:-1].strip()
-        for game, aliases in ALIASES.items():
-            if target in {*aliases, GAMES[game][1].casefold()}:
-                return {"action": action, "target": game}
+        return action, target
     return None
+
+
+def local_game_request(text: str) -> dict | None:
+    """Recognize well-known titles immediately, without a library scan."""
+    request = _named_game_command(text)
+    if request is None:
+        return None
+    action, target = request
+    for game, aliases in ALIASES.items():
+        if target in {*aliases, GAMES[game][1].casefold()}:
+            return {"action": action, "target": game}
+    return None
+
+
+def steam_launch_title(text: str) -> str | None:
+    """Return the literal title of an explicit launch request."""
+    request = _named_game_command(text, literal_title=True)
+    if request is None or request[0] != "launch_game":
+        return None
+    title = request[1]
+    if len(title) > 100 or re.search(r"\b(?:and then|и затем|потом|și apoi|si apoi)\b", title):
+        return None
+    return title
+
+
+def installed_steam_game(title: str, *, index=None) -> tuple[int, str] | None:
+    """Resolve a single exact title from local Steam manifests."""
+    from luxai.game_detect import SteamIndex
+
+    if not title or len(title) > 100 or re.search(r"[\x00-\x1f<>/\\]", title):
+        return None
+    query = _normalized(title)
+    if not query:
+        return None
+    steam = SteamIndex() if index is None else index
+    try:
+        steam.refresh()
+    except (OSError, ValueError):
+        return None
+    matches = {int(appid): name for appid, name in steam.games.values()
+               if re.fullmatch(r"[1-9][0-9]{0,7}", appid) and _normalized(name) == query}
+    return next(iter(matches.items())) if len(matches) == 1 else None
 
 
 def lookup_steam_game(title: str, timeout: int = 4) -> tuple[int, str] | None:
@@ -144,7 +180,21 @@ def lookup_steam_game(title: str, timeout: int = 4) -> tuple[int, str] | None:
 def launch_steam_game(app_id: int) -> bool:
     if type(app_id) is not int or app_id < 1 or app_id > 100_000_000:
         return False
-    uri = f"steam://rungameid/{app_id}"
+    return _open_steam_uri(f"steam://rungameid/{app_id}")
+
+
+def open_steam_page(target: str) -> str:
+    from luxai.default_steam_commands import STEAM_PAGE_URLS
+
+    url = STEAM_PAGE_URLS.get(target)
+    if url is None:
+        raise ValueError("Неизвестный раздел Steam.")
+    if not _open_steam_uri(url):
+        raise OSError("Не удалось открыть раздел Steam.")
+    return "Команда передана Steam."
+
+
+def _open_steam_uri(uri: str) -> bool:
     try:
         if os.name == "nt":
             os.startfile(uri)

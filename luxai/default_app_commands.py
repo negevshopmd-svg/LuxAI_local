@@ -11,7 +11,7 @@ APP_COMMANDS = [
         "открой дискорд", "запусти дискорд", "открой discord", "open discord",
     )),
     built_in("Приложения", "Steam", "open_app", "steam", (
-        "открой стим", "открой steam", "запусти стим", "open steam",
+        "открой стим", "открой steam", "запусти стим", "open steam", "deschide steam",
     )),
     built_in("Приложения", "Google Chrome", "open_app", "chrome", (
         "открой хром", "открой google chrome", "open chrome", "запусти хром",

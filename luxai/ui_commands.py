@@ -64,6 +64,8 @@ from luxai.ui_command_menu import CommandContextMenu
 from luxai.command_transfer import export_payload, import_payload, is_agent_command
 from luxai.default_discord_commands import DISCORD_FOLDERS, DISCORD_GROUP, DISCORD_PRESET_GROUPS
 from luxai.default_chrome_commands import CHROME_FOLDERS, CHROME_GROUP, CHROME_PRESET_GROUPS
+from luxai.default_commands import HIDDEN_DEFAULT_IDS
+from luxai.default_steam_commands import STEAM_FOLDERS, STEAM_GROUP, STEAM_PRESET_GROUPS
 from luxai.default_office_commands import OFFICE_APPS, OFFICE_GROUP, OFFICE_PRESET_GROUPS, office_section
 from luxai.default_telegram_commands import TELEGRAM_FOLDERS, TELEGRAM_GROUP, TELEGRAM_PRESET_GROUPS
 from luxai.default_windows_commands import (
@@ -79,6 +81,7 @@ _DEFAULT_FOLDERS = {
     OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
     CHROME_GROUP: (CHROME_PRESET_GROUPS, CHROME_FOLDERS),
     TELEGRAM_GROUP: (TELEGRAM_PRESET_GROUPS, TELEGRAM_FOLDERS),
+    STEAM_GROUP: (STEAM_PRESET_GROUPS, STEAM_FOLDERS),
 }
 _ERROR_SOURCES = {
     "Command was deleted": "Команда была удалена.",
@@ -364,7 +367,8 @@ class CommandsPage(QWidget):
 
     def _visible_entries(self):
         return [entry for entry in self.registry.entries()
-                if is_agent_command(entry) == self._agent_mode]
+                if is_agent_command(entry) == self._agent_mode
+                and (entry["id"] not in HIDDEN_DEFAULT_IDS or entry.get("customized"))]
 
     def _warn_phrase_conflicts(self, identifier):
         """Audit 7 #3: a second command with the same exact phrase can never run — say so."""
@@ -398,7 +402,7 @@ class CommandsPage(QWidget):
         entries = self._visible_entries()
         named_groups = self._group_names("folders") + self._group_names("collections")
         default_entries = [] if self._agent_mode else [
-            entry for entry in entries if entry["builtin"]
+            entry for entry in entries if entry["builtin"] and entry["id"] not in HIDDEN_DEFAULT_IDS
             and (not entry.get("customized") or entry["category"] not in named_groups)
         ]
         personal = [entry for entry in entries if entry not in default_entries]
@@ -414,7 +418,7 @@ class CommandsPage(QWidget):
         order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, CHROME_GROUP,
                  "Управление YouTube", TELEGRAM_GROUP,
                  "Управление Spotify",
-                 "Управление Yandex Music", "Другие приложения", "Игры Steam"]
+                 "Управление Yandex Music", STEAM_GROUP]
         for name in order + sorted(set(groups) - set(order)):
             if name not in groups:
                 continue
@@ -437,7 +441,10 @@ class CommandsPage(QWidget):
 
         user_groups = defaultdict(list)
         for entry in personal:
-            user_groups[entry["category"]].append(entry)
+            category = entry["category"]
+            if entry["id"] in HIDDEN_DEFAULT_IDS and category in {"Приложения", "Игры Steam"}:
+                category = "Мои команды"
+            user_groups[category].append(entry)
         for kind, names in (("folders", self._group_names("folders")),
                             ("collections", self._group_names("collections"))):
             for name in names:
@@ -566,6 +573,8 @@ class CommandsPage(QWidget):
             return CHROME_GROUP
         if entry.get("id") in TELEGRAM_PRESET_GROUPS or category == TELEGRAM_GROUP:
             return TELEGRAM_GROUP
+        if entry.get("id") in STEAM_PRESET_GROUPS or category == STEAM_GROUP:
+            return STEAM_GROUP
         if entry.get("id") in OFFICE_PRESET_GROUPS or category == "Microsoft Office":
             return OFFICE_GROUP
         if category in ("Windows", "Файлы"):

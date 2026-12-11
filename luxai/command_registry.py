@@ -197,7 +197,7 @@ def checked_command(raw, builtin=False):
     location = raw.get("location", "desktop")
     raw_steps = raw.get("steps")
     if not raw_steps and action in {
-        "windows_shortcut", "office_shortcut", "office_assist", "chrome_shortcut", "telegram_shortcut",
+        "windows_shortcut", "office_shortcut", "office_assist", "chrome_shortcut", "telegram_shortcut", "steam_page",
     }:
         raw_steps = [{"action": action, "target": target}]
     validated_steps = []
@@ -265,7 +265,7 @@ def checked_command(raw, builtin=False):
         target = safe_name(target, is_folder=action == "create_folder")
     if action not in ("create_file", "create_folder", "open_app", "launch_game",
                       "steam_verified", "discord_key", "windows_shortcut", "office_shortcut", "office_assist",
-                      "chrome_shortcut", "telegram_shortcut"):
+                      "chrome_shortcut", "telegram_shortcut", "steam_page"):
         target = ""
     if location not in ALLOWED_LOCATIONS:
         raise ValueError("Invalid destination")

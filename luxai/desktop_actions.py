@@ -510,6 +510,9 @@ def execute_desktop_step(raw: dict, *, preferred_hwnd=0, approved_window=None) -
     """
     step = validate_step(raw)
     action, target = step["action"], step["target"]
+    if action == "steam_page":
+        from luxai.steam_games import open_steam_page
+        return open_steam_page(target)
     if action == "telegram_shortcut":
         from luxai.telegram_shortcuts import perform_telegram_shortcut
         return perform_telegram_shortcut(target, preferred_hwnd)
