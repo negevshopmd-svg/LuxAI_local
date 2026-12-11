@@ -75,6 +75,13 @@ def _program_pixmap(key: str, size: int) -> QPixmap | None:
     return None if pixmap.isNull() else pixmap
 
 
+def _tree_icon(canvas: QPixmap) -> QIcon:
+    # Qt otherwise generates the selected pixmap using the system highlight color.
+    picture = QIcon(canvas)
+    picture.addPixmap(canvas, QIcon.Mode.Selected)
+    return picture
+
+
 def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0) -> QIcon:
     """The app's icon on a rounded tile; cached per theme."""
     cache = (key, theme, size, ratio)
@@ -107,7 +114,7 @@ def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0)
         mark = glyph(name, color=colour or palette["muted"]).pixmap(QSize(int(inner * ratio), int(inner * ratio)))
         painter.drawPixmap(QRectF(offset, offset, inner, inner), mark, QRectF(mark.rect()))
     painter.end()
-    result = QIcon(canvas)
+    result = _tree_icon(canvas)
     _icons[cache] = result
     return result
 
@@ -138,4 +145,4 @@ def padded_icon(source: QIcon, inner: int, size: int = 26, ratio: float = 2.0) -
     offset = (size - inner) / 2
     painter.drawPixmap(QRectF(offset, offset, inner, inner), picture, QRectF(picture.rect()))
     painter.end()
-    return QIcon(canvas)
+    return _tree_icon(canvas)

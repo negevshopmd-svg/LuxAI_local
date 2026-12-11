@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.5z — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6a — UPDATE 2026-12-11
+
+0.4.6a: Command and app icons keep their colors when you select a row.
 
 0.4.5z: The Microsoft Office group in Default Commands uses the Office logo with a transparent background.
 

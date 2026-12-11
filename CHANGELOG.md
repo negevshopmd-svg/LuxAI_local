@@ -1,3 +1,8 @@
+## 0.4.6a — Command icon colors on selection (2026-12-11)
+
+- Command and app icons keep their original colors when their row is selected. The row still uses the active theme's highlight.
+- Tested with a green system highlight and the orange Jarvis accent in both themes, including a simulated click in the command tree.
+
 ## 0.4.5z — Microsoft Office command-group icon (2026-12-11)
 
 - The Microsoft Office command group uses the Office mark with a transparent background.

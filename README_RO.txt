@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.5z — ACTUALIZARE 2026-12-11
+LUXAI LOCAL 0.4.6a — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6a: Pictogramele din Comenzi își păstrează culorile când selectezi un rând.
 
 0.4.5z: Grupul Microsoft Office din Comenzi implicite are sigla Office cu fundal transparent.
 

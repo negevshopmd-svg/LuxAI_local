@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QTreeWidgetItem
 
@@ -85,6 +85,32 @@ class CommandTreeGuidesTests(unittest.TestCase):
                          before.pixelColor(parent_x, row.center().y()))
         self.assertEqual(after.pixelColor(sample_x, row.top() + 1), surface)
         self.assertEqual(after.pixelColor(sample_x, row.center().y()), QColor(tree._colors["selection"]))
+
+    def test_command_icons_keep_their_colors_when_selected(self):
+        original_palette = self.app.palette()
+        self.addCleanup(self.app.setPalette, original_palette)
+        green_highlight = QPalette(original_palette)
+        green_highlight.setColor(QPalette.ColorRole.Highlight, QColor("#008844"))
+        self.app.setPalette(green_highlight)
+
+        directory = self.enterContext(TemporaryDirectory())
+        page = CommandsPage(CommandRegistry(Path(directory) / "commands.json"))
+        self.addCleanup(page.close)
+        for theme in ("dark", "light"):
+            page.tree.setProperty("jarvisIconTheme", theme)
+            page.refresh()
+            defaults = page.tree.topLevelItem(0)
+            windows, office = defaults.child(0), defaults.child(2)
+            word = office.child(0)
+            command = word.child(0).child(0)
+            for item in (windows, office, word, command):
+                with self.subTest(theme=theme, name=item.text(0)):
+                    picture = item.icon(0)
+                    size = page.tree.iconSize()
+                    normal = picture.pixmap(size, QIcon.Mode.Normal).toImage()
+                    selected = picture.pixmap(size, QIcon.Mode.Selected).toImage()
+                    self.assertFalse(normal.isNull())
+                    self.assertEqual(selected, normal)
 
     def test_toolbar_controls_use_distinct_icons_and_expand_or_collapse_by_keyboard(self):
         directory = self.enterContext(TemporaryDirectory())
