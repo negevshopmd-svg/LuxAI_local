@@ -10,7 +10,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox, QCompleter, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
-    QSpinBox, QWidget,
+    QSpinBox,
 )
 
 from luxai.action_catalog import CATALOG, HOTKEYS, SINGLE_KEYS, validate_step
@@ -124,7 +124,7 @@ class StepRow(QFrame):
             button.setDefault(False)
         self._mark_validity()
         self._elide_title()
-        from luxai.ui_action_picker import pad_number_fields
+        from luxai.ui_dialogs import pad_number_fields
         pad_number_fields(self)
 
     def resizeEvent(self, event):

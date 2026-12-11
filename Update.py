@@ -1875,6 +1875,89 @@ def _report_failed_update(error, interrupted_before: bool) -> None:
                   f"{error}\nThe previous files were restored; your data is untouched.")
 
 
+def _download_update_files(latest_sha: str, tempdir: Path):
+    """Download and validate the signed archive before touching the installed files."""
+    archive = tempdir / "source.zip"
+    extracted = tempdir / "extracted"
+    extracted.mkdir()
+    # GitHub's archive endpoint works without publishing a Release.
+    ui_step("download", "active")
+    ui_detail("Arhiva programului de pe GitHub", "Архив программы с GitHub", "The program archive from GitHub")
+    global _SHOW_BYTES
+    _SHOW_BYTES = True
+    try:
+        download(f"{API}/zipball/{latest_sha}", archive)
+    finally:
+        _SHOW_BYTES = False
+    ui_step("download", "done")
+    ui_step("apply", "active")
+    ui_detail("Despachetez și verific fișierele", "Распаковываю и проверяю файлы", "Unpacking and checking the files")
+    safe_extract(archive, extracted)
+
+    roots = [p for p in extracted.iterdir() if p.is_dir()]
+    if len(roots) != 1:
+        raise RuntimeError("Structura arhivei GitHub nu este cea așteptată.")
+    source = roots[0]
+    signed_version = verify_release(source)  # nothing is applied from an unsigned or changed archive
+    if _older_version(signed_version, _local_version()):
+        raise RuntimeError(f"Refuz o versiune mai veche ({signed_version}) decât cea instalată.")
+    validate_staged_source(source)
+    # Validate requirements from the downloaded copy, BEFORE backup
+    # and BEFORE replacing anything in the user's installation.
+    validate_staged_requirements(source)
+
+    files = []
+    for src in source.rglob("*"):
+        rel = src.relative_to(source)
+        if is_preserved(rel) or is_development_file(rel):
+            continue
+        if src.is_file():
+            files.append((src, rel))
+    if not files:
+        raise RuntimeError("Nu am găsit fișiere de proiect pentru actualizare.")
+    return files
+
+
+def _apply_staged_update(latest_sha: str, files):
+    """Apply the files and dependency changes as one recoverable update."""
+    packages = snapshot_packages()
+    dropped = dropped_files(_previous_file_hashes(), [rel for _src, rel in files])
+    # A durable mark: if the PC loses power between two files, the next start says so and the
+    # next update re-applies everything instead of trusting the old state (audit #29).
+    write_pending(latest_sha)
+    libraries_touched = False
+    try:
+        with file_transaction(files, remove=dropped):
+            ui_step("apply", "done")
+            libraries_touched = True
+            if not run_step("libs", upgrade_dependencies):
+                ui_step("libs", "fail")
+                raise RuntimeError("Actualizarea bibliotecilor a eșuat. Codul anterior se restaurează.")
+
+            # Optional parts: failures warn but never undo the code update.
+            run_step("gguf", ensure_local_ai_backend)
+            run_step("ocr", ensure_ocr)
+            run_step("translator", ensure_offline_translator)
+
+            write_update_state(latest_sha, files)
+    except BaseException as failure:
+        # Any failure after the library step (state file included) brings the old code back,
+        # so the old libraries must come back with it (audit 2 #4). Audit 7 #39: also an
+        # interruption (Ctrl+C, KeyboardInterrupt / SystemExit are BaseException): the files are
+        # restored by the transaction, so the libraries must be too; the marker stays.
+        if libraries_touched and packages:
+            restored = restore_packages(packages)
+            if not isinstance(failure, Exception):
+                raise
+            raise RuntimeError(
+                f"{failure} "
+                + ("Bibliotecile au revenit la versiunile anterioare." if restored else
+                   "Bibliotecile nu au putut reveni singure — rulează install_windows.bat.")
+            ) from failure
+        raise
+    clear_pending()
+
+
 def perform_update() -> int:
     resumed, interrupted_before = _resume_before_update()
     translator_weight = 5 if (ROOT / "models" / "nllb-200-600M-ct2-int8" / "model.bin").is_file() else 70
@@ -1960,84 +2043,11 @@ def perform_update() -> int:
 
     with tempfile.TemporaryDirectory(prefix="luxai_update_") as temp:
         tempdir = Path(temp)
-        archive = tempdir / "source.zip"
-        extracted = tempdir / "extracted"
-        extracted.mkdir()
         try:
-            # GitHub's archive endpoint works without publishing a Release.
-            ui_step("download", "active")
-            ui_detail("Arhiva programului de pe GitHub", "Архив программы с GitHub", "The program archive from GitHub")
-            global _SHOW_BYTES
-            _SHOW_BYTES = True
-            try:
-                download(f"{API}/zipball/{latest_sha}", archive)
-            finally:
-                _SHOW_BYTES = False
-            ui_step("download", "done")
-            ui_step("apply", "active")
-            ui_detail("Despachetez și verific fișierele", "Распаковываю и проверяю файлы", "Unpacking and checking the files")
-            safe_extract(archive, extracted)
-
-            roots = [p for p in extracted.iterdir() if p.is_dir()]
-            if len(roots) != 1:
-                raise RuntimeError("Structura arhivei GitHub nu este cea așteptată.")
-            source = roots[0]
-            signed_version = verify_release(source)  # nothing is applied from an unsigned or changed archive
-            if _older_version(signed_version, _local_version()):
-                raise RuntimeError(f"Refuz o versiune mai veche ({signed_version}) decât cea instalată.")
-            validate_staged_source(source)
-            # Validate requirements from the downloaded copy, BEFORE backup
-            # and BEFORE replacing anything in the user's installation.
-            validate_staged_requirements(source)
-
-            files = []
-            for src in source.rglob("*"):
-                rel = src.relative_to(source)
-                if is_preserved(rel) or is_development_file(rel):
-                    continue
-                if src.is_file():
-                    files.append((src, rel))
-            if not files:
-                raise RuntimeError("Nu am găsit fișiere de proiect pentru actualizare.")
-
+            files = _download_update_files(latest_sha, tempdir)
             report(f"Aplic {len(files)} fișiere...", f"Применяю файлов: {len(files)}…", f"Applying {len(files)} files…")
             ui_detail(f"Aplic {len(files)} fișiere", f"Применяю файлов: {len(files)}", f"Applying {len(files)} files")
-            packages = snapshot_packages()
-            dropped = dropped_files(_previous_file_hashes(), [rel for _src, rel in files])
-            # A durable mark: if the PC loses power between two files, the next start says so and the
-            # next update re-applies everything instead of trusting the old state (audit #29).
-            write_pending(latest_sha)
-            libraries_touched = False
-            try:
-                with file_transaction(files, remove=dropped):
-                    ui_step("apply", "done")
-                    libraries_touched = True
-                    if not run_step("libs", upgrade_dependencies):
-                        ui_step("libs", "fail")
-                        raise RuntimeError("Actualizarea bibliotecilor a eșuat. Codul anterior se restaurează.")
-
-                    # Optional parts: failures warn but never undo the code update.
-                    run_step("gguf", ensure_local_ai_backend)
-                    run_step("ocr", ensure_ocr)
-                    run_step("translator", ensure_offline_translator)
-
-                    write_update_state(latest_sha, files)
-            except BaseException as failure:
-                # Any failure after the library step (state file included) brings the old code back,
-                # so the old libraries must come back with it (audit 2 #4). Audit 7 #39: also an
-                # interruption (Ctrl+C, KeyboardInterrupt / SystemExit are BaseException): the files are
-                # restored by the transaction, so the libraries must be too; the marker stays.
-                if libraries_touched and packages:
-                    restored = restore_packages(packages)
-                    if not isinstance(failure, Exception):
-                        raise
-                    raise RuntimeError(
-                        f"{failure} "
-                        + ("Bibliotecile au revenit la versiunile anterioare." if restored else
-                           "Bibliotecile nu au putut reveni singure — rulează install_windows.bat.")
-                    ) from failure
-                raise
-            clear_pending()
+            _apply_staged_update(latest_sha, files)
             report("Actualizare instalată cu succes.", "Обновление установлено.", "Update installed.")
             run_step("cleanup", cleanup_after_update)
             report("Nu păstrez backupuri permanente ale fișierelor programului.",

@@ -5,8 +5,11 @@ file, formula evaluation or network access is needed to write a proposal.
 """
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from io import BytesIO
+from itertools import accumulate, islice
 import json
 import math
 from pathlib import PurePosixPath
@@ -141,10 +144,24 @@ def _slide_preview(data, max_chars):
             if shape_no > 80:
                 truncated = True
                 break
-            if not shape.has_text_frame:
+            if shape.has_table:
+                table = shape.table
+                truncated |= len(table.rows) > _MAX_ROWS or len(table.columns) > _MAX_COLS
+                entries = (
+                    (f"shape {shape_no} row {row_no} column {column_no}", cell.text)
+                    for row_no, row in enumerate(islice(table.rows, _MAX_ROWS), 1)
+                    for column_no, cell in enumerate(islice(row.cells, _MAX_COLS), 1)
+                    if not cell.is_spanned
+                )
+            elif shape.has_text_frame:
+                entries = ((f"shape {shape_no} paragraph {i}", p.text)
+                           for i, p in enumerate(shape.text_frame.paragraphs, 1))
+            else:
                 continue
-            for paragraph_no, paragraph in enumerate(shape.text_frame.paragraphs, 1):
-                line = f"shape {shape_no} paragraph {paragraph_no}: {paragraph.text}"
+            for label, content in entries:
+                if not content.strip():
+                    continue
+                line = f"{label}: {content}"
                 lines.append(line)
                 budget -= len(line) + 1
                 if budget <= 0:
@@ -256,6 +273,38 @@ def _position(sequence, number):
     return sequence[number - 1]
 
 
+def _replace_paragraph_text(paragraph, before, after):
+    """Keep changes in the existing formatting runs, including mixed formatting."""
+    if before == after:
+        return
+    runs = paragraph.runs
+    if not runs:
+        paragraph.add_run().text = after
+        return
+    if len(before) > 1500:
+        raise ValueError("Choose a PowerPoint paragraph of at most 1500 characters.")
+    ends = list(accumulate(len(run.text) for run in runs))
+    parts = [[] for _ in runs]
+    for tag, old_start, old_end, new_start, new_end in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+        if tag == "delete":
+            continue
+        if tag == "insert":
+            index = max(0, bisect_left(ends, old_start))
+            parts[index].append(after[new_start:new_end])
+            continue
+        old_size = old_end - old_start
+        new_size = new_end - new_start
+        first = bisect_right(ends, old_start)
+        last = bisect_left(ends, old_end)
+        offset = new_start
+        for index in range(first, last + 1):
+            boundary = new_start + (min(ends[index], old_end) - old_start) * new_size // old_size
+            parts[index].append(after[offset:boundary])
+            offset = boundary
+    for run, chunks in zip(runs, parts):
+        run.text = "".join(chunks)
+
+
 def _edit_presentation(data, edits):
     from pptx import Presentation
 
@@ -282,12 +331,7 @@ def _edit_presentation(data, edits):
         runs = paragraph.runs
         if len(paragraph._p) - int(paragraph._p.pPr is not None) - int(paragraph._p.endParaRPr is not None) != len(runs):
             raise ValueError("The selected paragraph contains fields or special line breaks.")
-        if runs:
-            runs[0].text = after
-            for run in runs[1:]:
-                run.text = ""
-        else:
-            paragraph.add_run().text = after
+        _replace_paragraph_text(paragraph, before, after)
         s, shape_no, p = location
         changes.append((f"Slide {s} · shape {shape_no} · paragraph {p}", before, after))
     return _save(presentation), changes

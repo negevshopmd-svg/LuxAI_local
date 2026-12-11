@@ -1,3 +1,12 @@
+## 0.4.6h — Audit fixes for timers, recovery and document search (2026-12-12)
+
+- Cancel or replace a sleep timer safely as its Windows shutdown request starts. Report when Windows refuses cancellation. Ignore failed Wi-Fi probes when checking for connection changes.
+- Keep the latest window position when closing or minimizing to the tray. Recover meetings with damaged journals by rereading the audio and report each recovered session separately.
+- Find one-character identifiers and files in deeply nested folders. Report partial searches and stop the isolated PDF reader on cancellation or when the deadline is reached.
+- Read PowerPoint table cells and preserve formatting runs in edited slide paragraphs.
+- Prefer an exact screen caption across windows and stop polling when the macro is cancelled. Command import and export use Qt file pickers. The native log explains how to interpret handled COM/RPC exceptions.
+- Corrected layout and Windows updater checks. Separated command editor construction, macro dispatch and updater staging from their orchestration. Power and Wi-Fi actions were tested with simulated Windows responses.
+
 ## 0.4.6g — Ask your documents (2026-12-11)
 
 - Enabled the Ask your documents extension. Ask by voice or in chat to find passages in local PDFs with text, Word files, Excel and CSV tables, PowerPoint presentations, and text files. Results include excerpts and their sources.

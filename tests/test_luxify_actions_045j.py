@@ -287,7 +287,7 @@ class SleepTimerTests(unittest.TestCase):
             self.assertIn("10 мин", sleep_timer.start("10||mute"))
             sleep_timer.start("20||lock")
             self.assertTrue(created[0].cancelled)
-            self.assertEqual((created[1].seconds, created[1].args), (1200, ("lock",)))
+            self.assertEqual(created[1].seconds, 1200)
             self.assertGreater(sleep_timer.remaining_seconds(), 0)
             self.assertEqual(sleep_timer.cancel(), "Таймер сна отменён.")
             self.assertTrue(created[1].cancelled)

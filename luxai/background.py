@@ -19,8 +19,9 @@ import threading
 
 
 class LatestWorker:
-    def __init__(self, name: str):
+    def __init__(self, name: str, *, daemon: bool = True):
         self.name = name
+        self._daemon = daemon
         self._condition = threading.Condition()
         self._waiting = None  # (generation, job) not started yet
         self._running = 0
@@ -41,7 +42,7 @@ class LatestWorker:
             self._accepted += 1
             self._waiting = (self._accepted, job)
             if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._run, name=self.name, daemon=True)
+                self._thread = threading.Thread(target=self._run, name=self.name, daemon=self._daemon)
                 self._thread.start()
             self._condition.notify_all()
             return self._accepted

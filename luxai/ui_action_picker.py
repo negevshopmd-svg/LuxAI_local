@@ -7,17 +7,17 @@ QPushButton. Colours come from the application stylesheet (luxai/styles.py), geo
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QScrollArea,
+    QComboBox, QCompleter, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
     QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
 from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
 from luxai.ui_i18n import tr, get_ui_language, translate_widgets
-from luxai.icons import icon, set_button_icon, set_label_icon
+from luxai.icons import icon, set_button_icon
 from luxai.action_catalog import CATALOG, CATEGORIES, HOTKEYS, SINGLE_KEYS, validate_step
 from luxai.command_registry import APP_TARGETS
 from luxai.default_chrome_commands import CHROME_SHORTCUT_LABELS
@@ -45,10 +45,7 @@ CATEGORY_ICONS = dict(CATEGORIES)
 SLEEP_MODES = (("Поставить на паузу", "pause"), ("Выключить звук", "mute"), ("Заблокировать экран", "lock"),
                ("Перевести в сон", "sleep"), ("Выключить компьютер", "shutdown"))
 
-# ScrimDialog and its pieces live in luxai.ui_dialogs (0.4.5n); imported here for the older callers.
-from luxai.ui_dialogs import (  # noqa: E402
-    PICKER_CSS, ScrimDialog, _close_button, _icon_box, pad_number_fields,
-)
+from luxai.ui_dialogs import ScrimDialog, _close_button, _icon_box  # noqa: E402
 
 
 class ActionTile(QFrame):
@@ -64,7 +61,7 @@ class ActionTile(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        self.setMinimumHeight(58)
+        self.setMinimumHeight(70)
         self.setToolTip(details["description"])
         outer = QHBoxLayout(self)
         outer.setContentsMargins(10, 8, 12, 8)

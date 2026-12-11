@@ -311,12 +311,14 @@ def load_folder(path: str | Path, max_chars: int = MAX_EXTRACTED_CHARS) -> Attac
                       warnings=tuple(notes), editable=False, truncated=truncated)
 
 
-def load_attachment(path: str | Path, *, allow_folder: bool = True) -> Attachment:
+def load_attachment(path: str | Path, *, allow_folder: bool = True, deadline=None, cancelled=None) -> Attachment:
     """Snapshot one selected file (or folder) locally; image loading never runs OCR."""
     if allow_folder and Path(path).expanduser().is_dir():
         return load_folder(path)
     selected = Path(path).expanduser().absolute()
     data, signature = _read_file(selected)
+    if cancelled is not None and cancelled():
+        raise InterruptedError("Document search cancelled.")
     suffix = selected.suffix.casefold()
     common = dict(id=uuid.uuid4().hex, path=selected, name=selected.name,
                   size=len(data), sha256=hashlib.sha256(data).hexdigest(),
@@ -334,8 +336,13 @@ def load_attachment(path: str | Path, *, allow_folder: bool = True) -> Attachmen
     if suffix in {".pdf", ".docx"}:
         from luxai.attachment_documents import docx_editable, extract_docx, extract_pdf
         try:
-            extractor = extract_pdf if suffix == ".pdf" else extract_docx
-            text, notes = extractor(data, max_chars=MAX_EXTRACTED_CHARS)
+            if suffix == ".pdf":
+                text, notes = extract_pdf(data, max_chars=MAX_EXTRACTED_CHARS,
+                                          deadline=deadline, cancelled=cancelled)
+            else:
+                text, notes = extract_docx(data, max_chars=MAX_EXTRACTED_CHARS)
+        except InterruptedError:
+            raise
         except (ValueError, RuntimeError, OSError) as exc:
             raise AttachmentError(str(exc)) from exc
         truncated = any("truncat" in note.casefold() for note in notes)

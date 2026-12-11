@@ -21,7 +21,6 @@ FORMAT_GROUPS = {
 FORMAT_GROUPS["all"] = frozenset().union(*FORMAT_GROUPS.values())
 
 MAX_ROOTS = 8
-MAX_DEPTH = 6
 MAX_ENTRIES = 4400
 MAX_SCAN_BYTES = 96 * 1024 * 1024
 MAX_SECONDS = 12
@@ -85,7 +84,12 @@ def _terms(value: str) -> tuple[str, ...]:
 
 
 def query_terms(query: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(term for term in _terms(query) if term not in _STOP_WORDS and len(term) >= 2))[:16]
+    terms = []
+    for word in _WORDS.findall(query):
+        term = word.casefold().translate(_FOLD)
+        if term not in _STOP_WORDS or (len(term) == 1 and word.isupper()):
+            terms.append(term)
+    return tuple(dict.fromkeys(terms))[:16]
 
 
 def _matched(query: tuple[str, ...], words: set[str]) -> set[str]:
@@ -99,13 +103,13 @@ def _matched(query: tuple[str, ...], words: set[str]) -> set[str]:
 
 def _candidate_files(roots, recursive, suffixes, size_limit, file_limit, *, cancelled):
     """Collect bounded file metadata for the ranking and reading stages."""
-    pending = deque((root, 0) for root in roots)
+    pending = deque(roots)
     candidates = []
     missed = 0
     large = 0
     visited = 0
     while pending and not cancelled() and visited < MAX_ENTRIES:
-        directory, depth = pending.popleft()
+        directory = pending.popleft()
         try:
             with os.scandir(directory) as entries:
                 for entry in entries:
@@ -124,19 +128,19 @@ def _candidate_files(roots, recursive, suffixes, size_limit, file_limit, *, canc
                         continue
                     path = Path(entry.path)
                     if stat.S_ISDIR(info.st_mode):
-                        if recursive and depth < MAX_DEPTH and name.casefold() not in {
+                        if recursive and name.casefold() not in {
                             "node_modules", "__pycache__", "appdata", "venv", "site-packages",
                         }:
-                            pending.append((path, depth + 1))
+                            pending.append(path)
                     elif stat.S_ISREG(info.st_mode) and path.suffix.casefold() in suffixes:
                         if info.st_size > size_limit:
                             large += 1
                         elif info.st_size:
                             candidates.append((path, info.st_size, info.st_mtime))
         except OSError:
-            if not depth:
-                missed += 1
-    return candidates, missed, large, visited >= MAX_ENTRIES or bool(pending) or len(candidates) > file_limit
+            missed += 1
+    capped = cancelled() or visited >= MAX_ENTRIES or bool(pending) or len(candidates) > file_limit
+    return candidates, missed, large, capped
 
 
 def _rank_document(query, path, content):
@@ -184,7 +188,8 @@ def search_documents(query, roots, settings, *, cancelled=lambda: False):
 
     selected = []
     missed = 0
-    for source in dict.fromkeys(roots):
+    sources = tuple(dict.fromkeys(roots))
+    for source in sources:
         if len(selected) + missed >= MAX_ROOTS or done():
             break
         path = Path(os.path.expandvars(str(source))).expanduser()
@@ -206,6 +211,7 @@ def search_documents(query, roots, settings, *, cancelled=lambda: False):
     candidates, unavailable, large, capped = _candidate_files(
         selected, settings.get("subfolders", False), suffixes, size_limit, file_limit, cancelled=done
     )
+    capped |= len(sources) > MAX_ROOTS
     unique = {os.path.normcase(os.path.abspath(path)): (path, size, changed)
               for path, size, changed in candidates}
     ranked = sorted(unique.values(), key=lambda entry: (
@@ -220,10 +226,16 @@ def search_documents(query, roots, settings, *, cancelled=lambda: False):
         scanned += 1
         bytes_read += size
         try:
-            attachment = load_attachment(path, allow_folder=False)
+            attachment = load_attachment(path, allow_folder=False, deadline=deadline, cancelled=cancelled)
         except (AttachmentError, OSError):
+            if done():
+                capped = True
+                break
             errors += 1
             continue
+        if done():
+            capped = True
+            break
         if not attachment.text.strip():
             errors += 1
             continue
@@ -232,7 +244,7 @@ def search_documents(query, roots, settings, *, cancelled=lambda: False):
         if hit is not None:
             hits.append(hit)
     hits.sort(key=lambda hit: (-hit.score, str(hit.path).casefold()))
-    return SearchResult(tuple(hits[:results_limit]), scanned, errors, large, missed + unavailable, capped)
+    return SearchResult(tuple(hits[:results_limit]), scanned, errors, large, missed + unavailable, capped or done())
 
 
 def evidence_attachments(hits):

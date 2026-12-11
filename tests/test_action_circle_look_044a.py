@@ -71,8 +71,9 @@ class LookTests(unittest.TestCase):
         font = QFont()
         font.setPixelSize(11)
         metrics = QFontMetricsF(font)
-        lines = label_lines("Închide fereastra activă acum imediat", metrics, 70)
-        self.assertLessEqual(len(lines), 2)
+        width = metrics.horizontalAdvance("Fereastră…") + 1
+        lines = label_lines("Fereastră " * 8, metrics, width)
+        self.assertEqual(len(lines), 2)
         self.assertTrue(lines[-1].endswith("…"))
         self.assertEqual(label_lines("Discord", metrics, 200), ["Discord"])
         self.assertEqual(label_lines("", metrics, 70), [])

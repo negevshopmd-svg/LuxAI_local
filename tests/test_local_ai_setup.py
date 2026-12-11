@@ -67,7 +67,9 @@ class LocalAISetupTests(unittest.TestCase):
         # Both paths (already up to date, and a real update) run it as a row of the setup window.
         up_to_date, update = updater.split("if current_sha == latest_sha:", 1)[1].split("# Update proceeds automatically", 1)
         self.assertIn('run_step("gguf", ensure_local_ai_backend)', up_to_date)
-        self.assertIn('run_step("gguf", ensure_local_ai_backend)', update)
+        self.assertIn("_apply_staged_update(latest_sha, files)", update)
+        staged_update = updater.split("def _apply_staged_update(", 1)[1].split("def perform_update(", 1)[0]
+        self.assertIn('run_step("gguf", ensure_local_ai_backend)', staged_update)
         self.assertIn("luxai.local_ai_setup", wrapper)
 
 

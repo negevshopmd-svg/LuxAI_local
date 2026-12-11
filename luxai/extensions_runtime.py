@@ -766,6 +766,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     _clip_history_loaded = Signal(object, int)  # loaded ClipboardHistory, load generation (audit 2 #17)
     _island_probe_report = Signal(object)  # media / volume / battery snapshot from the island probe thread
     _island_toasts = Signal(object)  # new Windows notifications for the island
+    _meeting_recovery_done = Signal(object)
     _meeting_done = Signal(str, str)  # notes file ("" = none), status ok | plain | partial | empty | not_heard | error:…
     _meeting_problem = Signal(str)    # a recording source failed (from the capture thread)
     _island_discord_done = Signal(str)  # what Discord's mic / headphones button did (from a worker thread)

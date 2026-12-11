@@ -234,7 +234,10 @@ class NavigationSidebar(QFrame):
         margin = 10 if self._collapsed else 14
         self.layout().setContentsMargins(margin, 18, margin, 18)
         self.brand_text.setVisible(not self._collapsed)
-        self.beta_label.setVisible(self._beta and not self._collapsed)  # no room in the narrow rail
+        self.beta_label.setVisible(self._beta and not self._collapsed)
+        self.version_label.setMinimumWidth(76 - 2 * margin if self._collapsed else 0)
+        self.version_label.setAlignment(Qt.AlignmentFlag.AlignCenter if self._collapsed
+                                        else Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         self.set_language(self._language)
 
     def toggle_collapsed(self):

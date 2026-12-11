@@ -128,6 +128,7 @@ class MeetingMixin:
         self._meeting_tick.setInterval(500)
         self._meeting_tick.timeout.connect(self._tick_meeting)
         self._meeting_done.connect(self._on_meeting_done)
+        self._meeting_recovery_done.connect(self._on_meeting_recovery_done)
         self._meeting_problem.connect(self._on_meeting_problem)
         self._meeting_issue = None
 
@@ -412,6 +413,18 @@ class MeetingMixin:
     def _on_meeting_done(self, path: str, status: str):
         self._meeting_busy = False
         issue, self._meeting_issue = getattr(self, "_meeting_issue", None), None
+        self._report_meeting_result(path, status, issue, open_notes=True)
+
+    def _on_meeting_recovery_done(self, results):
+        self._meeting_busy = False
+        if not results:
+            self._report_meeting_result("", "empty", None, open_notes=False)
+            return
+        latest = next((index for index in range(len(results) - 1, -1, -1) if results[index][0]), None)
+        for index, (path, status, issue) in enumerate(results):
+            self._report_meeting_result(path, status, issue, open_notes=index == latest)
+
+    def _report_meeting_result(self, path, status, issue, *, open_notes):
         if issue is not None:
             self._notify(self._mw(issue[0], error=issue[1], folder=issue[2]))
         if status in ("empty", "not_heard"):
@@ -424,7 +437,7 @@ class MeetingMixin:
         self._meeting_last_file = path
         word = {"ok": "ready", "partial": "partial"}.get(status, "ready_plain")
         self._notify(self._mw(word, name=Path(path).name))
-        if self.settings("meeting_notes").get("open_after", True):
+        if open_notes and self.settings("meeting_notes").get("open_after", True):
             try:
                 os.startfile(path)  # opens in the user's Markdown / text editor
             except OSError:
@@ -450,8 +463,9 @@ class MeetingMixin:
         self._meeting_busy = True
 
         def work():
-            result = ("", "empty")
+            results = []
             for folder in left:
+                self._meeting_issue = None
                 try:
                     session = recovered_session(folder, self._meeting_model(settings), self._meeting_language(settings))
                     if session is None:
@@ -460,8 +474,10 @@ class MeetingMixin:
                     seconds = max(mn.available_samples(folder / f"{s}.wav") for s in session["sources"]) / mn.RATE
                     result = self._write_meeting_notes(session, seconds, settings, language, planner, agent)
                 except Exception as error:
-                    result = ("", "error:" + type(error).__name__)
-            self._meeting_done.emit(*result)
+                    result = ("", f"{folder.name}: {type(error).__name__}")
+                results.append((*result, self._meeting_issue))
+            self._meeting_issue = None
+            self._meeting_recovery_done.emit(tuple(results))
 
         threading.Thread(target=work, daemon=True, name="JarvisMeetingRecover").start()
 

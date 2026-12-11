@@ -181,10 +181,13 @@ def internet_online() -> bool:
 
 def wifi_connected() -> bool | None:
     try:
-        output = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True, timeout=5,
-                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        result = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True, timeout=5,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
     except (OSError, subprocess.SubprocessError):
         return None
+    if result.returncode:
+        return None
+    output = result.stdout
     text = output.decode("utf-8", "replace") if isinstance(output, bytes) else str(output)
     if not re.search(r"^\s*(?:SSID|Имя SSID)\s*:", text, flags=re.MULTILINE | re.IGNORECASE):
         lines = [line for line in text.splitlines() if ":" in line]

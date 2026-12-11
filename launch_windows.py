@@ -48,7 +48,7 @@ def enable_native_crash_log():
 # server unavailable», 0x800706BE «remote call failed» — a media or audio service went away) as «Windows fatal
 # exception», although Jarvis goes on. Each session is now framed: a session that has «started» but no «closed
 # normally» line really ended abnormally; entries inside a session that closed normally were not crashes.
-HANDLED_RPC_CODES = ("0x800706ba", "0x800706be")
+HANDLED_RPC_CODES = ("0x800706ba", "0x800706be", "0x8001010e")
 
 
 def _mark_native_log(event: str) -> None:
@@ -63,8 +63,8 @@ def _mark_native_log(event: str) -> None:
         handle.write(f"=== Jarvis {version} pid {os.getpid()} {event} "
                      f"{datetime.datetime.now().isoformat(timespec='seconds')} ===\n")
         if event == "started":
-            handle.write(f"    (lines with {' / '.join(HANDLED_RPC_CODES)} are COM/RPC errors Windows handled, "
-                         "not crashes)\n")
+            handle.write(f"    ({' / '.join(HANDLED_RPC_CODES)} may be handled COM/RPC exceptions. "
+                         "Check the closing marker and whether the process continued before counting a crash.)\n")
         handle.flush()
     except (OSError, ValueError):
         pass

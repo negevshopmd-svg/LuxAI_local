@@ -6,6 +6,8 @@ import json
 import re
 import stat
 import subprocess
+import tempfile
+import time
 import sys
 import zipfile
 from copy import deepcopy
@@ -131,7 +133,39 @@ sys.stdout.write(json.dumps(result, ensure_ascii=True))
 '''
 
 
-def extract_pdf(data: bytes, *, max_chars: int = 24_000) -> tuple[str, tuple[str, ...]]:
+def _read_pdf_process(command, data, deadline, cancelled):
+    """Stop the isolated reader if the search is cancelled or runs out of time."""
+    if cancelled is not None and cancelled():
+        raise InterruptedError("Document search cancelled.")
+    if time.monotonic() >= deadline:
+        raise TimeoutError("The time available for PDF extraction expired.")
+    # An ordinary input file lets communicate enforce its timeout on Windows even if the
+    # child never reads stdin. The temporary file is closed and removed with the process.
+    with tempfile.TemporaryFile() as input_file:
+        input_file.write(data)
+        input_file.seek(0)
+        with subprocess.Popen(command, stdin=input_file, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as process:
+            try:
+                while True:
+                    if cancelled is not None and cancelled():
+                        raise InterruptedError("Document search cancelled.")
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("The time available for PDF extraction expired.")
+                    try:
+                        stdout, _ = process.communicate(timeout=min(remaining, 0.2))
+                        return process.returncode, stdout
+                    except subprocess.TimeoutExpired:
+                        continue
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()
+
+
+def extract_pdf(data: bytes, *, max_chars: int = 24_000, deadline=None,
+                cancelled=None) -> tuple[str, tuple[str, ...]]:
     """Extract PDF text with page, decompression, time and output limits."""
     _validate_input(data, max_chars)
     if not data.startswith(b"%PDF-"):
@@ -144,19 +178,26 @@ def extract_pdf(data: bytes, *, max_chars: int = 24_000) -> tuple[str, tuple[str
         if not interpreter.is_file():
             raise ValueError("The isolated PDF reader's Python interpreter is unavailable.")
     try:
-        result = subprocess.run(
-            [str(interpreter), "-I", "-c", _PDF_WORKER, str(max_chars)], input=data,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=PDF_TIMEOUT_SECONDS,
-            check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        command = [str(interpreter), "-I", "-c", _PDF_WORKER, str(max_chars)]
+        if deadline is None and cancelled is None:
+            result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    timeout=PDF_TIMEOUT_SECONDS, check=False,
+                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            returncode, stdout = result.returncode, result.stdout
+        else:
+            limit = time.monotonic() + PDF_TIMEOUT_SECONDS
+            returncode, stdout = _read_pdf_process(command, data, min(limit, deadline) if deadline is not None else limit,
+                                                  cancelled)
     except subprocess.TimeoutExpired as exc:
         raise ValueError("PDF extraction exceeded the 30-second safety limit.") from exc
+    except (InterruptedError, TimeoutError):
+        raise
     except OSError as exc:
         raise ValueError("The isolated PDF reader could not be started.") from exc
-    if result.returncode or len(result.stdout) > 6 * max_chars + 4096:
+    if returncode or len(stdout) > 6 * max_chars + 4096:
         raise ValueError("The PDF reader stopped before safe extraction completed.")
     try:
-        payload = json.loads(result.stdout)
+        payload = json.loads(stdout)
         if not isinstance(payload, dict):
             raise ValueError("The PDF reader returned an invalid result.")
         if "error" in payload:

@@ -1012,7 +1012,7 @@ class CommandsPage(QWidget):
 
     def import_commands(self):
         path, _ = QFileDialog.getOpenFileName(self, tr("Импорт из файла", self.interface_language),
-                                               "", "JSON (*.json)")
+                                               "", "JSON (*.json)", options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
         try:
@@ -1030,7 +1030,7 @@ class CommandsPage(QWidget):
 
     def export_commands(self):
         path, _ = QFileDialog.getSaveFileName(self, tr("Экспорт в файл", self.interface_language),
-                                               "Jarvis_commands.json", "JSON (*.json)")
+                                               "Jarvis_commands.json", "JSON (*.json)", options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
         temporary = None

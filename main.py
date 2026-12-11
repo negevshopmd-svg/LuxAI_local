@@ -317,7 +317,7 @@ class MainWindow(QMainWindow):
         # 0.4.5a: where the window was and how big is kept (luxai/window_state.py); written a second after the
         # last move/resize on a worker, and once more on close.
         from luxai.background import LatestWorker
-        self._window_state_writer = LatestWorker("JarvisWindowState")
+        self._window_state_writer = LatestWorker("JarvisWindowState", daemon=False)
         self._window_state_timer = QTimer(self)
         self._window_state_timer.setSingleShot(True)
         self._window_state_timer.setInterval(1000)
@@ -3911,131 +3911,13 @@ class MainWindow(QMainWindow):
         ctx["index"] += 1
         if MainWindow._macro_flow_step(self, step, ctx):
             return
-        if step["action"] == "research_notepad_facts":
-            self.mic_status.setText("Получаю три факта из Википедии и проверяю Блокнот…")
-            threading.Thread(
-                target=self._research_notepad_worker,
-                args=(step["target"], ctx["index"], ctx),
-                daemon=True, name="JarvisResearchNotepad",
-            ).start()
-            return
-        if step["action"] == "discord_open_dm":
-            username = step["target"]
-            if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска контакта Discord нужен AI с поддержкой изображений.",
-                                                "Передача снимков для поиска Discord отменена."):
-                return
-            self.mic_status.setText(f"Проверяю Discord и открываю чат {username}…")
-            threading.Thread(
-                target=self._discord_open_worker,
-                args=(username, ctx["index"], ctx),
-                daemon=True, name="JarvisDiscordOpenDM",
-            ).start()
-            return
-        if step["action"] == "discord_screen_review":
-            username = step["target"]
-            if not MainWindow._macro_cloud_ready(self, ctx, "Нужен AI с поддержкой изображений для поиска в Discord.",
-                                                "Отправка снимков в AI отменена."):
-                return
-            self.mic_status.setText(f"Открываю Discord и ищу @{username}…")
-            threading.Thread(
-                target=self._discord_review_worker,
-                args=(username, ctx["index"], ctx),
-                daemon=True, name="JarvisDiscordVisualReview",
-            ).start()
-            return
-        if step["action"] == "discord_send_text":
-            if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска и проверки Discord нужен AI с поддержкой изображений.",
-                                                "Передача снимков отменена."):
-                return
-            self.mic_status.setText("Discord: проверяю пользователя и готовлю черновик…")
-            threading.Thread(
-                target=self._discord_draft_worker,
-                args=(dict(step), ctx["index"]), kwargs={"context": ctx},
-                daemon=True, name="JarvisDiscordUserTextDraft",
-            ).start()
-            return
-        if step["action"] == "discord_research_dm":
-            topic, username = step["target"].rsplit("||", 1)
-            if not MainWindow._macro_cloud_ready(self, ctx, "Включите AI с поддержкой анализа изображений для поиска Discord.",
-                                                "Согласие на отправку скриншотов не получено."):
-                return
-            self.mic_status.setText(f"Ищу информацию и чат Discord @{username}…")
-            threading.Thread(
-                target=self._discord_draft_worker,
-                args=(dict(step), ctx["index"]), kwargs={"context": ctx},
-                daemon=True, name="JarvisDiscordResearch",
-            ).start()
+        if MainWindow._start_research_or_discord_step(self, step, ctx):
             return
         if step["action"] == "visual_click":
-            label, clicks = parse_click_target(step["target"])
-            if not self.online_planner.enabled():
-                ctx["messages"].append("Для визуального клика включите AI с поддержкой изображений.")
-                self._finish_visual_macro()
-                return
-            hwnd = _foreground_hwnd()
-            try:
-                _valid_external_window(hwnd)
-            except (OSError, ValueError):
-                hwnd = getattr(self, "_last_external_hwnd", 0)
-            try:
-                _valid_external_window(hwnd)
-            except (OSError, ValueError):
-                ctx["messages"].append(
-                    "Откройте целевую программу, активируйте её окно и повторите команду."
-                )
-                self._finish_visual_macro()
-                return
-            # A screenshot is not sent to the cloud without user consent,
-            # even when the voice shortcut was previously saved.
-            if not self._allow_cloud_screenshots():
-                ctx["messages"].append("Отправка снимка отменена пользователем.")
-                self._finish_visual_macro()
-                return
-            self._last_external_hwnd = hwnd
-            self.mic_status.setText(f"AI анализирует окно для «{label}»…")
-            try:
-                get_user32().SetForegroundWindow(hwnd)
-            except (AttributeError, OSError):
-                pass
-            # Let the confirmation dialog disappear before capturing pixels.
-            QTimer.singleShot(
-                350, lambda: threading.Thread(
-                    target=self._visual_worker,
-                    args=(dict(step), ctx["index"], hwnd), kwargs={"context": ctx},
-                    daemon=True, name="JarvisVisualLocator",
-                ).start()
-            )
+            MainWindow._start_visual_click(self, step, ctx)
             return
         if step["action"] == "close_window":
-            hwnd = _foreground_hwnd()
-            try:
-                _valid_external_window(hwnd)
-            except (OSError, ValueError):
-                hwnd = getattr(self, "_last_external_hwnd", 0)
-            try:
-                _valid_external_window(hwnd)
-            except (OSError, ValueError):
-                ctx["messages"].append("Не найдено активное внешнее окно для закрытия.")
-                self._finish_visual_macro()
-                return
-            if not self.confirm_action(
-                "⚠ Закрыть активное окно другой программы? "
-                "Несохранённые изменения могут быть потеряны."
-            ):
-                ctx["messages"].append("Закрытие окна отменено.")
-                self._finish_visual_macro()
-                return
-            try:
-                get_user32().SetForegroundWindow(hwnd)
-            except (AttributeError, OSError):
-                pass
-            QTimer.singleShot(
-                300, lambda: threading.Thread(
-                    target=self._macro_worker,
-                    args=(dict(step), ctx["index"]), kwargs={"context": ctx},
-                    daemon=True, name="JarvisCloseWindow",
-                ).start()
-            )
+            MainWindow._start_close_window(self, step, ctx)
             return
         if step["action"] == "empty_recycle_bin":
             if not self.confirm_action(
@@ -4128,6 +4010,135 @@ class MainWindow(QMainWindow):
             return
         # Schedule instead of recursion so UI remains responsive.
         self._schedule_macro_step(0, ctx)
+
+    def _start_visual_click(self, step, ctx):
+        label, clicks = parse_click_target(step["target"])
+        if not self.online_planner.enabled():
+            ctx["messages"].append("Для визуального клика включите AI с поддержкой изображений.")
+            self._finish_visual_macro()
+            return
+        hwnd = _foreground_hwnd()
+        try:
+            _valid_external_window(hwnd)
+        except (OSError, ValueError):
+            hwnd = getattr(self, "_last_external_hwnd", 0)
+        try:
+            _valid_external_window(hwnd)
+        except (OSError, ValueError):
+            ctx["messages"].append(
+                "Откройте целевую программу, активируйте её окно и повторите команду."
+            )
+            self._finish_visual_macro()
+            return
+        # A screenshot is not sent to the cloud without user consent,
+        # even when the voice shortcut was previously saved.
+        if not self._allow_cloud_screenshots():
+            ctx["messages"].append("Отправка снимка отменена пользователем.")
+            self._finish_visual_macro()
+            return
+        self._last_external_hwnd = hwnd
+        self.mic_status.setText(f"AI анализирует окно для «{label}»…")
+        try:
+            get_user32().SetForegroundWindow(hwnd)
+        except (AttributeError, OSError):
+            pass
+        # Let the confirmation dialog disappear before capturing pixels.
+        QTimer.singleShot(
+            350, lambda: threading.Thread(
+                target=self._visual_worker,
+                args=(dict(step), ctx["index"], hwnd), kwargs={"context": ctx},
+                daemon=True, name="JarvisVisualLocator",
+            ).start()
+        )
+
+    def _start_close_window(self, step, ctx):
+        hwnd = _foreground_hwnd()
+        try:
+            _valid_external_window(hwnd)
+        except (OSError, ValueError):
+            hwnd = getattr(self, "_last_external_hwnd", 0)
+        try:
+            _valid_external_window(hwnd)
+        except (OSError, ValueError):
+            ctx["messages"].append("Не найдено активное внешнее окно для закрытия.")
+            self._finish_visual_macro()
+            return
+        if not self.confirm_action(
+            "⚠ Закрыть активное окно другой программы? "
+            "Несохранённые изменения могут быть потеряны."
+        ):
+            ctx["messages"].append("Закрытие окна отменено.")
+            self._finish_visual_macro()
+            return
+        try:
+            get_user32().SetForegroundWindow(hwnd)
+        except (AttributeError, OSError):
+            pass
+        QTimer.singleShot(
+            300, lambda: threading.Thread(
+                target=self._macro_worker,
+                args=(dict(step), ctx["index"]), kwargs={"context": ctx},
+                daemon=True, name="JarvisCloseWindow",
+            ).start()
+        )
+
+    def _start_research_or_discord_step(self, step, ctx):
+        if step["action"] == "research_notepad_facts":
+            self.mic_status.setText("Получаю три факта из Википедии и проверяю Блокнот…")
+            threading.Thread(
+                target=self._research_notepad_worker,
+                args=(step["target"], ctx["index"], ctx),
+                daemon=True, name="JarvisResearchNotepad",
+            ).start()
+            return True
+        if step["action"] == "discord_open_dm":
+            username = step["target"]
+            if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска контакта Discord нужен AI с поддержкой изображений.",
+                                                "Передача снимков для поиска Discord отменена."):
+                return True
+            self.mic_status.setText(f"Проверяю Discord и открываю чат {username}…")
+            threading.Thread(
+                target=self._discord_open_worker,
+                args=(username, ctx["index"], ctx),
+                daemon=True, name="JarvisDiscordOpenDM",
+            ).start()
+            return True
+        if step["action"] == "discord_screen_review":
+            username = step["target"]
+            if not MainWindow._macro_cloud_ready(self, ctx, "Нужен AI с поддержкой изображений для поиска в Discord.",
+                                                "Отправка снимков в AI отменена."):
+                return True
+            self.mic_status.setText(f"Открываю Discord и ищу @{username}…")
+            threading.Thread(
+                target=self._discord_review_worker,
+                args=(username, ctx["index"], ctx),
+                daemon=True, name="JarvisDiscordVisualReview",
+            ).start()
+            return True
+        if step["action"] == "discord_send_text":
+            if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска и проверки Discord нужен AI с поддержкой изображений.",
+                                                "Передача снимков отменена."):
+                return True
+            self.mic_status.setText("Discord: проверяю пользователя и готовлю черновик…")
+            threading.Thread(
+                target=self._discord_draft_worker,
+                args=(dict(step), ctx["index"]), kwargs={"context": ctx},
+                daemon=True, name="JarvisDiscordUserTextDraft",
+            ).start()
+            return True
+        if step["action"] == "discord_research_dm":
+            _, username = step["target"].rsplit("||", 1)
+            if not MainWindow._macro_cloud_ready(self, ctx, "Включите AI с поддержкой анализа изображений для поиска Discord.",
+                                                "Согласие на отправку скриншотов не получено."):
+                return True
+            self.mic_status.setText(f"Ищу информацию и чат Discord @{username}…")
+            threading.Thread(
+                target=self._discord_draft_worker,
+                args=(dict(step), ctx["index"]), kwargs={"context": ctx},
+                daemon=True, name="JarvisDiscordResearch",
+            ).start()
+            return True
+        return False
 
     def _run_windows_shortcut(self, step, ctx):
         from luxai.windows_shortcuts import external_target
@@ -4594,7 +4605,11 @@ class MainWindow(QMainWindow):
             return
         from luxai.desktop_actions import execute_desktop_step
         try:
-            if windows_target is None:
+            if step["action"] in ("ui_wait_text", "ui_wait_gone"):
+                output = execute_desktop_step(
+                    step, cancelled=lambda: self._closed or self._macro_context is not context,
+                )
+            elif windows_target is None:
                 output = execute_desktop_step(step)
             else:
                 preferred, approved = windows_target
@@ -5656,14 +5671,12 @@ class MainWindow(QMainWindow):
             self._remember_window_state()
 
     def _save_window_state(self, *, now: bool = False):
-        if not self.isVisible() or self.isMinimized():
-            return
-        from luxai import window_state
-        state = window_state.snapshot(self)  # read on the Qt thread; written on the worker
-        if now:
-            window_state.write(state)  # closing: the worker may not get to run any more
-        else:
+        if self.isVisible() and not self.isMinimized():
+            from luxai import window_state
+            state = window_state.snapshot(self)  # read on the Qt thread; written on the worker
             self._window_state_writer.submit(lambda: window_state.write(state))
+        if now:
+            self._window_state_writer.wait(1.0)  # the writer can finish after the GUI closes
 
     def closeEvent(self, event):
         # Auto-save has a short debounce while typing. Flush before both a
@@ -5710,6 +5723,7 @@ class MainWindow(QMainWindow):
             self.hide()
             event.ignore()
             return
+        self._window_state_writer.close()
         event.accept()
 
 def load_project_font():

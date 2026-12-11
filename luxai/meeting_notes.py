@@ -295,6 +295,7 @@ class Transcriber:
         self.lines_unsaved = 0          # of those, the transcript lines (they exist only in memory)
         self._size_failed: set[str] = set()  # tracks whose size could not be read at the end (reported once)
         self.position = {source: 0 for source in sources}  # confirmed on disk (see POSITION_FILE)
+        self._deferred_read_only = False
         self._position_held: set[str] = set()  # a piece was passed unconfirmed: the position stays before it
         self._unconfirmed = False
         self._saved: dict[tuple[str, int], list[Line]] = {}  # recovery: lines already in transcript.jsonl
@@ -395,6 +396,8 @@ class Transcriber:
         """The pieces still to try again (and those still missing) are kept next to the tracks: a recording
         recovered after a crash goes on from the last saved line, so without this file a piece before that line
         was skipped for good."""
+        if self._deferred_read_only:
+            return False
         path = self.folder / DEFERRED_FILE
         pieces = self.deferred + self.kept
         try:
@@ -414,16 +417,35 @@ class Transcriber:
             rows = json.loads((self.folder / DEFERRED_FILE).read_text(encoding="utf-8"))
         except FileNotFoundError:
             return
-        except (OSError, ValueError) as error:
-            self.failed.append(("", 0.0, f"deferred list: {type(error).__name__}"))
-            return
+        except (OSError, ValueError):
+            rows = None
+        corrupt = not isinstance(rows, list)
+        seen = set(self.deferred)
         for row in rows if isinstance(rows, list) else []:
-            try:
-                source, start, end = str(row[0]), int(row[1]), int(row[2])
-            except (TypeError, ValueError, IndexError):
+            if not isinstance(row, list) or len(row) != 3:
+                corrupt = True
                 continue
-            if source in self.done and 0 <= start < end and (source, start, end) not in self.deferred:
-                self.deferred.append((source, start, end))
+            source, start, end = row
+            if (not isinstance(source, str) or source not in self.done
+                    or type(start) is not int or type(end) is not int
+                    or not 0 <= start < end <= RATE * 3600 * MAX_HOURS * 2
+                    or end - start > int(WINDOW_SECONDS * RATE)):
+                corrupt = True
+                continue
+            piece = (source, start, end)
+            if piece not in seen:
+                self.deferred.append(piece)
+                seen.add(piece)
+        if corrupt:
+            # Reread every interval from the tracks, including the valid deferred ranges.
+            # The saved transcript is used for deduplication and the audio stays available for review.
+            self.failed.append(("", 0.0, "deferred list: invalid entries"))
+            self.deferred.clear()
+            for source in self.sources:
+                self.done[source] = self.position[source] = 0
+            if not self._save_position():
+                self._deferred_read_only = True
+                self._position_held.update(self.sources)
 
     def remember_saved(self, lines: list[Line]):
         """Recovery: the lines already in transcript.jsonl. Audio read again (audit 8 re-check 7 #09: from the start

@@ -76,7 +76,7 @@ def _control_type(element) -> int:
         return 0
 
 
-def find_element(label: str, *, editable: bool = False):
+def find_element(label: str, *, editable: bool = False, cancelled=None):
     """(window, element, box) of the best visible match for ``label``, or None.
 
     An exact caption (case ignored) wins over one that only contains the text. With ``editable``
@@ -84,13 +84,21 @@ def find_element(label: str, *, editable: bool = False):
     if sys.platform != "win32":
         raise OSError("Действия «Экран» работают только на Windows")
     import ctypes
-    automation, uia = _automation()
-    for hwnd in _search_windows():
-        try:
-            root = automation.ElementFromHandle(ctypes.c_void_p(hwnd))
-        except Exception:
-            continue
-        for flags in (IGNORE_CASE, IGNORE_CASE | SUBSTRING):
+    automation, _ = _automation()
+    roots = {}
+    windows = _search_windows()
+    for flags in (IGNORE_CASE, IGNORE_CASE | SUBSTRING):
+        for hwnd in windows:
+            if cancelled is not None and cancelled():
+                return None
+            if flags == IGNORE_CASE:
+                try:
+                    roots[hwnd] = automation.ElementFromHandle(ctypes.c_void_p(hwnd))
+                except Exception:
+                    continue
+            root = roots.get(hwnd)
+            if root is None:
+                continue
             matches = _candidates(automation, root, label, flags)
             if not matches:
                 continue
@@ -172,15 +180,21 @@ def type_into_field(target: str) -> str:
     return f"Ввёл текст в поле «{label}»."
 
 
-def wait_for_text(target: str, *, present: bool, cancelled=lambda: False, poll: float = 0.5) -> str:
+def wait_for_text(target: str, *, present: bool, cancelled=None, poll: float = 0.5) -> str:
     """Wait until the caption appears (``present``) or disappears; TimeoutError after the saved limit."""
     label, _, seconds = target.partition("||")
     limit = int(seconds or "30")
     deadline = time.monotonic() + limit
     while True:
-        if (find_element(label) is not None) == present:
+        if cancelled is not None and cancelled():
+            raise InterruptedError("Ожидание надписи отменено.")
+        found = find_element(label) if cancelled is None else find_element(label, cancelled=cancelled)
+        if cancelled is not None and cancelled():
+            raise InterruptedError("Ожидание надписи отменено.")
+        if (found is not None) == present:
             return f"Надпись «{label}» {'появилась' if present else 'исчезла'}."
-        if time.monotonic() >= deadline or cancelled():
+        left = deadline - time.monotonic()
+        if left <= 0:
             break
-        time.sleep(poll)
+        time.sleep(min(poll, left))
     raise TimeoutError(f"Надпись «{label}» {'не появилась' if present else 'не исчезла'} за {limit} с.")

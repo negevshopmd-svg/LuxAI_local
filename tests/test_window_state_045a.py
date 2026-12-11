@@ -131,7 +131,7 @@ class MainWindowTests(unittest.TestCase):
         main.MainWindow._remember_window_state(small)
         small._window_state_timer.start.assert_not_called()  # a minimized window keeps its last place
 
-    def test_the_write_happens_on_the_worker_and_at_close_directly(self):
+    def test_the_write_happens_on_the_same_worker_at_close(self):
         import main
         window = self.fake()
         with mock.patch("luxai.window_state.snapshot", return_value={"version": 1}), \
@@ -142,6 +142,9 @@ class MainWindowTests(unittest.TestCase):
             job()
             write.assert_called_once_with({"version": 1})
             main.MainWindow._save_window_state(window, now=True)
+            window._window_state_writer.wait.assert_called_once_with(1.0)
+            write.assert_called_once_with({"version": 1})  # the Qt thread never writes out of order
+            window._window_state_writer.submit.call_args.args[0]()
             self.assertEqual(write.call_count, 2)
 
 

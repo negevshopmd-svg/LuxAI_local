@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6g — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6h — UPDATE 2026-12-12
+
+0.4.6h: Audit fixes for shutdown cancellation, window position, meeting recovery, document search, PowerPoint tables and formatting, screen actions, and Wi-Fi events.
 
 0.4.6g: Enable Ask your documents in Extensions and choose search folders. Ask “Search my documents for the lease”. Jarvis shows excerpts and sources. Local AI can write an answer. Cloud AI is off by default.
 
