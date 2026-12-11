@@ -356,10 +356,6 @@ def foreground_is_fullscreen() -> bool:
     return left <= m.left and top <= m.top and left + width >= m.right and top + height >= m.bottom
 
 
-MEDIA_KEYS = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1,
-              "volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD}
-
-
 def press_virtual_key(code: int) -> None:
     if sys.platform != "win32":
         return
@@ -2183,8 +2179,6 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self.toggle_island()
         elif plugin_id == "meeting_notes":
             self._notify(self.toggle_meeting())
-        elif plugin_id == "media_keys" and key in MEDIA_KEYS:
-            press_virtual_key(MEDIA_KEYS[key])
         elif plugin_id == "screenshots":
             self.take_screenshot(window=(key == "window_hotkey"))
         elif plugin_id == "notification_reader":

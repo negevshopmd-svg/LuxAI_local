@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6e — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6f — UPDATE 2026-12-11
+
+0.4.6f: The Media keys extension has been removed.
 
 0.4.6e: Command-tree guides continue through the last expanded folder to the last visible command.
 

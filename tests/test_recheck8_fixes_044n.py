@@ -348,7 +348,7 @@ class HotkeyTests(unittest.TestCase):
         command = WindowsHotkeyListener(lambda _id: None, owner="commands")
         self.addCleanup(plugin.stop)
         self.addCleanup(command.stop)
-        plugin.sync([{"id": "media_keys.next", "enabled": True, "hotkey": shortcut, "title": "Media"}])
+        plugin.sync([{"id": "screenshots.hotkey", "enabled": True, "hotkey": shortcut, "title": "Screenshots"}])
         command.sync([{"id": "c0", "enabled": True, "hotkey": "ctrl+alt+shift+f10", "title": "Other"}])
         if not wait_for(lambda: plugin._thread_id is not None and command._thread_id is not None
                         and not plugin.errors and not command.errors, 3):
@@ -366,7 +366,7 @@ class HotkeyTests(unittest.TestCase):
         # the saved command asks for the keys while the plugin still holds them with Windows
         command.sync([{"id": "c1", "enabled": True, "hotkey": shortcut, "title": "Mine"}])
         self.assertTrue(wait_for(lambda: not command.errors and "c1" not in command.errors
-                                 and "media_keys.next" in plugin.errors, 5),
+                                 and "screenshots.hotkey" in plugin.errors, 5),
                         (command.errors, plugin.errors))
         time.sleep(0.5)  # a late retry has had its chance to report a failure
         self.assertEqual(command.errors, {})

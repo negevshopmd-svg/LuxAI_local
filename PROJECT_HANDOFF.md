@@ -85,15 +85,15 @@ key is built into `Update.py` and `scripts/release_signature.py`. `.bat/.cmd` ar
 - **Discord / Steam / web:** `discord_audio.py` (mic/deafen via UIA, offline), `discord_shortcuts.py`,
   `discord_*` (visual, verified flows), `steam_games.py`, `steam_profile_visual.py`, `websites.py`,
   `web_research.py`, `research_notepad.py`, `weather_service.py`.
-- **Extensions (plugins page):** `extensions_catalog.py` (22 plugins, settings schema),
-  `extensions_runtime.py` (behaviour of the 18 working ones), UI `ui_extensions.py`, `ui_extension_settings.py`.
+- **Extensions (plugins page):** `extensions_catalog.py` (21 plugins, settings schema),
+  `extensions_runtime.py` (behaviour of the available plugins), UI `ui_extensions.py`, `ui_extension_settings.py`.
   Working: smart dictation (`dictation.py`), notification reader (`notifications.py`), read aloud
   (`translation.py`), live captions (`live_captions.py`, `loopback_audio.py`; «Hybrid»: fast draft + translation,
   precise correction on its own thread), film captions in advance (`film_captions.py` + the Chrome/Edge
   extension in `browser_extension/`, local bridge on 127.0.0.1:47321; FFmpeg talks only to the media
   gateway `media_proxy.py`: public addresses, verified HTTPS, rewritten HLS playlists, per-film sessions), clipboard history
   (`clipboard_store.py`, `clipboard_native.py`, `ui_clipboard.py`), quick inserts, visual avatar
-  (`avatar.py`), breaks, PC Control via Telegram bot (`telegram_control.py`), media keys, timers and
+  (`avatar.py`), breaks, PC Control via Telegram bot (`telegram_control.py`), timers and
   alarms (`timers.py`), converter (`converter.py`, `ui_convert_circle.py`), screenshots, downloads cleanup,
   text helper (`text_helper.py` + `ui_text_helper.py`: selection → fix / improve / shorten / translate / reply /
   own request → replace; cloud AI or the local GGUF model, offline NLLB for translation), action circle

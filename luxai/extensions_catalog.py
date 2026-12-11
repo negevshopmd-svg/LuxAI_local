@@ -954,23 +954,6 @@ PLUGINS: tuple[Plugin, ...] = (
          ("open", L("Открыть бота", "Open the bot", "Deschide botul"))),
     ),
     Plugin(
-        "media_keys", "control", "audio-lines", "#d9480f",
-        L("Медиа-клавиши", "Media keys", "Taste media"),
-        L("Свои сочетания клавиш для музыки и звука: пауза, следующий и предыдущий трек, громкость — "
-          "работает в любом плеере и браузере.",
-          "Your own shortcuts for music and sound: pause, next and previous track, volume — "
-          "works in any player and browser.",
-          "Combinații proprii pentru muzică și sunet: pauză, piesa următoare și anterioară, volum — "
-          "funcționează în orice player și browser."),
-        True,
-        (Setting("play_pause", "hotkey", L("Пауза / продолжить", "Play / pause", "Redare / pauză"), "ctrl+alt+p"),
-         Setting("next", "hotkey", L("Следующий трек", "Next track", "Piesa următoare"), "ctrl+alt+m"),
-         Setting("previous", "hotkey", L("Предыдущий трек", "Previous track", "Piesa anterioară"), "ctrl+alt+b"),
-         Setting("volume_up", "hotkey", L("Громче", "Volume up", "Volum mai tare"), ""),
-         Setting("volume_down", "hotkey", L("Тише", "Volume down", "Volum mai încet"), ""),
-         Setting("mute", "hotkey", L("Выключить звук", "Mute", "Fără sunet"), "")),
-    ),
-    Plugin(
         "smart_home", "control", "house", "#0e7490",
         L("Умный дом", "Smart home", "Casă inteligentă"),
         L("Голосом и кнопками управляет светом, розетками и сценами через Home Assistant в вашей сети.",
@@ -1650,7 +1633,7 @@ def how_it_works(plugin: Plugin, settings: dict, language: str) -> tuple[str, st
     keys = [setting for setting in plugin.settings if setting.kind == "hotkey" and settings.get(setting.key)]
     chip = "+".join(part.capitalize() for part in settings[keys[0].key].split("+")) if keys else ""
     return chip, text(plugin.description, language)
-assert len(PLUGIN_BY_ID) == len(PLUGINS) == 22
+assert len(PLUGIN_BY_ID) == len(PLUGINS) == 21
 assert all(plugin.category in CATEGORY_IDS for plugin in PLUGINS)
 
 UI = {
@@ -1794,11 +1777,9 @@ def normalize_state(raw) -> dict:
     return state
 
 
-# Shortcuts that two plugins once had by default (0.4.4l): the island and quick inserts both came with
-# Ctrl+Alt+I, media «next» and call notes both with Ctrl+Alt+N. A saved OLD default that clashes with
-# another plugin is moved to the new default, if nobody uses that one either.
-MOVED_DEFAULTS = (("status_island", "hotkey", "ctrl+alt+i", "ctrl+alt+j"),
-                  ("media_keys", "next", "ctrl+alt+n", "ctrl+alt+m"))
+# The island and quick inserts both used Ctrl+Alt+I before 0.4.4l.
+# Move the old island binding only when the new shortcut is available.
+MOVED_DEFAULTS = (("status_island", "hotkey", "ctrl+alt+i", "ctrl+alt+j"),)
 
 
 def active_hotkeys(state: dict) -> list[tuple[str, str, str]]:

@@ -27,7 +27,8 @@ class ShortcutDefaultsTests(unittest.TestCase):
         })
         self.assertEqual(state["status_island"]["settings"]["hotkey"], "ctrl+alt+j")
         self.assertEqual(state["quick_inserts"]["settings"]["hotkey"], "ctrl+alt+i")
-        self.assertEqual(state["media_keys"]["settings"]["next"], "ctrl+alt+m")
+        self.assertNotIn("media_keys", state)
+        self.assertFalse(any(plugin_id == "media_keys" for plugin_id, _, _ in catalog.active_hotkeys(state)))
         self.assertEqual(state["meeting_notes"]["settings"]["hotkey"], "ctrl+alt+n")
         self.assertEqual(catalog.hotkey_conflicts(state), {})
 

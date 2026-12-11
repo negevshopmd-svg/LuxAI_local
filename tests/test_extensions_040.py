@@ -19,12 +19,12 @@ from luxai.ui_sidebar import NavigationSidebar
 
 
 class CatalogTests(unittest.TestCase):
-    def test_twenty_two_plugins_in_five_topics(self):
-        self.assertEqual(len(catalog.PLUGINS), 22)
+    def test_twenty_one_plugins_in_five_topics(self):
+        self.assertEqual(len(catalog.PLUGINS), 21)
         counts = {identifier: 0 for identifier in catalog.CATEGORY_IDS}
         for plugin in catalog.PLUGINS:
             counts[plugin.category] += 1
-        self.assertEqual(counts, {"voice": 5, "text": 4, "desktop": 4, "control": 5, "files": 4})
+        self.assertEqual(counts, {"voice": 5, "text": 4, "desktop": 4, "control": 4, "files": 4})
 
     def test_every_plugin_is_translated_and_has_an_icon(self):
         icons = Path(catalog.__file__).parent / "assets" / "icons" / "lucide"
@@ -183,11 +183,15 @@ class PageAndRuntimeTests(unittest.TestCase):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def test_page_lists_all_plugins_and_counts(self):
-        page, _, _ = self.make_page({"breaks": {"enabled": True}})
-        self.assertEqual(len(page.cards), 22)
-        self.assertEqual(page.counter.text(), "Включено: 1 из 22")
+        page, _, _ = self.make_page({
+            "breaks": {"enabled": True},
+            "media_keys": {"enabled": True, "settings": {"next": "ctrl+alt+m"}},
+        })
+        self.assertEqual(len(page.cards), 21)
+        self.assertNotIn("media_keys", page.cards)
+        self.assertEqual(page.counter.text(), "Включено: 1 из 21")
         self.assertEqual(page.topic_buttons["voice"].count.text(), "5")
-        self.assertIn("22", page.plugins_tab.text())
+        self.assertIn("21", page.plugins_tab.text())
         self.assertFalse(page.cards["ask_documents"].switch.isEnabled())
         self.assertTrue(page.cards["breaks"].switch.isChecked())
 
@@ -205,21 +209,21 @@ class PageAndRuntimeTests(unittest.TestCase):
         self.assertEqual(list(page.cards), ["screenshots"])
         page.search.setText("")
         page.set_language("ro")
-        self.assertEqual(page.counter.text(), "Activate: 1 din 22")
+        self.assertEqual(page.counter.text(), "Activate: 1 din 21")
         page.set_view("list")
         self.assertEqual(page.cards["breaks"].objectName(), "ExtRow")
 
     def test_settings_view_validates_hotkeys(self):
-        plugin = catalog.PLUGIN_BY_ID["media_keys"]
+        plugin = catalog.PLUGIN_BY_ID["screenshots"]
         state = catalog.normalize_state({})
-        view = PluginSettingsView(plugin, state["media_keys"], "ru")
+        view = PluginSettingsView(plugin, state["screenshots"], "ru")
         self.addCleanup(lambda: (view.deleteLater(), QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)))
-        view.fields["next"].set_value("ctrl+alt+p")  # duplicate of play_pause
+        view.fields["window_hotkey"].set_value("ctrl+alt+s")  # duplicate of whole-screen capture
         with self.assertRaises(ValueError):
             view.collect()
         self.assertFalse(view.save())
-        view.fields["next"].set_value("ctrl+shift+n")
-        self.assertEqual(view.collect()["next"], "ctrl+shift+n")
+        view.fields["window_hotkey"].set_value("ctrl+shift+n")
+        self.assertEqual(view.collect()["window_hotkey"], "ctrl+shift+n")
 
     def test_settings_open_inside_the_page_and_save(self):
         page, engine, _ = self.make_page()

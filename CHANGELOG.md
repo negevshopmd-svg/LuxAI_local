@@ -1,3 +1,8 @@
+## 0.4.6f — Remove the Media keys extension (2026-12-11)
+
+- Removed the Media keys extension card and its global hotkeys. Older extension settings for it are ignored on startup.
+- Built-in voice commands and the media controls in the quick menu use their existing handlers.
+
 ## 0.4.6e — Continuous guides in the command tree (2026-12-11)
 
 - The vertical guide now continues through an expanded last folder and ends at its last visible command. Collapsing or filtering folders updates the guide length.
