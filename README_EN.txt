@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6f — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6g — UPDATE 2026-12-11
+
+0.4.6g: Enable Ask your documents in Extensions and choose search folders. Ask “Search my documents for the lease”. Jarvis shows excerpts and sources. Local AI can write an answer. Cloud AI is off by default.
 
 0.4.6f: The Media keys extension has been removed.
 

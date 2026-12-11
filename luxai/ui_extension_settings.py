@@ -613,6 +613,34 @@ class FolderField(QWidget):
         self.line.setText(str(value))
 
 
+class FolderListField(QWidget):
+    changed = Signal()
+
+    def __init__(self, setting, language, parent=None):
+        super().__init__(parent)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.paths = QPlainTextEdit()
+        self.paths.setMinimumHeight(110)
+        self.paths.textChanged.connect(self.changed.emit)
+        layout.addWidget(self.paths)
+        add = QPushButton(text(L("Добавить папку", "Add folder", "Adaugă dosar"), language))
+        add.clicked.connect(lambda: self._choose(text(setting.label, language)))
+        layout.addWidget(add, 0, Qt.AlignmentFlag.AlignLeft)
+
+    def _choose(self, title):
+        values = self.value().splitlines()
+        chosen = QFileDialog.getExistingDirectory(self, title, values[-1] if values else "")
+        if chosen and chosen not in values:
+            self.paths.appendPlainText(chosen)
+
+    def value(self):
+        return self.paths.toPlainText()
+
+    def set_value(self, value):
+        self.paths.setPlainText(str(value))
+
+
 def _row(title, hint, control, *, wide=False):
     """A label/hint column with the control on the right (or below)."""
     row = QFrame()
@@ -1078,8 +1106,9 @@ class PluginSettingsView(QWidget):
             saved = bool(self.runtime is not None and self.runtime.has_secret(self.plugin.id, setting.key))
             field = SecretField(setting, language, saved)
             field.changed.connect(self._refresh)
-        elif kind == "folder":
-            field = FolderField(setting, language)
+        elif kind in {"folder", "folder_list"}:
+            factory = FolderListField if kind == "folder_list" else FolderField
+            field = factory(setting, language)
             field.changed.connect(self._refresh)
             wide = True
         elif kind == "color":
@@ -1961,7 +1990,7 @@ class PluginSettingsView(QWidget):
         field = self.fields[key]
         if isinstance(field, (ToggleSwitch,)):
             return field.isChecked()
-        if isinstance(field, (Segmented, SliderField, HotkeyField, FolderField, SecretField, TagsField, ColorField)):
+        if isinstance(field, (Segmented, SliderField, HotkeyField, FolderField, FolderListField, SecretField, TagsField, ColorField)):
             return field.value()
         if isinstance(field, QComboBox):
             return field.currentData()
@@ -1978,7 +2007,7 @@ class PluginSettingsView(QWidget):
         try:
             if isinstance(field, ToggleSwitch):
                 field.setChecked(bool(value))
-            elif isinstance(field, (Segmented, SliderField, HotkeyField, FolderField, SecretField, TagsField, ColorField)):
+            elif isinstance(field, (Segmented, SliderField, HotkeyField, FolderField, FolderListField, SecretField, TagsField, ColorField)):
                 field.set_value(value)
             elif isinstance(field, QComboBox):
                 field.setCurrentIndex(max(0, field.findData(value)))
@@ -2176,6 +2205,8 @@ class PluginSettingsView(QWidget):
             self._refresh()
 
     def _run_action(self, action_id):
+        if self.plugin.id == "ask_documents" and not self.flush():
+            return
         try:
             values = self.collect()
         except ValueError as error:

@@ -46,6 +46,7 @@ class AttachmentReply:
     source: str = "local"
     warnings: tuple[str, ...] = ()
     draft: OfficeDraft | None = None
+    generated: bool = False
 
 
 def _message(config, ru, en, ro, text=""):
@@ -201,7 +202,7 @@ def _decode_reply(raw, attachments, allowed, source, warnings=(), *, office_kind
     if office_kind:
         data = parsed.get("draft")
         draft = prepare_draft(office_kind, data) if data is not None else None
-        return AttachmentReply(answer.strip(), source=source, warnings=tuple(warnings), draft=draft)
+        return AttachmentReply(answer.strip(), source=source, warnings=tuple(warnings), draft=draft, generated=True)
     if not isinstance(edits, list) or len(edits) > len(attachments):
         raise ValueError("Invalid attachment edit list")
     proposals, seen, total = [], set(), 0
@@ -224,7 +225,7 @@ def _decode_reply(raw, attachments, allowed, source, warnings=(), *, office_kind
         proposal = (propose_office_edit(item, change[field]) if office
                     else propose_text_edit(attachments, identifier, change[field]))
         proposals.append(proposal)
-    return AttachmentReply(answer.strip(), tuple(proposals), source, tuple(warnings))
+    return AttachmentReply(answer.strip(), tuple(proposals), source, tuple(warnings), generated=True)
 
 
 def _review_notice(result, config, text):

@@ -311,9 +311,9 @@ def load_folder(path: str | Path, max_chars: int = MAX_EXTRACTED_CHARS) -> Attac
                       warnings=tuple(notes), editable=False, truncated=truncated)
 
 
-def load_attachment(path: str | Path) -> Attachment:
+def load_attachment(path: str | Path, *, allow_folder: bool = True) -> Attachment:
     """Snapshot one selected file (or folder) locally; image loading never runs OCR."""
-    if Path(path).expanduser().is_dir():
+    if allow_folder and Path(path).expanduser().is_dir():
         return load_folder(path)
     selected = Path(path).expanduser().absolute()
     data, signature = _read_file(selected)

@@ -1,3 +1,10 @@
+## 0.4.6g — Ask your documents (2026-12-11)
+
+- Enabled the Ask your documents extension. Ask by voice or in chat to find passages in local PDFs with text, Word files, Excel and CSV tables, PowerPoint presentations, and text files. Results include excerpts and their sources.
+- Choose folders, recursive search, file formats, and search limits. Settings also cover the chat shortcut, full paths, and an optional spoken count.
+- A configured local AI model can synthesize answers with numbered sources. Cloud AI is optional and receives only the question and short numbered excerpts from the matches.
+- Verified folder selection, background search with sample files, and answer handling with simulated AI providers.
+
 ## 0.4.6f — Remove the Media keys extension (2026-12-11)
 
 - Removed the Media keys extension card and its global hotkeys. Older extension settings for it are ignored on startup.

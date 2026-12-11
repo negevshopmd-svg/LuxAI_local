@@ -104,8 +104,10 @@ key is built into `Update.py` and `scripts/release_signature.py`. `.bat/.cmd` ar
   Steam downloads from content_log, `discord_island.py` Discord call / mute / volume; per-source priorities `p_*`).
   meeting notes (`meeting_notes.py` recording/transcription/notes, `runtime_meeting.py` session mixin,
   `ui_meeting.py` REC pill).
-  «Soon»: ask documents, desktop pet,
-  smart home, streamer helper.
+  Ask your documents (`documents_search.py`) searches selected folders on a worker and reuses the attachment
+  reader for text extraction. It returns excerpts and source paths in chat. The optional AI receives
+  numbered excerpts. It uses a local model by default, with cloud access controlled by an explicit setting.
+  «Soon»: desktop pet, smart home, streamer helper.
 - **Translation:** `offline_translate.py` (NLLB-200 600M CTranslate2 int8, pinned revision + SHA-256,
   repair in background), `chat_translate.py` («translate …» in the chat).
 - **Attachments:** `chat_attachments.py`, `attachment_chat.py`, `attachment_documents.py`,

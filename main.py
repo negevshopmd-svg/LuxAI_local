@@ -814,6 +814,7 @@ class MainWindow(QMainWindow):
         self.extensions_runtime.notice.connect(
             lambda message: self.append_message("Jarvis", message, "#a5b9dc"))
         self.extensions_runtime.chat_reply.connect(self._on_extension_chat_reply)
+        self.extensions_runtime.document_reply.connect(self._on_document_search_reply)
         self.extensions_page = ExtensionsPage(state, self.extensions_runtime)
         self.extensions_page.state_changed.connect(self._save_extensions)
         self.extensions_page.title_changed.connect(lambda _title: self._update_extensions_header())
@@ -2556,6 +2557,10 @@ class MainWindow(QMainWindow):
                             or self.pending_confirmation_dialog
                             or getattr(self, "_attachment_active", None)
                             or self.command_wizard.active)
+        extensions = getattr(self, "extensions_runtime", None)
+        cancel_search = getattr(extensions, "cancel_document_search", None)
+        if callable(cancel_search):
+            had_commands = cancel_search() or had_commands
         pending = getattr(self, "_pending_agent_task", None)
         runtime = getattr(self, "_adaptive_runtime", None) or (pending or {}).get("runtime")
         if runtime:
@@ -2778,7 +2783,7 @@ class MainWindow(QMainWindow):
                 reply = tr("Расширение не смогло выполнить запрос: ") + f"{type(exc).__name__}"
             from luxai.extensions_runtime import AsyncReply
             if isinstance(reply, AsyncReply):
-                self.mic_status.setText(tr("Перевожу…"))  # the answer comes through chat_reply
+                self.mic_status.setText(tr("Перевожу…") if reply == "…" else str(reply))
                 return
             if reply:
                 # A translation is spoken in its own language (an English one with the English voice).
@@ -3789,6 +3794,14 @@ class MainWindow(QMainWindow):
         self.mic_status.setText(reply.split("\n")[0][:120])
         if self.cfg.get("tts_enabled", True):
             self._queue_speech(reply, language or reply_language(self.cfg, reply))
+
+    def _on_document_search_reply(self, display, speech, language):
+        if self._closed:
+            return
+        self.append_message("Jarvis", display, "#a5b9dc")
+        self.mic_status.setText(display.split("\n", 1)[0][:120])
+        if speech and self.cfg.get("tts_enabled", True):
+            self._queue_speech(speech, language)
 
     def _execute_registered(self, text, saved, *, confirmed=False):
         if saved.get("ask_before_run") and not confirmed and not self.confirm_action(

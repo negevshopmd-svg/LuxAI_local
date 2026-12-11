@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6f — ACTUALIZARE 2026-12-11
+LUXAI LOCAL 0.4.6g — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6g: Activează Întreabă documentele în Extensii și alege dosarele. Spune «Caută în documente contractul de chirie». Jarvis afișează fragmente și surse. AI-ul local poate formula un răspuns. AI-ul în cloud e oprit implicit.
 
 0.4.6f: Extensia Taste media a fost eliminată.
 

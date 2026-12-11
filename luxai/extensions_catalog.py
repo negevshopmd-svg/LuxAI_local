@@ -45,7 +45,7 @@ CATEGORY_IDS = tuple(identifier for identifier, _ in CATEGORIES)
 @dataclass(frozen=True)
 class Setting:
     key: str
-    kind: str  # bool | choice | int | hotkey | text | multiline | folder | secret | tags
+    kind: str  # bool | choice | int | hotkey | text | multiline | folder | folder_list | secret | tags
     label: dict
     default: object
     hint: dict | None = None
@@ -506,12 +506,38 @@ PLUGINS: tuple[Plugin, ...] = (
           "“which file has the pie recipe”.",
           "Găsește un fișier după conținut și răspunde din el: „găsește contractul de chirie și spune suma”, "
           "„în ce fișier e rețeta de plăcintă”."),
-        False,
-        (Setting("folders", "multiline", L("Папки для поиска", "Folders to search", "Dosare de căutat"), "",
-                 hint=L("По одной на строку. Пусто — Документы и Рабочий стол.", "One per line. Empty — Documents and Desktop.",
-                        "Câte unul pe rând. Gol — Documente și Desktop."), max_length=2000),
-         Setting("max_size", "int", L("Не читать файлы больше", "Skip files larger than", "Ignoră fișierele mai mari de"), 20, minimum=1, maximum=200, suffix=_MB),
-         Setting("cloud", "bool", L("Разрешить отправку фрагментов в облачный AI", "Allow sending excerpts to cloud AI", "Permite trimiterea fragmentelor către AI cloud"), False)),
+        True,
+        (Setting("folders", "folder_list", L("Папки для поиска", "Folders to search", "Dosare de căutare"), "",
+                 hint=L("До восьми папок, по одной на строку. Если список пуст: Документы и Рабочий стол.",
+                        "Up to eight folders, one per line. An empty list uses Documents and Desktop.",
+                        "Până la opt dosare, câte unul pe rând. Lista goală folosește Documente și Desktop."), max_length=2000),
+         Setting("subfolders", "bool", L("Искать во вложенных папках", "Include subfolders", "Caută și în subdosare"), False),
+         Setting("formats", "choice", L("Форматы", "File formats", "Formate"), "all",
+                 options=(("all", L("Все поддерживаемые", "All supported", "Toate formatele acceptate")),
+                          ("documents", L("PDF и Word", "PDF and Word", "PDF și Word")),
+                          ("spreadsheets", L("Excel и таблицы CSV/TSV", "Excel and CSV/TSV tables", "Excel și tabele CSV/TSV")),
+                          ("presentations", L("PowerPoint", "PowerPoint", "PowerPoint")),
+                          ("text", L("TXT и Markdown", "TXT and Markdown", "TXT și Markdown")))),
+         Setting("max_size", "int", L("Размер файла до", "Maximum file size", "Dimensiune maximă per fișier"), 10,
+                 minimum=1, maximum=10, suffix=_MB),
+         Setting("max_files", "int", L("Файлов за один поиск", "Files per search", "Fișiere per căutare"), 160,
+                 minimum=10, maximum=400),
+         Setting("results", "int", L("Количество результатов", "Number of results", "Număr de rezultate"), 4,
+                 minimum=1, maximum=8),
+         Setting("show_paths", "bool", L("Показывать полные пути", "Show full paths", "Arată căile complete"), True),
+         Setting("ai_answer", "bool", L("Готовить ответ с AI", "Answer with AI", "Formulează răspunsul cu AI"), True,
+                 hint=L("По умолчанию используется локальная модель, если она доступна. Иначе видны выдержки.",
+                        "Uses the local model when available. Otherwise, shows excerpts.",
+                        "Folosește modelul local dacă este disponibil. Altfel afișează fragmente.")),
+         Setting("cloud", "bool", L("Разрешить облачный AI", "Allow cloud AI", "Permite AI cloud"), False,
+                 hint=L("Провайдер получает вопрос и короткие пронумерованные выдержки из найденных файлов.",
+                        "The provider receives the question and short numbered excerpts from matching files.",
+                        "Furnizorul primește întrebarea și fragmente scurte numerotate din fișierele găsite.")),
+         Setting("speak", "bool", L("Озвучить итог поиска", "Announce the search result", "Anunță rezultatul cu voce"), False,
+                 hint=L("Читает число найденных документов.", "Reads the number of matching documents.",
+                        "Anunță numărul documentelor găsite.")),
+         _hotkey("", L("Перейти к поиску", "Open the search composer", "Deschide câmpul de căutare"))),
+        (("search", L("Спросить в чате", "Ask in chat", "Întreabă în chat")),),
     ),
     # --- Desktop -----------------------------------------------------------
     Plugin(
@@ -1123,6 +1149,19 @@ CONVERTER_VIDEO_SECTORS = ("s_mp4", "s_vcompress", "s_gif", "s_tomp3", "s_mute")
 # "Settings" card. The "basic" (on/off) card and the actions/test card are
 # always added by the page itself.
 SECTIONS = {
+    "ask_documents": (
+        Section("sources", "folder", L("Источники", "Sources", "Surse"),
+                L("Где искать и какие файлы читать.", "Where to search and which files to read.",
+                  "Unde se caută și ce fișiere se citesc."),
+                ("folders", "subfolders", "formats")),
+        Section("search_limits", "file-search-2", L("Поиск", "Search", "Căutare"),
+                L("Ограничения одного запроса.", "Limits for a single query.", "Limitele unei căutări."),
+                ("max_size", "max_files", "results", "hotkey")),
+        Section("document_answer", "message-square", L("Ответ", "Answer", "Răspuns"),
+                L("Выдержки из файлов и ответ по найденным источникам.", "File excerpts and an answer from the matching sources.",
+                  "Fragmente din fișiere și răspuns pe baza surselor găsite."),
+                ("ai_answer", "cloud", "show_paths", "speak")),
+    ),
     "visual_avatar": (
         Section("look", "palette", L("Внешний вид", "Look", "Aspect"),
                 L("Размер, прозрачность, свечение и цвет аватара.", "Size, transparency, glow and colour of the avatar.",
@@ -1309,6 +1348,7 @@ SECTIONS = {
 _ON_LEVELS = ("low", "normal", "high", "top")
 # A setting is editable only while another setting has one of these values.
 ENABLED_IF = {
+    "ask_documents": {"cloud": ("ai_answer", (True,))},
     "quick_circle": {"search_engine": ("show_search", (True,))},
     "meeting_notes": {"notes_language": ("ai_source", ("auto", "cloud", "local"))},
     "status_island": {"notification_text": ("p_notifications", _ON_LEVELS),
@@ -1569,6 +1609,12 @@ def sections_for(plugin: Plugin) -> tuple:
 
 def how_it_works(plugin: Plugin, settings: dict, language: str) -> tuple[str, str]:
     """(key chip or "", explanation) for the right-hand "How it works" box."""
+    if plugin.id == "ask_documents":
+        chip = "+".join(part.capitalize() for part in str(settings.get("hotkey") or "").split("+"))
+        body = L("Скажите «Найди в документах договор аренды» или введите вопрос в чате.",
+                 'Say “Search my documents for the lease” or type the question in chat.',
+                 "Spune „Caută în documente contractul de chirie” sau scrie întrebarea în chat.")
+        return chip, text(body, language)
     if plugin.id == "smart_dictation":
         if settings.get("trigger") == "hotkey":
             chip = "+".join(part.capitalize() for part in str(settings.get("hotkey") or "").split("+")) or "—"
@@ -1739,12 +1785,17 @@ def validate_value(setting: Setting, value):
         if len(value) > setting.max_length:
             raise ValueError("too long")
         return value
-    if kind in ("text", "multiline", "folder"):
+    if kind in ("text", "multiline", "folder", "folder_list"):
         if not isinstance(value, str):
             raise ValueError("text expected")
         value = value.replace("\r\n", "\n")
-        if kind != "multiline":
+        if kind not in {"multiline", "folder_list"}:
             value = value.replace("\n", " ").strip()
+        elif kind == "folder_list":
+            folders = tuple(dict.fromkeys(line.strip() for line in value.splitlines() if line.strip()))
+            if len(folders) > 8:
+                raise ValueError("Choose up to eight search folders.")
+            value = "\n".join(folders)
         if len(value) > setting.max_length:
             raise ValueError("too long")
         if "\x00" in value:

@@ -722,6 +722,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     hotkey = Signal(str)
     notice = Signal(str)
     chat_reply = Signal(str, str)  # reply, voice language ("" = Jarvis' own) — answers that come later
+    document_reply = Signal(str, str, str)
+    _documents_ready = Signal(object, str, str, str)
     dictation_result = Signal(str, str, bool)  # text, error, test
     dictation_done = Signal(str)  # last dictated text, for the settings page
     _read_chunk = Signal(str, str, int)  # text, language, reading generation
@@ -807,6 +809,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._clip_clear_generation = 0  # audit 7 #16: pictures encoded before «clear» are dropped
         self._clip_persist_seen = None  # audit 7 #17: «keep after restart» turned off deletes the file
         self._stopping = False
+        self._document_job = None
+        self._documents_ready.connect(self._deliver_documents_reply)
         self._clip_ai_ready.connect(self._on_clip_ai_ready)
         self._text_helper_ready.connect(self._on_text_helper_ready)
         self._text_popup = None
@@ -974,6 +978,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     # -- lifecycle --
     def apply(self, state: dict):
+        if self.state.get("ask_documents") != state.get("ask_documents"):
+            self.cancel_document_search()
         self.state = state
         if self.enabled("breaks"):
             if not self._break_timer.isActive():
@@ -2123,6 +2129,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     def stop(self):
         self._stopping = True  # late clipboard / dictation / translation callbacks do nothing now
+        self.cancel_document_search()
         self._stop_film()  # the browser bridge too (the port is free for the next start)
         clipboard = QApplication.clipboard() if QApplication.instance() else None
         if clipboard is not None and self._clipboard_connected:
@@ -2167,6 +2174,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self.open_clipboard_history()
         elif plugin_id == "live_captions":
             self.toggle_captions()
+        elif plugin_id == "ask_documents":
+            self.open_document_composer()
         elif plugin_id == "quick_inserts":
             self.open_snippets()
         elif plugin_id == "read_aloud":
@@ -2191,6 +2200,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     # -- dialog actions --
     def run_action(self, plugin_id: str, action: str, parent=None, settings: dict | None = None):
+        if (plugin_id, action) == ("ask_documents", "search"):
+            self.open_document_composer()
+            return
         if settings is not None:
             self.state.setdefault(plugin_id, {"enabled": False, "settings": {}})["settings"] = dict(settings)
         handlers = {
@@ -3094,8 +3106,101 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         """Typed or spoken requests handled by extensions (notifications, timers)."""
         return (self.handle_notification_request(text) or self.handle_timer_request(text)
                 or self.handle_clipboard_request(text) or self.handle_captions_request(text)
-                or self.handle_avatar_request(text) or self.handle_translate_request(text)
+                or self.handle_avatar_request(text) or self.handle_documents_request(text)
+                or self.handle_translate_request(text)
                 or self.handle_meeting_request(text) or self.handle_pet_request(text))
+
+
+    def open_document_composer(self):
+        """Use the normal chat composer for an explicit local search request."""
+        if not self.enabled("ask_documents"):
+            self.notice.emit(_tr3("Включите «Спросить документы» в расширениях.",
+                                  "Enable Ask your documents in Extensions.",
+                                  "Activează Întreabă documentele în Extensii.", self.language))
+            return
+        self.host.show_page(3)
+        composer = self.host.command
+        if not composer.toPlainText().strip():
+            prefix = _tr3("Найди в документах", "Search my documents for", "Caută în documente", self.language)
+            composer.setPlainText(prefix + " ")
+            cursor = composer.textCursor()
+            cursor.movePosition(cursor.MoveOperation.End)
+            composer.setTextCursor(cursor)
+        composer.setFocus()
+
+    def cancel_document_search(self):
+        job = getattr(self, "_document_job", None)
+        if job is None or job.is_set():
+            return False
+        job.set()
+        return True
+
+    def handle_documents_request(self, spoken):
+        from luxai.documents_search import MAX_QUERY_CHARS, document_query, query_terms
+        from luxai.response_language import reply_language
+
+        if not self.enabled("ask_documents") or getattr(self, "_stopping", False):
+            return None
+        query = document_query(spoken)
+        if query is None:
+            return None
+        config = dict(getattr(self.host, "cfg", {}) or {})
+        language = reply_language(config, spoken)
+        if len(query) > MAX_QUERY_CHARS:
+            return _tr3("Сократите вопрос до 380 символов.", "Shorten the question to 380 characters.",
+                        "Scurtează întrebarea la 380 de caractere.", language)
+        if not query_terms(query):
+            return _tr3("Что найти? Например: «Найди в документах договор аренды».",
+                        "What should I find? For example: “Search my documents for the lease”.",
+                        "Ce să caut? De exemplu: „Caută în documente contractul de chirie”.", language)
+        if getattr(self, "_document_job", None) is not None:
+            return _tr3("Предыдущий поиск ещё идёт.", "The previous search is still running.",
+                        "Căutarea precedentă încă rulează.", language)
+        settings = dict(self.settings("ask_documents"))
+        roots = tuple(line for line in settings.get("folders", "").splitlines() if line.strip())
+        if not roots:
+            from PySide6.QtCore import QStandardPaths
+            roots = tuple(filter(None, (QStandardPaths.writableLocation(location) for location in (
+                QStandardPaths.StandardLocation.DocumentsLocation, QStandardPaths.StandardLocation.DesktopLocation,
+            ))))
+        job = threading.Event()
+        self._document_job = job
+        threading.Thread(target=self._search_documents_worker,
+                         args=(job, query, roots, settings, config, language),
+                         daemon=True, name="JarvisDocumentSearch").start()
+        return AsyncReply(_tr3("Ищу в документах…", "Searching documents…", "Caut în documente…", language))
+
+    def _search_documents_worker(self, job, query, roots, settings, config, language):
+        from luxai.documents_search import answer_from_evidence, format_search_result, search_documents
+        display = speech = ""
+        try:
+            result = search_documents(query, roots, settings, cancelled=job.is_set)
+            if not job.is_set():
+                answer = ""
+                if result.hits and settings.get("ai_answer", True):
+                    try:
+                        answer = answer_from_evidence(query, result.hits, dict(config, response_language=language),
+                                                      cloud=bool(settings.get("cloud")))
+                    except (OSError, ValueError, RuntimeError, ImportError):
+                        pass  # Search excerpts remain available if the model fails.
+                display, speech = format_search_result(result, settings, language, answer)
+        except (OSError, ValueError, RuntimeError, ImportError):
+            display = _tr3("Не удалось выполнить поиск по документам.",
+                           "The document search could not be completed.",
+                           "Căutarea în documente nu a putut fi finalizată.", language)
+        finally:
+            try:
+                self._documents_ready.emit(job, display, speech, language)
+            except RuntimeError:
+                pass  # Qt may have disposed of the runtime during shutdown.
+
+    def _deliver_documents_reply(self, job, display, speech, language):
+        if getattr(self, "_document_job", None) is not job:
+            return
+        self._document_job = None
+        if not job.is_set() and not self._stopping and self.enabled("ask_documents") and display:
+            self.document_reply.emit(display, speech, language)
+
 
     def handle_translate_request(self, text: str) -> str | None:
         """«Переведи …» / «Tradu …» / «Translate …» in the chat: the offline translator answers (≈0.5 s).
