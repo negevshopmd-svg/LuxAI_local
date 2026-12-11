@@ -510,6 +510,9 @@ def execute_desktop_step(raw: dict, *, preferred_hwnd=0, approved_window=None) -
     """
     step = validate_step(raw)
     action, target = step["action"], step["target"]
+    if action == "telegram_shortcut":
+        from luxai.telegram_shortcuts import perform_telegram_shortcut
+        return perform_telegram_shortcut(target, preferred_hwnd)
     if action == "chrome_shortcut":
         from luxai.chrome_shortcuts import perform_chrome_shortcut
         return perform_chrome_shortcut(target, preferred_hwnd, approved_window=approved_window)

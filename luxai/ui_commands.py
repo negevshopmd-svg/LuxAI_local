@@ -65,6 +65,7 @@ from luxai.command_transfer import export_payload, import_payload, is_agent_comm
 from luxai.default_discord_commands import DISCORD_FOLDERS, DISCORD_GROUP, DISCORD_PRESET_GROUPS
 from luxai.default_chrome_commands import CHROME_FOLDERS, CHROME_GROUP, CHROME_PRESET_GROUPS
 from luxai.default_office_commands import OFFICE_APPS, OFFICE_GROUP, OFFICE_PRESET_GROUPS, office_section
+from luxai.default_telegram_commands import TELEGRAM_FOLDERS, TELEGRAM_GROUP, TELEGRAM_PRESET_GROUPS
 from luxai.default_windows_commands import (
     WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESET_GROUPS, WINDOWS_PRESETS,
 )
@@ -77,6 +78,7 @@ _DEFAULT_FOLDERS = {
     DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
     OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
     CHROME_GROUP: (CHROME_PRESET_GROUPS, CHROME_FOLDERS),
+    TELEGRAM_GROUP: (TELEGRAM_PRESET_GROUPS, TELEGRAM_FOLDERS),
 }
 _ERROR_SOURCES = {
     "Command was deleted": "Команда была удалена.",
@@ -410,7 +412,7 @@ class CommandsPage(QWidget):
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
         order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, CHROME_GROUP,
-                 "Управление YouTube", "Управление Telegram",
+                 "Управление YouTube", TELEGRAM_GROUP,
                  "Управление Spotify",
                  "Управление Yandex Music", "Другие приложения", "Игры Steam"]
         for name in order + sorted(set(groups) - set(order)):
@@ -562,6 +564,8 @@ class CommandsPage(QWidget):
             return DISCORD_GROUP
         if entry.get("id") in CHROME_PRESET_GROUPS or category == CHROME_GROUP:
             return CHROME_GROUP
+        if entry.get("id") in TELEGRAM_PRESET_GROUPS or category == TELEGRAM_GROUP:
+            return TELEGRAM_GROUP
         if entry.get("id") in OFFICE_PRESET_GROUPS or category == "Microsoft Office":
             return OFFICE_GROUP
         if category in ("Windows", "Файлы"):
@@ -569,7 +573,7 @@ class CommandsPage(QWidget):
         if category == "Приложения":
             return {
                 "chrome": CHROME_GROUP,
-                "telegram": "Управление Telegram",
+                "telegram": TELEGRAM_GROUP,
                 "spotify": "Управление Spotify",
             }.get(entry.get("target"), "Другие приложения")
         return category or "Другие приложения"

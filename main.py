@@ -3452,9 +3452,10 @@ class MainWindow(QMainWindow):
             from luxai.default_chrome_commands import CHROME_PRESET_GROUPS
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
             from luxai.default_office_commands import OFFICE_PRESET_GROUPS
+            from luxai.default_telegram_commands import TELEGRAM_PRESET_GROUPS
+            preset_groups = (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS, TELEGRAM_PRESET_GROUPS)
             preset_id = saved.get("id")
-            if saved.get("steps") and any(preset_id in group for group in
-                                          (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS)):
+            if saved.get("steps") and any(preset_id in group for group in preset_groups):
                 self._execute_registered(text, saved)
                 return True
         if not protected_workflow and (not exact_saved or saved.get("learned")):
@@ -4137,7 +4138,7 @@ class MainWindow(QMainWindow):
 
     def _macro_flow_step(self, step, ctx):
         """Handle steps before the standard macro executor. True when dispatched."""
-        if step["action"] in {"windows_shortcut", "office_shortcut", "chrome_shortcut"}:
+        if step["action"] in {"windows_shortcut", "office_shortcut", "chrome_shortcut", "telegram_shortcut"}:
             MainWindow._run_windows_shortcut(self, step, ctx)
             return True
         if step["action"] == "office_assist":

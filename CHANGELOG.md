@@ -1,3 +1,9 @@
+## 0.4.6c — Telegram Desktop commands (2026-12-11)
+
+- The default Telegram group now contains 29 commands across Chats, Folders, Drafts, and Window. Open Saved Messages, search the active chat, navigate folders and archive, and prepare or format a draft.
+- Commands target a verified Telegram Desktop window and have Russian, Romanian, and English phrases. Draft commands use editing shortcuts and never press Send.
+- Verified the command library and simulated keyboard dispatch. Not tested live: short actions in a Telegram account.
+
 ## 0.4.6b — Google Chrome commands (2026-12-11)
 
 - Manage Google Chrome now has 52 commands across Tabs, Navigation, Page, and Windows and tools. It covers tab management, reload and history, find and zoom, bookmarks and browser tools.

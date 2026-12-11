@@ -61,8 +61,8 @@ def external_target(preferred_hwnd=0):
     return hwnd, pid
 
 
-def _window_input(chord, preferred_hwnd):
-    hwnd, pid = external_target(preferred_hwnd)
+def press_in_window(chord, hwnd, pid):
+    """Focus the selected window and send a chord only while it still owns focus."""
     if _foreground_hwnd() != hwnd and not bring_to_front(hwnd):
         raise OSError("Не удалось активировать целевое окно.")
     keys.release_modifiers(include_ctrl=True)
@@ -76,7 +76,7 @@ def perform(target, preferred_hwnd=0, *, approved_window=None):
     if sys.platform != "win32":
         raise OSError("Это действие поддерживается только на Windows")
     if target in WINDOW_SHORTCUTS:
-        _window_input(WINDOW_SHORTCUTS[target], preferred_hwnd)
+        press_in_window(WINDOW_SHORTCUTS[target], *external_target(preferred_hwnd))
     elif target in WINDOW_MODES:
         hwnd, _ = external_target(preferred_hwnd)
         if not get_user32().ShowWindowAsync(hwnd, WINDOW_MODES[target]):

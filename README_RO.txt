@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6b — ACTUALIZARE 2026-12-11
+LUXAI LOCAL 0.4.6c — ACTUALIZARE 2026-12-11
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6c: Control Telegram are 29 de comenzi pentru conversații, dosare, ciorne și fereastră.
 
 0.4.6b: Control Google Chrome are 52 de comenzi pentru file, navigare, pagini și instrumente, inclusiv căutarea filelor și copierea adresei.
 

@@ -5,7 +5,7 @@ from luxai.default_preset import built_in
 APP_COMMANDS = [
     built_in("Приложения", "Telegram", "open_app", "telegram", (
         "открой телеграм", "открой телеграмм", "открыть телеграм",
-        "запусти телеграм", "открой telegram", "open telegram",
+        "запусти телеграм", "открой telegram", "open telegram", "deschide telegram", "telegram", "телеграм",
     )),
     built_in("Приложения", "Discord", "open_app", "discord", (
         "открой дискорд", "запусти дискорд", "открой discord", "open discord",

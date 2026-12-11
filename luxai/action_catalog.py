@@ -36,6 +36,7 @@ _ACTIONS = [
     ("run_powershell", "Запуск", "Выполнить команду PowerShell", "Запускает вашу команду или скрипт PowerShell", True),
     # Клавиши
     ("type_text", "Клавиши", "Ввести текст", "Печатает текст в активном окне", True),
+    ("telegram_shortcut", "Клавиши", "Команда Telegram Desktop", "Отправляет выбранное сочетание в окно Telegram Desktop", True),
     ("chrome_shortcut", "Клавиши", "Команда Google Chrome", "Отправляет выбранное сочетание в окно Google Chrome", True),
     ("office_shortcut", "Клавиши", "Команда Microsoft Office", "Отправляет выбранное сочетание в окно Word, Excel или PowerPoint", True),
     ("office_assist", "Программа", "Файл Office с AI", "Готовит создание или правку файла Office в чате", True),
@@ -427,6 +428,13 @@ def _v_chrome(target, raw):
     return target, None
 
 
+def _v_telegram(target, raw):
+    from luxai.default_telegram_commands import TELEGRAM_SHORTCUTS
+    if not isinstance(target, str) or target not in TELEGRAM_SHORTCUTS:
+        raise ValueError("Неизвестная команда Telegram.")
+    return target, None
+
+
 def _v_office(target, raw):
     from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
     choices = OFFICE_SHORTCUT_LABELS if raw.get("action") == "office_shortcut" else OFFICE_ASSIST_LABELS
@@ -588,7 +596,7 @@ _VALIDATORS = {
     "mouse_hold": _v_hold, "mouse_right_hold": _v_hold, "wait_minutes": _v_wait_minutes,
     "wait_seconds": _v_wait_seconds, "mouse_scroll": _v_scroll, "open_first_result": _v_first_result,
     "key_sequence": _v_key_sequence, "press_key": _v_press_key, "hotkey": _v_hotkey,
-    "chrome_shortcut": _v_chrome,
+    "chrome_shortcut": _v_chrome, "telegram_shortcut": _v_telegram,
     "windows_shortcut": _v_windows_shortcut, "office_shortcut": _v_office, "office_assist": _v_office,
     "discord_research_dm": _v_research_dm, "visual_click": _v_visual_click, "mouse_move": _v_mouse_move,
 }
@@ -618,6 +626,9 @@ def validate_step(raw):
 
 def describe_step(step: dict) -> str:
     title = CATALOG[step["action"]]["title"]
+    if step["action"] == "telegram_shortcut":
+        from luxai.default_telegram_commands import TELEGRAM_SHORTCUT_LABELS
+        return TELEGRAM_SHORTCUT_LABELS[step["target"]]
     if step["action"] == "chrome_shortcut":
         from luxai.default_chrome_commands import CHROME_SHORTCUT_LABELS
         return CHROME_SHORTCUT_LABELS[step["target"]]

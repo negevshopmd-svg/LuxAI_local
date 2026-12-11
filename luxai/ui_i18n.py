@@ -235,6 +235,43 @@ API-ключ Fish Audio|||Fish Audio API key|||Cheia API Fish Audio
 Команда передана Google Chrome.|||Shortcut sent to Google Chrome.|||Scurtătura a fost trimisă în Google Chrome.
 Управление YouTube|||Manage YouTube|||Control YouTube
 Управление Telegram|||Manage Telegram|||Control Telegram
+Чаты Telegram|||Telegram chats|||Conversații Telegram
+Открыть избранное Telegram|||Open Saved Messages|||Deschide Mesaje salvate
+Поиск в чате Telegram|||Search in Telegram chat|||Caută în conversația Telegram
+Следующий чат Telegram|||Next Telegram chat|||Conversația următoare
+Предыдущий чат Telegram|||Previous Telegram chat|||Conversația precedentă
+Первый чат Telegram|||First Telegram chat|||Prima conversație Telegram
+Последний чат Telegram|||Last Telegram chat|||Ultima conversație Telegram
+Контакты Telegram|||Telegram contacts|||Contacte Telegram
+Меню текущего чата Telegram|||Telegram chat menu|||Meniul conversației Telegram
+Предпросмотр чата Telegram|||Preview Telegram chat|||Previzualizează conversația Telegram
+Папки Telegram|||Telegram folders|||Dosare Telegram
+Открыть архив Telegram|||Open Telegram archive|||Deschide arhiva Telegram
+Следующая папка Telegram|||Next Telegram folder|||Dosarul Telegram următor
+Предыдущая папка Telegram|||Previous Telegram folder|||Dosarul Telegram precedent
+Черновики Telegram|||Telegram drafts|||Ciorne Telegram
+Выбрать сообщение для ответа в Telegram|||Choose a message to reply to in Telegram|||Alege un mesaj pentru răspuns în Telegram
+Редактировать последнее отправленное сообщение Telegram|||Edit last sent Telegram message|||Editează ultimul mesaj trimis în Telegram
+Выбрать вложение Telegram|||Choose a Telegram attachment|||Alege un atașament Telegram
+Вставить текст без оформления в Telegram|||Paste plain text in Telegram|||Lipește text simplu în Telegram
+Полужирный текст в Telegram|||Bold text in Telegram|||Text aldin în Telegram
+Курсив в Telegram|||Italic text in Telegram|||Text cursiv în Telegram
+Подчеркнуть текст в Telegram|||Underline text in Telegram|||Subliniază textul în Telegram
+Зачеркнуть текст в Telegram|||Strikethrough text in Telegram|||Text tăiat în Telegram
+Моноширинный текст в Telegram|||Monospace text in Telegram|||Text monospațiat în Telegram
+Скрыть текст спойлером в Telegram|||Mark text as a spoiler in Telegram|||Marchează textul ca spoiler în Telegram
+Добавить ссылку в черновик Telegram|||Add a link to Telegram draft|||Adaugă un link în ciorna Telegram
+Окно Telegram|||Telegram window|||Fereastră Telegram
+Назад или отмена в Telegram|||Back or cancel in Telegram|||Înapoi sau anulare în Telegram
+Свернуть Telegram|||Minimize Telegram|||Minimizează Telegram
+Закрыть окно Telegram|||Close Telegram window|||Închide fereastra Telegram
+Заблокировать Telegram|||Lock Telegram|||Blochează Telegram
+Вернуть закрытое окно Telegram|||Reopen closed Telegram window|||Redeschide fereastra Telegram închisă
+Команда Telegram Desktop|||Telegram Desktop command|||Comandă Telegram Desktop
+Отправляет выбранное сочетание в окно Telegram Desktop|||Sends the selected shortcut to a Telegram Desktop window|||Trimite scurtătura selectată către o fereastră Telegram Desktop
+Выберите окно Telegram Desktop.|||Select a Telegram Desktop window.|||Selectează o fereastră Telegram Desktop.
+Неизвестная команда Telegram.|||Unknown Telegram command.|||Comandă Telegram necunoscută.
+Команда передана Telegram Desktop.|||Shortcut sent to Telegram Desktop.|||Scurtătura a fost trimisă în Telegram Desktop.
 Управление Spotify|||Manage Spotify|||Control Spotify
 Управление Word|||Manage Word|||Control Word
 Управление Yandex Music|||Manage Yandex Music|||Control Yandex Music

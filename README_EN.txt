@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6b — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6c — UPDATE 2026-12-11
+
+0.4.6c: Manage Telegram has 29 commands for chats, folders, drafts, and the window.
 
 0.4.6b: Manage Google Chrome has 52 commands for tabs, navigation, pages, and tools, including tab search and copying the page address.
 

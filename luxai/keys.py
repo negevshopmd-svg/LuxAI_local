@@ -15,7 +15,7 @@ _VK = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B, "enter": 0x0D, "es
        "down": 0x28, "backspace": 0x08, "space": 0x20, "pageup": 0x21, "pagedown": 0x22,
        "oem_comma": 0xBC, "oem_quote": 0xDE, "period": 0xBE,
        "numpad_add": 0x6B, "print_screen": 0x2C, "oem_plus": 0xBB, "oem_minus": 0xBD,
-       "oem_open_bracket": 0xDB, "oem_close_bracket": 0xDD}
+       "oem_open_bracket": 0xDB, "oem_close_bracket": 0xDD, "oem_backslash": 0xDC}
 KEYUP = 0x0002
 
 
