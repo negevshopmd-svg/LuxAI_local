@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6h — ACTUALIZARE 2026-12-12
+LUXAI LOCAL 0.4.6i — ACTUALIZARE 2026-12-12
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6i: În Instrumente, apasă Verifică vocea pentru a reda un exemplu cu vocea selectată.
 
 0.4.6h: Corecții după audit pentru anularea opririi, poziția ferestrei, recuperarea ședințelor, căutarea în documente, tabelele și formatarea PowerPoint, acțiunile pe ecran și evenimentele Wi-Fi.
 

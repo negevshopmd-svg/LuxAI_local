@@ -70,10 +70,28 @@ class Release093dIntegrationTests(unittest.TestCase):
             QTest.qWait(10)
         self.assertEqual(window._local_ai_monitor.current.state, "no_model")
         buttons = window.pages.widget(2).findChildren(QPushButton)
-        self.assertEqual(buttons, [window.cloud_check_button])
+        self.assertEqual(buttons, [window.cloud_check_button, window.voice_check_button])
         self.assertTrue(window.local_ai_indicator.isVisible())
         self.assertTrue(hasattr(window.settings_panel, "model_select"))
         self.assertIn(".gguf", window.local_ai_details.text())
+
+    def test_voice_card_checks_the_selected_voice_on_the_speech_worker(self):
+        from luxai.voice_presets import VOICE_PRESETS
+
+        window = self.window
+        with mock.patch.dict(window.cfg, voice_engine="piper", voice_volume=80,
+                             voice_id=VOICE_PRESETS["ro"]["id"], tts_enabled=False):
+            for played, state in ((True, "success"), (False, "failed")):
+                with mock.patch.object(main, "speak", return_value=played) as speak:
+                    window.voice_check_button.click()
+                    self.assertFalse(window.voice_check_button.isEnabled())
+                    deadline = time.monotonic() + 3
+                    while window._voice_check_state == "checking" and time.monotonic() < deadline:
+                        QTest.qWait(10)
+                    self.assertEqual(window._voice_check_state, state)
+                    self.assertTrue(window.voice_check_button.isEnabled())
+                    speak.assert_called_once_with("Salut. Sunt Jarvis, asistentul tău vocal.",
+                                                  language="ro", allow_fallback=False)
 
     def test_local_status_retranslates_without_changing_voice_language(self):
         window = self.window
@@ -83,6 +101,7 @@ class Release093dIntegrationTests(unittest.TestCase):
         window.show_page(2)
         self.app.processEvents()
         self.assertIn("AI local", window.local_ai_indicator.text())
+        self.assertEqual(window.voice_check_button.text(), "Verifică vocea")
         self.assertFalse(any("А" <= char <= "я" for char in window.local_ai_details.text()))
         self.assertEqual(window.cfg.get("language"), voice_language)
 

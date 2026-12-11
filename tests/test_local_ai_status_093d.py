@@ -219,6 +219,8 @@ class LocalAIStatusMonitor093dTests(unittest.TestCase):
             build_addons = main.MainWindow.build_addons
             _render_local_ai_status = main.MainWindow._render_local_ai_status
             _refresh_local_ai_status = main.MainWindow._refresh_local_ai_status
+            _render_voice_check = main.MainWindow._render_voice_check
+            _VOICE_CHECK_STATES = main.MainWindow._VOICE_CHECK_STATES
             def __init__(self):
                 super().__init__()
                 self.cfg = {"local_llm_fallback_enabled": False}
@@ -226,6 +228,8 @@ class LocalAIStatusMonitor093dTests(unittest.TestCase):
                 QVBoxLayout(self).addWidget(self.pages)
                 self._update_cloud_indicator = mock.Mock()
                 self._start_cloud_check = mock.Mock()
+                self._start_voice_check = mock.Mock()
+                self._voice_check_state = "idle"
                 self.build_addons()
         host = AddonsHost()
         self.addCleanup(host.close)
@@ -233,7 +237,7 @@ class LocalAIStatusMonitor093dTests(unittest.TestCase):
         host.show()
         self.wait(lambda: host._local_ai_monitor.current.state == "disabled")
         buttons = host.pages.widget(0).findChildren(QPushButton)
-        self.assertEqual(buttons, [host.cloud_check_button])
+        self.assertEqual(buttons, [host.cloud_check_button, host.voice_check_button])
         self.assertIn("выключен", host.local_ai_indicator.text())
         self.assertFalse(hasattr(host, "pick_model"))
 

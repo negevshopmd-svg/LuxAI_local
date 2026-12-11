@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6h — UPDATE 2026-12-12
+LUXAI LOCAL (JARVIS) 0.4.6i — UPDATE 2026-12-12
+
+0.4.6i: In Tools, select Test voice to play a sample and check the selected voice.
 
 0.4.6h: Audit fixes for shutdown cancellation, window position, meeting recovery, document search, PowerPoint tables and formatting, screen actions, and Wi-Fi events.
 

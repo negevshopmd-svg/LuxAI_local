@@ -690,6 +690,23 @@ API-ключ|||API key|||Cheie API
 Модель распознавания|||Speech recognition model|||Model de recunoaștere vocală
 Успешная проверка автоматически сохраняет ключ и модель. Запрос может расходовать квоту.|||Successful testing saves the key and model automatically. The request may use API quota.|||Verificarea reușită salvează automat cheia și modelul. Cererea poate consuma din cota API.
 Проверить облачный AI|||Check cloud AI|||Verifică AI cloud
+Проверить голос|||Test voice|||Verifică vocea
+Голос не проверен|||Voice untested|||Voce neverificată
+Воспроизведите короткий пример выбранным голосом.|||Play a short sample with the selected voice.|||Redă un exemplu scurt cu vocea selectată.
+Проверка голоса…|||Testing voice…|||Verific vocea…
+Готовлю и воспроизвожу пример.|||Preparing and playing the sample.|||Pregătesc și redau exemplul.
+Пример воспроизведён|||Sample played|||Exemplu redat
+Если звука не слышно, проверьте устройство вывода Windows.|||If you did not hear it, check your Windows audio output.|||Dacă nu ai auzit exemplul, verifică ieșirea audio din Windows.
+Не удалось воспроизвести голос|||Could not play the voice|||Vocea nu a putut fi redată
+Проверьте голос в настройках синтеза речи и устройство вывода.|||Check the voice in Speech synthesis settings and your audio output.|||Verifică vocea în setările de sinteză vocală și ieșirea audio.
+Нет ключа Fish Audio|||Fish Audio key missing|||Lipsește cheia Fish Audio
+Добавьте ключ в настройках синтеза речи.|||Add the key in Speech synthesis settings.|||Adaugă cheia în setările de sinteză vocală.
+Громкость голоса 0%|||Voice volume is 0%|||Volumul vocii este la 0%
+Увеличьте громкость голоса в Jarvis и повторите проверку.|||Raise the voice volume in Jarvis and try again.|||Mărește volumul vocii în Jarvis și încearcă din nou.
+Очередь озвучивания заполнена|||Speech queue is full|||Coada de redare este plină
+Повторите проверку после текущих ответов.|||Try again after the current replies.|||Încearcă din nou după redarea răspunsurilor curente.
+Проверка голоса отменена|||Voice test cancelled|||Verificarea vocii a fost anulată
+Проверку можно запустить снова.|||You can run the test again.|||Poți porni verificarea din nou.
 Ключ и связь с API будут проверены через выбранный провайдер.|||The key and API connection will be tested with the selected provider.|||Cheia și conexiunea API vor fi verificate la furnizorul ales.
 Чувствительность микрофона|||Microphone sensitivity|||Sensibilitatea microfonului
 100% — обычная; увеличьте для тихого микрофона. Это не меняет громкость Windows.|||100% is normal; increase for quiet microphones. This does not change Windows volume.|||100% este normal; mărește pentru un microfon slab. Volumul Windows nu se schimbă.

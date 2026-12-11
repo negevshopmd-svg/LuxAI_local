@@ -41,6 +41,15 @@ class FallbackTests(unittest.TestCase):
         self.assertEqual(voices.take_voice_notice(), "fish_auth")
         self.assertEqual(voices.take_voice_notice(), "")
 
+    def test_manual_check_retries_the_selected_engine_without_local_fallback(self):
+        with mock.patch.object(fish_tts, "synthesize", side_effect=fish_tts.FishTTSError("auth")) as fish:
+            for _ in range(2):
+                self.assertFalse(self.manager.speak("Проверка.", language="ru",
+                                                    cancel_token=voices._cancel_token(), allow_fallback=False))
+        self.assertEqual(fish.call_count, 2)
+        self.mocks["_select_model"].assert_not_called()
+        self.mocks["_windows_speak"].assert_not_called()
+
     def test_a_new_key_is_tried_at_once(self):
         with mock.patch.object(fish_tts, "synthesize", side_effect=fish_tts.FishTTSError("auth")) as fish:
             self.speak()

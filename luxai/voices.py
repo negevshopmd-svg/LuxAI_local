@@ -406,7 +406,7 @@ class VoiceManager:
     def _download_russian_voice(self) -> Path | None:
         return self._download_voice("ru")
 
-    def _select_model(self, language: str) -> Path | None:
+    def _select_model(self, language: str, *, allow_fallback: bool = True) -> Path | None:
         if language not in VOICE_PRESETS:
             return None
         voices = self.available_voices()
@@ -416,6 +416,8 @@ class VoiceManager:
             if candidate.is_file() and self._model_matches_language(candidate, language):
                 return candidate
             self._log(f"Configured Piper voice missing or wrong language: {explicit}")
+            if not allow_fallback:
+                return None
 
         selected = str(self.config.get("voice_id", "") or "").strip().lower()
         if selected:
@@ -427,6 +429,8 @@ class VoiceManager:
             # exact voice instead of silently playing another available one.
             if selected == VOICE_PRESETS[language]["id"].lower():
                 return self._download_voice(language)
+            if not allow_fallback:
+                return None
 
         # Search existing voices by actual metadata instead of guessing from
         # filename. Only download the default when no compatible one exists.
@@ -751,13 +755,15 @@ class VoiceManager:
             barge_in_ready.clear()
         return False
 
-    def speak(self, text: str, language: str | None = None, cancel_token: int = 0) -> bool:
+    def speak(self, text: str, language: str | None = None, cancel_token: int = 0,
+              *, allow_fallback: bool = True) -> bool:
         # Startup preparation and previews can reach the shared manager from
         # different workers. Piper's model and mutable config stay serialized.
         with self._inference_lock:
-            return self._speak(text, language, cancel_token)
+            return self._speak(text, language, cancel_token, allow_fallback=allow_fallback)
 
-    def _speak(self, text: str, language: str | None, cancel_token: int) -> bool:
+    def _speak(self, text: str, language: str | None, cancel_token: int,
+               *, allow_fallback: bool = True) -> bool:
         text = re.sub(r"\s+", " ", str(text or "")).strip()[:700]
         if not text or _was_cancelled(cancel_token):
             return False
@@ -769,11 +775,13 @@ class VoiceManager:
 
         voice_engine = str(self.config.get("voice_engine", "piper") or "piper").lower()
         if voice_engine == "fish":
-            if self._fish_usable():
+            if not allow_fallback or self._fish_usable():
                 if self._fish_speak(text, language, cancel_token):
                     return True
                 if _was_cancelled(cancel_token) or getattr(self, "_fish_heard", False):
                     return False  # stopped, or part of it was already heard: never said twice
+            if not allow_fallback:
+                return False
             # Fish Audio refused (key, credit) or is unreachable: the local Piper voice speaks instead.
         if voice_engine == "windows":
             if self._windows_speak(text, language, cancel_token):
@@ -781,7 +789,8 @@ class VoiceManager:
             self._log(f"Windows voice unavailable for {language}; choose Piper in settings.")
             return False
 
-        model_path = self._select_model(language)
+        model_path = (self._select_model(language) if allow_fallback
+                      else self._select_model(language, allow_fallback=False))
         if _was_cancelled(cancel_token):
             return False
         if model_path is not None:
@@ -803,7 +812,7 @@ class VoiceManager:
             except Exception as exc:
                 self._log(f"Piper playback failed for {model_path.name}: {exc}")
 
-        if self._windows_speak(text, language, cancel_token):
+        if allow_fallback and self._windows_speak(text, language, cancel_token):
             return True
         model_name = VOICE_PRESETS.get(language, VOICE_PRESETS["ru"])["id"]
         self._log(
@@ -1017,7 +1026,7 @@ def take_voice_notice() -> str:
         return _voice_notices.pop(0) if _voice_notices else ""
 
 
-def speak(text: str, enabled: bool = True, language: str | None = None) -> bool:
+def speak(text: str, enabled: bool = True, language: str | None = None, *, allow_fallback: bool = True) -> bool:
     if not enabled:
         return False
     token = _cancel_token()
@@ -1025,7 +1034,7 @@ def speak(text: str, enabled: bool = True, language: str | None = None) -> bool:
     try:
         if _was_cancelled(token):
             return False
-        return _manager.speak(text, language=language, cancel_token=token)
+        return _manager.speak(text, language=language, cancel_token=token, allow_fallback=allow_fallback)
     finally:
         barge_in_ready.clear()
         playback_active.clear()

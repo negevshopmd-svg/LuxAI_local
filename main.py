@@ -279,6 +279,7 @@ class MainWindow(QMainWindow):
     api_test_result = Signal(str, bool, str, object)
     cloud_check_result = Signal(str, str, bool, str, object)
     tts_played = Signal(bool, int)
+    voice_check_played = Signal(object, bool)
     wizard_plan_ready = Signal(str, object)
     macro_step_ready = Signal(int, bool, str, object)
     visual_step_ready = Signal(int, object, str, object)
@@ -361,6 +362,9 @@ class MainWindow(QMainWindow):
         self.api_test_result.connect(self._on_api_test_result)
         self.cloud_check_result.connect(self._on_cloud_check_result)
         self.tts_played.connect(self._on_tts_played)
+        self.voice_check_played.connect(self._on_voice_check_played)
+        self._voice_check_token = None
+        self._voice_check_state = "idle"
         self.command_editor_plan_ready.connect(self._on_editor_plan_ready)
         self.attachment_reply_ready.connect(self._on_attachment_reply)
         self._attachment_token = 0
@@ -971,6 +975,23 @@ class MainWindow(QMainWindow):
         self._local_ai_monitor.changed.connect(self._render_local_ai_status)
         self._local_ai_monitor.watch(local_frame)
         self._render_local_ai_status()
+        voice_frame, voice_box = card()
+        self.voice_check_title = QLabel()
+        self.voice_check_title.setWordWrap(True)
+        self.voice_check_title.setProperty("i18n_skip", True)
+        voice_box.addWidget(self.voice_check_title)
+        self.voice_check_details = QLabel()
+        self.voice_check_details.setObjectName("Muted")
+        self.voice_check_details.setWordWrap(True)
+        self.voice_check_details.setProperty("i18n_skip", True)
+        voice_box.addWidget(self.voice_check_details)
+        self.voice_check_button = QPushButton("Проверить голос")
+        self.voice_check_button.setObjectName("Primary")
+        set_button_icon(self.voice_check_button, "volume-2", role="white")
+        self.voice_check_button.clicked.connect(self._start_voice_check)
+        voice_box.addWidget(self.voice_check_button)
+        layout.addWidget(voice_frame)
+        self._render_voice_check()
         layout.addStretch()
         self.pages.addWidget(page)
 
@@ -1368,6 +1389,7 @@ class MainWindow(QMainWindow):
         self._refresh_history_colors()
         self._update_cloud_indicator()
         self._render_local_ai_status()
+        self._render_voice_check()
         self.show_page(self.pages.currentIndex())
         if hasattr(self, "_audio_event"):
             self._on_audio_state(self._audio_event, self._audio_details)
@@ -1633,6 +1655,12 @@ class MainWindow(QMainWindow):
         if new_signature != old_signature:
             self.online_planner.reset_connection_state()
         self._cloud_applied_signature = new_signature
+        voice_fields = ("voice_engine", "voice_id", "voice_model_path", "fish_voice_id",
+                        "voice_volume", "voice_speed", "language", "response_language")
+        if fish_key or any(self.cfg.get(key) != old_configuration.get(key) for key in voice_fields):
+            self._voice_check_token = None
+            self._voice_check_state = "idle"
+            self._render_voice_check()
         if hasattr(self, "command_wizard"):
             self.command_wizard.wake_prefix = self.cfg.get("wake_prefix", "Jarvis")
         if hasattr(self, "settings_panel"):
@@ -1866,11 +1894,18 @@ class MainWindow(QMainWindow):
             panel.fish_key_status.setText(message)
             self.mic_status.setText(message)
             return
-        language = self.cfg.get("language", "ru")
-        # Preview the voice chosen in Settings even if the microphone's
-        # recognition language is different. Normal replies still use their
-        # actual language; this never alters speech-recognition settings.
+        example, language = self._voice_example(fish)
+        status = {
+            "ru": "Загружаю голос при необходимости и воспроизвожу пример…",
+            "en": "Downloading the voice if needed and playing a sample…",
+            "ro": "Descarc vocea dacă este necesar și redau un exemplu…",
+        }
+        self.mic_status.setText(tr("Создаю пример голоса через Fish Audio…") if fish else status[language])
+        self._queue_speech(example, language)
+
+    def _voice_example(self, fish):
         from luxai.voice_presets import VOICE_PRESETS
+        language = self.cfg.get("language", "ru")
         chosen_voice = self.cfg.get("voice_id", "") if not fish else ""
         for voice_language, preset in VOICE_PRESETS.items():
             if preset["id"] == chosen_voice:
@@ -1885,13 +1920,55 @@ class MainWindow(QMainWindow):
             "en": "Hello. I am Jarvis, your voice assistant.",
             "ro": "Salut. Sunt Jarvis, asistentul tău vocal.",
         }[language]
-        status = {
-            "ru": "Загружаю голос при необходимости и воспроизвожу пример…",
-            "en": "Downloading the voice if needed and playing a sample…",
-            "ro": "Descarc vocea dacă este necesar și redau un exemplu…",
-        }
-        self.mic_status.setText(tr("Создаю пример голоса через Fish Audio…") if fish else status[language])
-        self._queue_speech(example, language)
+        return example, language
+
+    _VOICE_CHECK_STATES = {
+        "idle": ("Голос не проверен", "Воспроизведите короткий пример выбранным голосом.", "#c6a35f"),
+        "checking": ("Проверка голоса…", "Готовлю и воспроизвожу пример.", "#6f9df5"),
+        "success": ("Пример воспроизведён", "Если звука не слышно, проверьте устройство вывода Windows.", "#32b87a"),
+        "failed": ("Не удалось воспроизвести голос", "Проверьте голос в настройках синтеза речи и устройство вывода.", "#d86b68"),
+        "missing_key": ("Нет ключа Fish Audio", "Добавьте ключ в настройках синтеза речи.", "#c6a35f"),
+        "muted": ("Громкость голоса 0%", "Увеличьте громкость голоса в Jarvis и повторите проверку.", "#c6a35f"),
+        "busy": ("Очередь озвучивания заполнена", "Повторите проверку после текущих ответов.", "#c6a35f"),
+        "cancelled": ("Проверка голоса отменена", "Проверку можно запустить снова.", "#98a3b4"),
+    }
+
+    def _render_voice_check(self):
+        if not hasattr(self, "voice_check_title"):
+            return
+        title, detail, color = self._VOICE_CHECK_STATES[self._voice_check_state]
+        self.voice_check_title.setText(tr(title))
+        self.voice_check_title.setStyleSheet(f"color:{color};font-size:15px;font-weight:650;")
+        self.voice_check_details.setText(tr(detail))
+        self.voice_check_button.setEnabled(self._voice_check_state != "checking")
+
+    def _start_voice_check(self):
+        if self._closed or self._voice_check_token is not None:
+            return
+        fish = self.cfg.get("voice_engine") == "fish"
+        if self.cfg.get("voice_volume", 80) == 0:
+            self._voice_check_state = "muted"
+        elif fish and not get_api_key("fish"):
+            self._voice_check_state = "missing_key"
+        else:
+            example, language = self._voice_example(fish)
+            token = object()
+            self._voice_check_token = token
+            try:
+                self._speech_queue.put_nowait((example, language, self._speech_generation, token))
+            except queue.Full:
+                self._voice_check_token = None
+                self._voice_check_state = "busy"
+            else:
+                self._voice_check_state = "checking"
+        self._render_voice_check()
+
+    def _on_voice_check_played(self, token, played):
+        if self._closed or token is not self._voice_check_token:
+            return
+        self._voice_check_token = None
+        self._voice_check_state = {True: "success", False: "failed", None: "cancelled"}[played]
+        self._render_voice_check()
 
     def apply_appearance(self):
         """Apply the shared look to every page, including the separate home."""
@@ -5430,6 +5507,8 @@ class MainWindow(QMainWindow):
     def stop_speaking(self):
         """Stop current voice and discard queued replies without killing threads."""
         self._speech_generation += 1
+        if getattr(self, "_voice_check_token", None) is not None:
+            self._on_voice_check_played(self._voice_check_token, None)
         while True:
             try:
                 item = self._speech_queue.get_nowait()
@@ -5466,8 +5545,10 @@ class MainWindow(QMainWindow):
             self._speech_queue.put_nowait(item)
         except queue.Full:
             try:
-                self._speech_queue.get_nowait()
+                removed = self._speech_queue.get_nowait()
                 self._speech_queue.put_nowait(item)
+                if removed is not None and len(removed) == 4:
+                    self._on_voice_check_played(removed[3], None)
             except queue.Empty:
                 pass
 
@@ -5484,8 +5565,22 @@ class MainWindow(QMainWindow):
             task = self._speech_queue.get()
             if task is None:
                 return
-            text, language, generation = task
+            text, language, generation = task[:3]
             if generation != self._speech_generation:
+                continue
+            if len(task) == 4:
+                token = task[3]
+                if token is not self._voice_check_token:
+                    continue
+                try:
+                    played = speak(text, language=language, allow_fallback=False)
+                except Exception:
+                    played = False
+                if not self._closed:
+                    try:
+                        self.voice_check_played.emit(token, played)
+                    except RuntimeError:
+                        pass
                 continue
             pieces = list(text) if isinstance(text, (tuple, list)) else [text]
             played = True

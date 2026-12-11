@@ -1,3 +1,8 @@
+## 0.4.6i — Test voice from Tools (2026-12-12)
+
+- Tools has a voice test alongside the AI checks. It plays a short sample using the selected voice and reports whether playback succeeded.
+- The test checks the selected engine directly. Ordinary replies retain their existing fallback behavior.
+
 ## 0.4.6h — Audit fixes for timers, recovery and document search (2026-12-12)
 
 - Cancel or replace a sleep timer safely as its Windows shutdown request starts. Report when Windows refuses cancellation. Ignore failed Wi-Fi probes when checking for connection changes.
