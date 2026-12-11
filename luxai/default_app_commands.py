@@ -15,6 +15,7 @@ APP_COMMANDS = [
     )),
     built_in("Приложения", "Google Chrome", "open_app", "chrome", (
         "открой хром", "открой google chrome", "open chrome", "запусти хром",
+        "хром", "гугл хром", "chrome", "deschide chrome",
     )),
     built_in("Приложения", "Mozilla Firefox", "open_app", "firefox", (
         "открой firefox", "открой файрфокс", "open firefox",

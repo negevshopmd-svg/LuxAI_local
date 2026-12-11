@@ -3449,10 +3449,12 @@ class MainWindow(QMainWindow):
         from luxai.command_registry import phrase_matches
         exact_saved = saved is not None and phrase_matches(saved, text, prefix)
         if exact_saved and saved.get("builtin") and not protected_workflow:
+            from luxai.default_chrome_commands import CHROME_PRESET_GROUPS
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
             from luxai.default_office_commands import OFFICE_PRESET_GROUPS
-            if (saved.get("id") in WINDOWS_PRESET_GROUPS or saved.get("id") in OFFICE_PRESET_GROUPS
-                    ) and saved.get("steps"):
+            preset_id = saved.get("id")
+            if saved.get("steps") and any(preset_id in group for group in
+                                          (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS)):
                 self._execute_registered(text, saved)
                 return True
         if not protected_workflow and (not exact_saved or saved.get("learned")):
@@ -4108,14 +4110,20 @@ class MainWindow(QMainWindow):
         from luxai.windows_shortcuts import external_target
         preferred = int(getattr(self, "_last_external_hwnd", 0) or 0)
         approved = None
-        if step["target"] == "close":
+        close_chrome = step.get("action") == "chrome_shortcut" and step["target"] == "close_window"
+        if step["target"] == "close" or close_chrome:
+            find_target = external_target
+            if close_chrome:
+                from luxai.chrome_shortcuts import chrome_target
+                find_target = chrome_target
             try:
-                approved = external_target(preferred)
+                approved = find_target(preferred)
             except OSError as exc:
                 ctx["messages"].append(tr(str(exc)))
                 self._finish_visual_macro()
                 return
-            if not self.confirm_action("⚠ " + tr("Закрыть окно другой программы?")):
+            question = "Закрыть это окно Google Chrome?" if close_chrome else "Закрыть окно другой программы?"
+            if not self.confirm_action("⚠ " + tr(question)):
                 ctx["messages"].append(tr("Команда отменена."))
                 self._finish_visual_macro()
                 return
@@ -4129,7 +4137,7 @@ class MainWindow(QMainWindow):
 
     def _macro_flow_step(self, step, ctx):
         """Handle steps before the standard macro executor. True when dispatched."""
-        if step["action"] in {"windows_shortcut", "office_shortcut"}:
+        if step["action"] in {"windows_shortcut", "office_shortcut", "chrome_shortcut"}:
             MainWindow._run_windows_shortcut(self, step, ctx)
             return True
         if step["action"] == "office_assist":

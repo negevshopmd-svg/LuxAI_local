@@ -1,6 +1,7 @@
 """Default commands in registry order. The preset families live in their own modules."""
 
 from luxai.default_app_commands import APP_COMMANDS
+from luxai.default_chrome_commands import CHROME_COMMANDS
 from luxai.default_discord_commands import DISCORD_COMMANDS
 from luxai.default_office_commands import OFFICE_COMMANDS
 from luxai.default_steam_commands import STEAM_COMMANDS
@@ -17,4 +18,5 @@ BUILTINS = [
     *WINDOWS_COMMANDS,
     *DISCORD_COMMANDS,
     *OFFICE_COMMANDS,
+    *CHROME_COMMANDS,
 ]

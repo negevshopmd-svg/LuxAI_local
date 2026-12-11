@@ -171,6 +171,68 @@ API-ключ Fish Audio|||Fish Audio API key|||Cheia API Fish Audio
 Двойной щелчок по команде — открыть её.|||Double-click a command to open it.|||Dublu clic pe comandă pentru a o deschide.
 Управление Windows|||Manage Windows|||Control Windows
 Управление Google Chrome|||Manage Google Chrome|||Control Google Chrome
+Вкладки Chrome|||Chrome tabs|||File Chrome
+Навигация Chrome|||Chrome navigation|||Navigare Chrome
+Страница Chrome|||Chrome page|||Pagină Chrome
+Окна и инструменты Chrome|||Chrome windows and tools|||Ferestre și instrumente Chrome
+Новая вкладка|||New tab|||Filă nouă
+Закрыть вкладку|||Close tab|||Închide fila
+Вернуть закрытую вкладку|||Reopen closed tab|||Redeschide fila închisă
+Следующая вкладка|||Next tab|||Fila următoare
+Предыдущая вкладка|||Previous tab|||Fila precedentă
+Первая вкладка|||First tab|||Prima filă
+Последняя вкладка|||Last tab|||Ultima filă
+Переместить вкладку вправо|||Move tab right|||Mută fila la dreapta
+Переместить вкладку влево|||Move tab left|||Mută fila la stânga
+Найти открытую вкладку|||Search open tabs|||Caută în filele deschise
+Назад в Chrome|||Back in Chrome|||Înapoi în Chrome
+Вперёд в Chrome|||Forward in Chrome|||Înainte în Chrome
+Обновить страницу|||Reload page|||Reîncarcă pagina
+Обновить без кэша|||Reload without cache|||Reîncarcă fără cache
+Домашняя страница Chrome|||Chrome home page|||Pagina de pornire Chrome
+Адресная строка Chrome|||Chrome address bar|||Bara de adrese Chrome
+Остановить загрузку страницы|||Stop loading the page|||Oprește încărcarea paginii
+Поиск в адресной строке|||Search from the address bar|||Caută din bara de adrese
+Копировать адрес страницы|||Copy page address|||Copiază adresa paginii
+Поиск на странице|||Find on page|||Caută în pagină
+Следующее совпадение|||Next search match|||Rezultatul următor
+Предыдущее совпадение|||Previous search match|||Rezultatul precedent
+Увеличить масштаб страницы|||Zoom in|||Mărește pagina
+Уменьшить масштаб страницы|||Zoom out|||Micșorează pagina
+Сбросить масштаб страницы|||Reset zoom|||Resetează zoomul
+В начало страницы|||Go to page top|||La începutul paginii
+В конец страницы|||Go to page end|||La sfârșitul paginii
+Прокрутить страницу вниз|||Scroll page down|||Derulează în jos
+Прокрутить страницу вверх|||Scroll page up|||Derulează în sus
+Добавить страницу в закладки|||Bookmark this page|||Adaugă pagina la marcaje
+Сохранить все вкладки в закладки|||Bookmark all tabs|||Adaugă toate filele la marcaje
+Печать страницы|||Print page|||Tipărește pagina
+Сохранить веб-страницу|||Save web page|||Salvează pagina web
+Открыть файл в Chrome|||Open file in Chrome|||Deschide un fișier în Chrome
+Показать исходный код страницы|||View page source|||Arată sursa paginii
+Перейти к содержимому страницы|||Focus web page content|||Mută focusul pe pagină
+Новое окно Chrome|||New Chrome window|||Fereastră Chrome nouă
+Окно инкогнито|||Incognito window|||Fereastră incognito
+Полноэкранный режим Chrome|||Toggle Chrome full screen|||Comută Chrome pe ecran complet
+История Chrome|||Chrome history|||Istoricul Chrome
+Загрузки Chrome|||Chrome downloads|||Descărcări Chrome
+Диспетчер закладок|||Bookmark manager|||Manager de marcaje
+Панель закладок|||Toggle bookmarks bar|||Comută bara de marcaje
+Инструменты разработчика Chrome|||Chrome Developer Tools|||Instrumente pentru dezvoltatori Chrome
+Меню Chrome|||Chrome menu|||Meniul Chrome
+Открыть очистку данных Chrome|||Open clear browsing data|||Deschide ștergerea datelor Chrome
+Закрыть окно Chrome|||Close Chrome window|||Închide fereastra Chrome
+Диспетчер задач Chrome|||Chrome Task Manager|||Manager de activități Chrome
+Меню профилей Chrome|||Chrome profiles menu|||Meniul profilurilor Chrome
+Разделить окно Chrome|||Open Chrome split view|||Deschide vizualizarea divizată
+Справка Chrome|||Chrome Help|||Ajutor Chrome
+Команда Google Chrome|||Google Chrome command|||Comandă Google Chrome
+Отправляет выбранное сочетание в окно Google Chrome|||Sends the selected shortcut to a Google Chrome window|||Trimite scurtătura selectată către o fereastră Google Chrome
+Выберите окно Google Chrome.|||Select a Google Chrome window.|||Selectează o fereastră Google Chrome.
+Неизвестная команда Google Chrome.|||Unknown Google Chrome command.|||Comandă Google Chrome necunoscută.
+Закрытие этого окна Chrome не подтверждено.|||Closing this Chrome window was not confirmed.|||Închiderea acestei ferestre Chrome nu a fost confirmată.
+Закрыть это окно Google Chrome?|||Close this Google Chrome window?|||Închizi această fereastră Google Chrome?
+Команда передана Google Chrome.|||Shortcut sent to Google Chrome.|||Scurtătura a fost trimisă în Google Chrome.
 Управление YouTube|||Manage YouTube|||Control YouTube
 Управление Telegram|||Manage Telegram|||Control Telegram
 Управление Spotify|||Manage Spotify|||Control Spotify

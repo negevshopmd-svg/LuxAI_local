@@ -1,3 +1,10 @@
+## 0.4.6b — Google Chrome commands (2026-12-11)
+
+- Manage Google Chrome now has 52 commands across Tabs, Navigation, Page, and Windows and tools. It covers tab management, reload and history, find and zoom, bookmarks and browser tools.
+- Added tab search, copy page address, web search, page focus, split view, and Chrome Help. Voice and chat phrases are available in Russian, Romanian and English.
+- Shortcuts target a verified Chrome window. Closing a window uses Jarvis confirmation. The clear-data command opens Chrome's dialog for review.
+- Verified the command library, exact routing, and simulated keyboard input. Not tested live: sending shortcuts to a Chrome session.
+
 ## 0.4.6a — Command icon colors on selection (2026-12-11)
 
 - Command and app icons keep their original colors when their row is selected. The row still uses the active theme's highlight.

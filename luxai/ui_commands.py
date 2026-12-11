@@ -63,6 +63,7 @@ from luxai.ui_command_editor import CommandEditor
 from luxai.ui_command_menu import CommandContextMenu
 from luxai.command_transfer import export_payload, import_payload, is_agent_command
 from luxai.default_discord_commands import DISCORD_FOLDERS, DISCORD_GROUP, DISCORD_PRESET_GROUPS
+from luxai.default_chrome_commands import CHROME_FOLDERS, CHROME_GROUP, CHROME_PRESET_GROUPS
 from luxai.default_office_commands import OFFICE_APPS, OFFICE_GROUP, OFFICE_PRESET_GROUPS, office_section
 from luxai.default_windows_commands import (
     WINDOWS_EXTRA_GROUP, WINDOWS_GROUP, WINDOWS_PRESET_GROUPS, WINDOWS_PRESETS,
@@ -75,6 +76,7 @@ _DEFAULT_FOLDERS = {
     WINDOWS_GROUP: (WINDOWS_PRESET_GROUPS, tuple(name for name, _ in WINDOWS_PRESETS) + (WINDOWS_EXTRA_GROUP,)),
     DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
     OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
+    CHROME_GROUP: (CHROME_PRESET_GROUPS, CHROME_FOLDERS),
 }
 _ERROR_SOURCES = {
     "Command was deleted": "Команда была удалена.",
@@ -407,7 +409,7 @@ class CommandsPage(QWidget):
         groups = defaultdict(list)
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
-        order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, "Управление Google Chrome",
+        order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, CHROME_GROUP,
                  "Управление YouTube", "Управление Telegram",
                  "Управление Spotify",
                  "Управление Yandex Music", "Другие приложения", "Игры Steam"]
@@ -558,13 +560,15 @@ class CommandsPage(QWidget):
         if (category == "Discord" or entry.get("id") in DISCORD_PRESET_GROUPS
                 or (category == "Приложения" and entry.get("target") == "discord")):
             return DISCORD_GROUP
+        if entry.get("id") in CHROME_PRESET_GROUPS or category == CHROME_GROUP:
+            return CHROME_GROUP
         if entry.get("id") in OFFICE_PRESET_GROUPS or category == "Microsoft Office":
             return OFFICE_GROUP
         if category in ("Windows", "Файлы"):
             return WINDOWS_GROUP
         if category == "Приложения":
             return {
-                "chrome": "Управление Google Chrome",
+                "chrome": CHROME_GROUP,
                 "telegram": "Управление Telegram",
                 "spotify": "Управление Spotify",
             }.get(entry.get("target"), "Другие приложения")

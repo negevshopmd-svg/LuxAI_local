@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6a — UPDATE 2026-12-11
+LUXAI LOCAL (JARVIS) 0.4.6b — UPDATE 2026-12-11
+
+0.4.6b: Manage Google Chrome has 52 commands for tabs, navigation, pages, and tools, including tab search and copying the page address.
 
 0.4.6a: Command and app icons keep their colors when you select a row.
 

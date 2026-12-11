@@ -20,6 +20,7 @@ from luxai.ui_i18n import tr, get_ui_language, translate_widgets
 from luxai.icons import icon, set_button_icon, set_label_icon
 from luxai.action_catalog import CATALOG, CATEGORIES, HOTKEYS, SINGLE_KEYS, validate_step
 from luxai.command_registry import APP_TARGETS
+from luxai.default_chrome_commands import CHROME_SHORTCUT_LABELS
 from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
 from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
 from luxai.file_actions import ALLOWED_LOCATIONS
@@ -234,6 +235,7 @@ class ActionOptionsDialog(ScrimDialog):
             (("launch_game",), self._game_list),
             (("press_key", "hotkey"), self._key_list),
             (("windows_shortcut",), self._windows_shortcut_list),
+            (("chrome_shortcut",), self._chrome_shortcut_list),
             (("office_shortcut", "office_assist"), self._office_action_list),
             (("app_volume",), self._app_volume),
             (("create_file", "create_folder", "list_files", "open_user_file"), self._file_fields),
@@ -281,6 +283,11 @@ class ActionOptionsDialog(ScrimDialog):
     def _windows_shortcut_list(self, action):
         choices = ((title, key) for key, title in WINDOWS_SHORTCUT_LABELS.items())
         self.target = self._combo(choices, self.current_step.get("target"), "Команда Windows")
+        return self.target.currentData
+
+    def _chrome_shortcut_list(self, action):
+        choices = ((tr(title), key) for key, title in CHROME_SHORTCUT_LABELS.items())
+        self.target = self._combo(choices, self.current_step.get("target"), tr("Команда Google Chrome"))
         return self.target.currentData
 
     def _office_action_list(self, action):
