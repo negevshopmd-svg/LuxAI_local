@@ -690,6 +690,9 @@ API-ключ|||API key|||Cheie API
 Модель распознавания|||Speech recognition model|||Model de recunoaștere vocală
 Успешная проверка автоматически сохраняет ключ и модель. Запрос может расходовать квоту.|||Successful testing saves the key and model automatically. The request may use API quota.|||Verificarea reușită salvează automat cheia și modelul. Cererea poate consuma din cota API.
 Проверить облачный AI|||Check cloud AI|||Verifică AI cloud
+Перепроверить|||Recheck|||Reverifică
+Перепроверить облачный AI|||Recheck cloud AI|||Reverifică AI-ul din cloud
+Перепроверить локальный AI|||Recheck local AI|||Reverifică AI-ul local
 Проверить голос|||Test voice|||Verifică vocea
 Голос не проверен|||Voice untested|||Voce neverificată
 Воспроизведите короткий пример выбранным голосом.|||Play a short sample with the selected voice.|||Redă un exemplu scurt cu vocea selectată.

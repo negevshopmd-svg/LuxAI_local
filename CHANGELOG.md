@@ -1,3 +1,8 @@
+## 0.4.6j — Recheck cloud and local AI from Tools (2026-12-12)
+
+- Each AI status card has a compact Recheck button. The local button runs a short inference with the selected model. The cloud button checks the configured provider.
+- The automatic checks at startup and the voice test remain available.
+
 ## 0.4.6i — Test voice from Tools (2026-12-12)
 
 - Tools has a voice test alongside the AI checks. It plays a short sample using the selected voice and reports whether playback succeeded.

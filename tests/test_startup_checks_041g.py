@@ -19,6 +19,8 @@ class StartupChecksTests(unittest.TestCase):
         window = mock.Mock()
         window._closed = False
         window._cloud_first_check_done = False
+        window._local_ai_probe_running = False
+        window._start_local_ai_check.side_effect = lambda **kwargs: main.MainWindow._start_local_ai_check(window, **kwargs)
         window.cfg = {"llm_model_path": "C:/models/test.gguf", "local_llm_fallback_enabled": True}
         return window
 
@@ -46,6 +48,18 @@ class StartupChecksTests(unittest.TestCase):
                 main.MainWindow._startup_ai_checks(window)
             backend.assert_not_called()
             window._start_cloud_check.assert_not_called()
+
+    def test_manual_check_retests_working_or_failed_model_and_skips_busy(self):
+        for observation in ("success", "error", "working"):
+            with self.subTest(observation=observation):
+                window = self.fake()
+                with mock.patch.object(main.threading, "Thread", _Thread), \
+                        mock.patch("luxai.local_ai_status.inspect_local_ai", return_value=LocalAIStatus(observation, ())), \
+                        mock.patch("luxai.local_models.resolve_model_path", return_value="C:/models/test.gguf"), \
+                        mock.patch("luxai.gguf_backend.IsolatedGGUF") as backend:
+                    main.MainWindow._start_local_ai_check(window, force=True)
+                self.assertEqual(backend.call_count, int(observation != "working"))
+                self.assertFalse(window._local_ai_probe_running)
 
     def test_failure_never_crashes_startup(self):
         window = self.fake()

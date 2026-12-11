@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6i — ACTUALIZARE 2026-12-12
+LUXAI LOCAL 0.4.6j — ACTUALIZARE 2026-12-12
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6j: În Instrumente, butonul Reverifică de pe fiecare card AI pornește o verificare suplimentară pentru modelul local sau furnizorul din cloud.
 
 0.4.6i: În Instrumente, apasă Verifică vocea pentru a reda un exemplu cu vocea selectată.
 

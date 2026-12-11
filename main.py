@@ -395,6 +395,7 @@ class MainWindow(QMainWindow):
         self._cloud_probe_failed = False
         self._cloud_probe_message = ""
         self._cloud_probe_running = False
+        self._local_ai_probe_running = False
         self._cloud_first_check_done = False
         self._cloud_applied_signature = self._cloud_signature()
         self._speech_queue = queue.Queue(maxsize=8)
@@ -944,27 +945,42 @@ class MainWindow(QMainWindow):
         desc = QLabel("Инструменты, доступные локально на этом компьютере.")
         desc.setObjectName("Muted")
         layout.addWidget(desc)
+        def add_ai_header(box, indicator, action_name, callback):
+            row = QHBoxLayout()
+            row.setSpacing(12)
+            indicator.setWordWrap(True)
+            row.addWidget(indicator, 1)
+            button = QPushButton("Перепроверить")
+            button.setToolTip(action_name)
+            button.setAccessibleName(action_name)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            set_button_icon(button, "refresh-cw", size=15)
+            button.clicked.connect(callback)
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
+            box.addLayout(row)
+            return button
+
         cloud_frame, cloud_box = card()
         self.cloud_indicator = QLabel("●  Облачный AI: не проверен")
         self.cloud_indicator.setObjectName("CloudAIStatus")
         self.cloud_indicator.setStyleSheet("color:#c6a35f;font-size:15px;font-weight:650;")
-        cloud_box.addWidget(self.cloud_indicator)
+        self.cloud_check_button = add_ai_header(
+            cloud_box, self.cloud_indicator, "Перепроверить облачный AI",
+            lambda: self._start_cloud_check(force=True),
+        )
         self.cloud_details = QLabel("Ключ и связь с API будут проверены через выбранный провайдер.")
         self.cloud_details.setWordWrap(True)
         self.cloud_details.setObjectName("Muted")
         cloud_box.addWidget(self.cloud_details)
-        self.cloud_check_button = QPushButton("Проверить облачный AI")
-        self.cloud_check_button.setObjectName("Primary")
-        set_button_icon(self.cloud_check_button, "cloud-check", role="white")
-        self.cloud_check_button.clicked.connect(lambda: self._start_cloud_check(force=True))
-        cloud_box.addWidget(self.cloud_check_button)
         layout.addWidget(cloud_frame)
         self._update_cloud_indicator()
         local_frame, local_box = card()
         self.local_ai_indicator = QLabel()
         self.local_ai_indicator.setObjectName("LocalAIStatus")
-        self.local_ai_indicator.setWordWrap(True)
-        local_box.addWidget(self.local_ai_indicator)
+        self.local_ai_check_button = add_ai_header(
+            local_box, self.local_ai_indicator, "Перепроверить локальный AI",
+            lambda: self._start_local_ai_check(force=True),
+        )
         self.local_ai_details = QLabel()
         self.local_ai_details.setObjectName("Muted")
         self.local_ai_details.setWordWrap(True)
@@ -1002,15 +1018,25 @@ class MainWindow(QMainWindow):
         if not self._cloud_first_check_done:
             self._cloud_first_check_done = True
             self._start_cloud_check()
+        self._start_local_ai_check()
+
+    _LOCAL_AI_RECHECK_STATES = {"available", "success", "error"}
+
+    def _start_local_ai_check(self, force=False):
+        if self._closed or self._local_ai_probe_running:
+            return
         config = dict(self.cfg)
+        self._local_ai_probe_running = True
+        self._render_local_ai_status()
 
         def local_check():
             """One tiny real reply from the selected GGUF model (isolated process)."""
             try:
                 from luxai.local_ai_status import inspect_local_ai
                 from luxai.local_models import resolve_model_path
-                if inspect_local_ai(config).state != "available":
-                    return  # disabled, missing, already confirmed or busy
+                eligible = MainWindow._LOCAL_AI_RECHECK_STATES if force else {"available"}
+                if inspect_local_ai(config).state not in eligible:
+                    return
                 model = resolve_model_path(config.get("llm_model_path", ""))
                 if model is None:
                     return
@@ -1023,13 +1049,14 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass  # the status shows the failure; Jarvis keeps running
             finally:
+                self._local_ai_probe_running = False
                 if not self._closed:
                     try:
                         self.local_ai_checked.emit()
                     except RuntimeError:
                         pass
 
-        threading.Thread(target=local_check, daemon=True, name="JarvisLocalAIStartupCheck").start()
+        threading.Thread(target=local_check, daemon=True, name="JarvisLocalAICheck").start()
 
     def _refresh_local_ai_status(self):
         monitor = getattr(self, "_local_ai_monitor", None)
@@ -1037,11 +1064,15 @@ class MainWindow(QMainWindow):
             monitor.refresh()
 
     def _render_local_ai_status(self, state=None):
-        from luxai.local_ai_status import status_text
+        from luxai.local_ai_status import LocalAIStatus, status_text
         monitor = getattr(self, "_local_ai_monitor", None)
         if monitor is None:
             return
         state = state or monitor.current
+        can_recheck = state.state in self._LOCAL_AI_RECHECK_STATES
+        self.local_ai_check_button.setEnabled(can_recheck and not self._local_ai_probe_running)
+        if can_recheck and self._local_ai_probe_running:
+            state = LocalAIStatus("working", state.signature)
         title, detail = status_text(state)
         self.local_ai_indicator.setText(tr(title))
         self.local_ai_details.setText(tr(detail))
@@ -1478,6 +1509,7 @@ class MainWindow(QMainWindow):
         self.cloud_indicator.setText(title)
         self.cloud_indicator.setStyleSheet(f"color:{color};font-size:15px;font-weight:650;")
         self.cloud_details.setText(body)
+        self.cloud_check_button.setEnabled(state not in ("disabled", "missing") and not self._cloud_probe_running)
 
     def _start_cloud_check(self, force=False):
         if self._closed or self._cloud_probe_running:
@@ -1495,7 +1527,6 @@ class MainWindow(QMainWindow):
         self._cloud_probe_failed = False
         self._cloud_probe_running = True
         self._update_cloud_indicator()
-        self.cloud_check_button.setEnabled(False)
         threading.Thread(
             target=self._cloud_check_worker,
             args=(provider, signature, settings, key),
@@ -1515,7 +1546,6 @@ class MainWindow(QMainWindow):
 
     def _on_cloud_check_result(self, provider, signature, valid, message, model=None):
         self._cloud_probe_running = False
-        self.cloud_check_button.setEnabled(True)
         if self._closed or signature != self._cloud_signature() or (
             provider != self.cfg.get("online_provider")
         ):

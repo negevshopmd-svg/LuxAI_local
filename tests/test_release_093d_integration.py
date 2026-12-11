@@ -70,10 +70,35 @@ class Release093dIntegrationTests(unittest.TestCase):
             QTest.qWait(10)
         self.assertEqual(window._local_ai_monitor.current.state, "no_model")
         buttons = window.pages.widget(2).findChildren(QPushButton)
-        self.assertEqual(buttons, [window.cloud_check_button, window.voice_check_button])
+        self.assertEqual(buttons, [window.cloud_check_button, window.local_ai_check_button, window.voice_check_button])
+        self.assertFalse(window.local_ai_check_button.isEnabled())  # no model configured
+        self.assertFalse(window.cloud_check_button.isEnabled())  # cloud disabled
+        self.assertEqual(window.cloud_check_button.text(), window.local_ai_check_button.text())
+        self.assertNotEqual(window.cloud_check_button.accessibleName(), window.local_ai_check_button.accessibleName())
         self.assertTrue(window.local_ai_indicator.isVisible())
         self.assertTrue(hasattr(window.settings_panel, "model_select"))
         self.assertIn(".gguf", window.local_ai_details.text())
+
+    def test_recheck_actions_trigger_only_their_own_probe(self):
+        from luxai.local_ai_status import LocalAIStatus
+
+        window = self.window
+        with (mock.patch.dict(window.cfg, online_agent_enabled=True),
+              mock.patch("main.get_api_key", return_value="fake-key"),
+              mock.patch.object(window, "_start_cloud_check") as cloud,
+              mock.patch.object(window, "_start_local_ai_check") as local):
+            window._update_cloud_indicator()
+            window._render_local_ai_status(LocalAIStatus("success", ()))
+            window.cloud_check_button.click()
+            cloud.assert_called_once_with(force=True)
+            local.assert_not_called()
+            window.local_ai_check_button.click()
+            local.assert_called_once_with(force=True)
+            with mock.patch.object(window, "_local_ai_probe_running", True):
+                window._render_local_ai_status(LocalAIStatus("success", ()))
+                self.assertFalse(window.local_ai_check_button.isEnabled())
+        window._update_cloud_indicator()
+        window._render_local_ai_status()
 
     def test_voice_card_checks_the_selected_voice_on_the_speech_worker(self):
         from luxai.voice_presets import VOICE_PRESETS
@@ -102,6 +127,8 @@ class Release093dIntegrationTests(unittest.TestCase):
         self.app.processEvents()
         self.assertIn("AI local", window.local_ai_indicator.text())
         self.assertEqual(window.voice_check_button.text(), "Verifică vocea")
+        self.assertEqual(window.local_ai_check_button.text(), "Reverifică")
+        self.assertEqual(window.cloud_check_button.accessibleName(), "Reverifică AI-ul din cloud")
         self.assertFalse(any("А" <= char <= "я" for char in window.local_ai_details.text()))
         self.assertEqual(window.cfg.get("language"), voice_language)
 
