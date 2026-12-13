@@ -5,7 +5,7 @@ recogniser re-reads the current phrase as often as the model allows (partial
 text grows while someone speaks) and finishes it after a short pause or at
 most 5 seconds — cut at the quietest moment, so continuous speech in videos
 keeps flowing. A fast model of its own keeps it live. Finished phrases can be
-translated by the cloud AI. Audio is never saved or sent.
+translated by the local model. Audio is never saved or sent.
 """
 from __future__ import annotations
 
@@ -269,6 +269,8 @@ class CaptionEngine:
         if self.language:
             return self.language
         due = not self._confident or self._speech_since_detect >= REDETECT_SECONDS
+        if due and len(audio) >= SAMPLE_RATE * 1.5 and model is None:
+            return None  # detect inside the next transcription
         if due and len(audio) >= SAMPLE_RATE * 1.5 and hasattr(model, "detect_language"):
             try:
                 language, probability, ranked = model.detect_language(audio)
@@ -308,12 +310,9 @@ class CaptionEngine:
         audio = level_up(audio)  # BEFORE the voice check: a quiet source was judged silent
         if voiced_seconds(audio) < 0.2:
             return ""
-        # 0.4.3w: while the language is not sure yet (the start of a video), Whisper detects it in the SAME pass
-        # (its detection reuses this pass's encoder output) and the result is voted on afterwards. A separate
-        # detect_language() call was a second full pass: the first words came ~1 s later than with a fixed
-        # language (benchmark, Romanian: 4.0 s → 3.0 s). The rare re-check every ~30 s keeps the separate call.
-        start_detection = not self.language and not self._confident and len(audio) >= SAMPLE_RATE * 1.5
-        language = None if start_detection else self._spoken_language(model, audio)
+        # A periodic language check uses the same encoder pass as recognition, too.
+        language = self._spoken_language(None, audio)
+        start_detection = language is None and len(audio) >= SAMPLE_RATE * 1.5
         segments, info = model.transcribe(
             audio, language=language, beam_size=1, best_of=1, temperature=0.0,
             # Silero VAD drops music/noise, where Whisper invents words.
@@ -322,7 +321,10 @@ class CaptionEngine:
             no_speech_threshold=0.6, log_prob_threshold=-1.0, compression_ratio_threshold=2.4,
             initial_prompt=(self._prompt or None) if final else None)
         if start_detection:
+            previous = self.detected
             self._vote_from_pass(info)
+            if previous and previous != self.detected:
+                self._prompt = self._last_precise = ""
         kept = [segment.text.strip() for segment in segments if trustworthy(segment)]
         text = " ".join(part for part in kept if part).strip()
         if is_hallucinated_outro(text) or is_repetitive_transcript(text) or lone_filler(text):
@@ -376,8 +378,8 @@ class CaptionEngine:
                 and len(audio) - self._partial_len >= SAMPLE_RATE * MIN_PARTIAL_GROWTH:
             text = self._transcribe(model, audio)
             self._partial_len = len(audio)
+            self._partial_text = text  # an empty retry must not validate an earlier, incomplete phrase
             if text:
-                self._partial_text = text
                 self.on_partial(text)
             return True
         return False

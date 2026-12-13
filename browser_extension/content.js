@@ -2,7 +2,7 @@
 // Follows ONE player (the one that last played) through its own events instead of scanning the page.
 // While Jarvis shows captions: a report at once on play/pause/seek/buffering/end (grouped within 150 ms) and
 // a heartbeat every second while it plays, every 3 s while it is paused. While captions are off, Jarvis is
-// only asked (through the extension) every 10 s while a video plays — nothing about the page is sent.
+// only asked (through the extension) every 2 s while a video plays — nothing about the page is sent.
 (function () {
   if (window.__jarvisFilmCaptions) return;
   window.__jarvisFilmCaptions = true;
@@ -81,10 +81,14 @@
   let heldMs = 0;
   let protectedSource = false;
   let gestureUntil = 0;
+  let requestedPlayUntil = 0;
+  let lastUnderrunPosition = -Infinity;
 
   function notePlaybackGesture(event) {
     if (event.isTrusted) resumeWhenReady = null; // the user acts: the extension does not press Play for them
-    if (opening && event.isTrusted) gestureUntil = performance.now() + 750;
+    if (!event.isTrusted) return;
+    if (opening) gestureUntil = performance.now() + 750;
+    else requestedPlayUntil = performance.now() + 2000;
   }
   document.addEventListener("pointerdown", notePlaybackGesture, true);
   document.addEventListener("keydown", (event) => {
@@ -102,10 +106,10 @@
     if (!opening) return;
     const held = opening;
     opening = null;
-    if (held.kind !== "seek") {
-      retryAfter = performance.now() + 30000;
-      heldMs += performance.now() - held.started; // seeks have their own short limit, every time
-    }
+    if (held.kind === "start") heldMs += performance.now() - held.started;
+    // An underrun is a separate, bounded recovery. Never loop on an unavailable piece.
+    retryAfter = performance.now() + (held.kind === "underrun" ? 30000 : 4000);
+    if (held.kind === "underrun") lastUnderrunPosition = held.position;
     clearTimeout(held.timeout);
     clearInterval(held.poll);
     // Resumed also when the source changed during the hold: the user pressed Play, the video must go on.
@@ -124,15 +128,17 @@
     const underrun = kind === "underrun";
     const seek = kind === "seek";
     if (!video || video !== current || opening) return;
-    if (seek ? performance.now() < seekAllowedAt
-             : (triedOpening && !(underrun && performance.now() >= retryAfter))) return;
-    if (!canPreroll || !want || !activeTab || document.hidden
+    if (underrun && (performance.now() < retryAfter
+        || Math.abs(video.currentTime - lastUnderrunPosition) < 15)) return;
+    const intentionalClip = performance.now() < requestedPlayUntil && video.duration >= 12 && !video.loop;
+    if (seek ? performance.now() < seekAllowedAt : (triedOpening && !underrun)) return;
+    if (!canPreroll || !want || !activeTab || document.hidden || video.mediaKeys
         || protectedSource || video.paused || video.seeking || video.ended
-        || !(video.duration >= MIN_HELD_DURATION) || video.duration === Infinity
+        || !(video.duration >= MIN_HELD_DURATION || intentionalClip) || video.duration === Infinity
         || (!video.currentSrc && !video.src) || (video.muted && video.loop)) return;
     if (liveOnly && video.closest?.(".ad-showing")) return; // a YouTube ad: never held
     const budget = seek ? seekLimit
-      : Math.min(underrun ? underrunLimit : preparationLimit, preparationLimit - heldMs);
+      : underrun ? underrunLimit : preparationLimit - heldMs;
     if (budget < 500) return; // this page has waited enough
     if (seek) seekAllowedAt = performance.now() + 4000;
     else triedOpening = true;
@@ -157,6 +163,7 @@
         if (chrome.runtime.lastError || requested !== session) return;
         want = !!answer?.want;
         activeTab = want;
+        if (Number.isFinite(answer?.holdMs)) preparationLimit = Math.max(0, Math.min(30000, answer.holdMs));
         canPreroll = !!answer?.preroll;
         trackResources(want);
         armBufferedAudio();
@@ -235,6 +242,42 @@
     });
   }
 
+  // Prefer the player's own timed dialogue when it is already available. Never enable
+  // a track, request a subtitle URL or change what the player displays.
+  function loadedTrack(video) {
+    if (!want || !activeTab || document.hidden || protectedSource || video.mediaKeys
+        || !Number.isFinite(video.duration) || !video.duration || video.ended) return;
+    const now = video.currentTime;
+    try {
+      const tracks = Array.from(video.textTracks || []).filter((t) =>
+        (t.kind === "subtitles" || t.kind === "captions") && t.mode !== "disabled" && t.cues?.length);
+      tracks.sort((a, b) => Number(b.mode === "showing") - Number(a.mode === "showing"));
+      for (const track of tracks) {
+        const list = track.cues;
+        let lo = 0, hi = list.length;
+        while (lo < hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          if (list[mid].startTime < now - 30) lo = mid + 1;
+          else hi = mid;
+        }
+        const cues = [];
+        let size = 0;
+        const limit = Math.min(list.length, lo + 200);
+        for (let i = lo; i < limit && cues.length < 40; i++) {
+          const cue = list[i];
+          if (cue.startTime > now + 60) break;
+          if (cue.endTime <= now || cue.endTime - cue.startTime > 30 || typeof cue.text !== "string") continue;
+          const text = cue.text.slice(0, 600).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+          if (!text || text.length > 400) continue;
+          size += text.length;
+          if (size > 3600) break;
+          cues.push([cue.startTime, cue.endTime, text]);
+        }
+        if (cues.length && cues[0][0] <= now + 12) return { language: track.language || "", cues };
+      }
+    } catch (error) { /* dynamic track removed, use audio */ }
+  }
+
   function report() {
     soon = null;
     const video = current;
@@ -252,7 +295,8 @@
     const reportDoc = doc;
     const reportSeq = seq;
     const seen = want && resourceSnapshot !== publishedResources ? resourceSnapshot : undefined;
-    const audio = want && !document.hidden && audioPacket?.src === src ? audioPacket : undefined;
+    const track = loadedTrack(video);
+    const audio = want && !document.hidden && !protectedSource && audioPacket?.src === src ? audioPacket : undefined;
     audioPacket = null;
     try {
       chrome.runtime.sendMessage({
@@ -274,6 +318,9 @@
         duration: isFinite(video.duration) ? video.duration : 0,
         src: !liveOnly && /^https?:/i.test(src) ? src : "",
         seen: seen,
+        track,
+        protected: protectedSource || !!video.mediaKeys,
+        live: video.duration === Infinity,
         buffer: audio && { kind: audio.kind, track: audio.track, offset: audio.offset, epoch: audio.epoch,
                            full: audio.full, header: audio.header, pieces: audio.pieces },
       }, (answer) => {
@@ -289,6 +336,7 @@
         const forThisHold = opening && answer?.holdId === opening.id;
         if (forThisHold && answer?.openingPreparing && !opening.preparing) {
           opening.preparing = true;
+          if (opening.kind === "start") opening.limit = Math.max(0, preparationLimit - heldMs);
           clearTimeout(opening.timeout);
           opening.timeout = setTimeout(() => releaseOpening(true),
                                        Math.max(0, opening.limit - (performance.now() - opening.started)));
@@ -319,6 +367,7 @@
       current = video;
       session += 1; // another player element
       triedOpening = false;
+      lastUnderrunPosition = -Infinity;
       protectedSource = false;
       stalled = false;
       checkPlayer();
@@ -343,6 +392,7 @@
       session += 1; // a new source (blob players too)
       if (starting) opening.session = session; // play can arrive before the first loadstart
       triedOpening = !!starting;
+      lastUnderrunPosition = -Infinity;
       protectedSource = false;
       if (event.type === "loadstart") checkPlayer();
     }
@@ -369,7 +419,10 @@
       if (!opening || performance.now() < gestureUntil || Math.abs(video.currentTime - opening.position) > 0.8) {
         releaseOpening(true);
         audioPacket = null;
-        armBufferedAudio(true);
+        // A seek inside the existing buffer may never cause another append.
+        // Resend it with its timestamps so Jarvis can prepare the destination.
+        armBufferedAudio();
+        if (want && activeTab && !protectedSource && /^blob:/i.test(video.currentSrc)) resync();
       }
       stalled = true;
       // A real jump (the user or YouTube moved to another minute): once the player plays there, it waits a
@@ -389,7 +442,13 @@
   // A video that started before this script loaded: adopted at its next time update (cheap: only while
   // nothing is followed yet).
   document.addEventListener("timeupdate", (event) => {
-    if (event.target === current && !current.seeking) lastTime = current.currentTime;
+    if (event.target === current && !current.seeking) {
+      if (stalled && !current.paused && current.currentTime > lastTime) {
+        stalled = false; // "stalled" can mean slow network while buffered video still plays
+        if (want) soonReport();
+      }
+      lastTime = current.currentTime;
+    }
     if (!current && isPlayer(event.target) && !event.target.paused) {
       adopt(event.target);
       soonReport();
@@ -426,7 +485,7 @@
     let every = video.paused ? 3000 : 1000;
     if (!want) {
       if (video.paused) return; // captions off and nothing plays: silence
-      every = 10000;
+      every = 2000;
     }
     if (Date.now() - last >= every) report();
   }, 1000);

@@ -24,9 +24,9 @@ LANGUAGE_PATTERNS = {
 _LANG = "|".join(f"(?P<{code}>{pattern})" for code, pattern in LANGUAGE_PATTERNS.items())
 _LANG_GROUP = rf"(?:{_LANG})"
 _TARGET = rf"(?:(?:на|в|to|into|în|in)\s+(?:limba\s+)?|по-?\s?)?{_LANG_GROUP}(?:\s+(?:язык|language))?"
-_VERB = (r"(?P<verb>переведи(?:те)?|перевести|перевод|translate|translation|tradu(?:-mi|ceți|ceti|ce)?|"
+_VERB = (r"(?P<verb>переведи(?:те)?|перевести|перевод|translate|translation|tradu(?:-mi|ceți|ceti|ce|ci)?|"
          r"traducere)")
-_LEAD = r"^(?:(?:джарвис|жарвис|jarvis)[,\s]+)?(?:(?:пожалуйста|please|te\s+rog|можешь|можете|can\s+you|po[țt]i)[,\s]+)*"
+_LEAD = r"^(?:(?:джарвис|жарвис|jarvis)[,\s]+)?(?:(?:пожалуйста|please|te\s+rog|можешь|можете|can\s+you|po[țt]i(?:\s+s[ăa])?)[,\s]+)*"
 _GLUE = r"\s*(?:[:\-—–]\s*|\s)"
 _FILLER = r"(?:(?:это|эту\s+фразу|этот\s+текст|текст|фразу|this(?:\s+text)?|the\s+text|textul(?:\s+acesta)?|asta|acest\s+text|fraza)\s+)?"
 _SAY = (r"(?P<verb>как\s+(?:будет|сказать)|how\s+(?:do\s+(?:you|i)\s+)?say|"
@@ -108,3 +108,20 @@ def choose_target(text: str, named: str, jarvis_language: str) -> str:
     if source == jarvis_language:
         return "en" if jarvis_language != "en" else "ru"
     return jarvis_language
+
+
+_VIDEO = (r"(?:видео|фильм|ролик|(?:живые )?субтитры|(?:the )?(?:video|movie|(?:live )?(?:subtitles|captions))"
+          r"|(?:video(?:-?ul|l|clipul)?|filmul|clipul|subtitr[ăa]rile(?: live)?))")
+_VIDEO_VERB = (r"(?:переведи(?:те)?|переводи|включи перевод|translate|tradu(?:-mi|ceți|ceti|ce)?|"
+               r"traduci|porne[șs]te traducerea)")
+_VIDEO_TRANSLATION = re.compile(rf"{_LEAD}{_VIDEO_VERB}\s+{_VIDEO}\s+{_TARGET}[.!?]*", re.I)
+
+
+def caption_request(text: str) -> str:
+    """Only a whole command with a named caption target. Quoted text stays a chat request."""
+    match = _VIDEO_TRANSLATION.fullmatch(" ".join(str(text or "").split()))
+    if match:
+        code = _language(match)
+        if code in ("ru", "en", "ro"):
+            return code
+    return ""

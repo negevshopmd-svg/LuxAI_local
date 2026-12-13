@@ -3109,7 +3109,11 @@ class MainWindow(QMainWindow):
         from luxai.steam_games import GAMES
         language = reply_language(self.cfg, text)
         title = GAMES.get(plan["target"], (None, plan["target"]))[1]
+        if plan["action"] in ("create_file", "create_folder"):
+            title = f'{plan["target"]} ({plan["location"]})'
         verbs = {
+            "create_file": {"ru": "Создать файл", "ro": "Creează fișierul", "en": "Create file"},
+            "create_folder": {"ru": "Создать папку", "ro": "Creează dosarul", "en": "Create folder"},
             "launch_game": {"ru": "Запустить", "ro": "Pornește", "en": "Launch"},
             "steam_verified": {"ru": "Запустить", "ro": "Pornește", "en": "Launch"},
             "close_app": {"ru": "Закрыть", "ro": "Închide", "en": "Close"},
@@ -3576,7 +3580,13 @@ class MainWindow(QMainWindow):
                 self._execute_registered(text, saved)
                 return True
         if not protected_workflow and (not exact_saved or saved.get("learned")):
+            from luxai.file_actions import parse_create_request
             from luxai.office_shortcuts import office_draft_kind
+            if saved is None or saved.get("builtin") or saved.get("learned"):
+                create = parse_create_request(text, prefix)
+                if create is not None:
+                    self._start_native_plan(text, create)
+                    return True
             kind = office_draft_kind(text, prefix)
             if kind:
                 if current.get("origin"):

@@ -865,6 +865,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._film_timer = QTimer(self)
         self._film_timer.setInterval(80)  # words appear in step with the film
         self._film_timer.timeout.connect(self._film_tick)
+        self._caption_session_target = None
         self._cap_phrase = 0  # increases with every finished phrase: late draft translations are dropped
         self._cap_final.connect(self._on_cap_final)
         self._cap_translated.connect(self._on_cap_translated)
@@ -1126,7 +1127,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             lines = 2
         self._captions_bar.configure(
             font_size=settings.get("font_size", 26), opacity=int(settings.get("opacity", 72)) / 100, lines=lines,
-            show_original=bool(settings.get("show_original", True)) or not settings.get("translate"))
+            show_original=bool(settings.get("show_original", True)) or not (
+                self._caption_session_target or settings.get("translate")))
 
     def _captions_words(self, key: str, **values) -> str:
         words = {
@@ -1163,7 +1165,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._start_caption_audio()
         self._start_film_bridge()
         QTimer.singleShot(1500, self._offer_browser_extension)
-        if self.settings("live_captions").get("translate"):
+        if self._caption_session_target or self.settings("live_captions").get("translate"):
             from luxai import offline_translate
             offline_translate.download_in_background()  # once, ≈640 MB; the original until then
             if offline_translate.installed():  # load it now so the first phrase is not late
@@ -1172,6 +1174,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         return self._captions_words("shown")
 
     def hide_captions(self):
+        self._caption_session_target = None
         self._stop_film(keep_bridge=self.enabled("live_captions"))
         self._stop_caption_audio()
         bar, self._captions_bar = self._captions_bar, None
@@ -1213,9 +1216,13 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     def _captions_translate_only(self) -> bool:
         settings = self.settings("live_captions")
-        planner = getattr(self.host, "online_planner", None)
-        return bool(settings.get("translate")) and not settings.get("show_original", False) \
-            and planner is not None and planner.enabled()
+        return not settings.get("show_original", False) and self._caption_target() is not None
+
+    def _caption_source(self, text):
+        """A known language takes priority, including Ukrainian and short answers."""
+        from luxai import offline_translate as ot
+        spoken = self._caption_language() or getattr(self._captions_engine, "detected", None)
+        return ot.source_code(spoken) or ot.source_language(text)
 
     def _start_caption_audio(self):
         from luxai import dictation
@@ -1325,7 +1332,11 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if self._film_bridge is not None:
             # The extension sends the player's state only while Jarvis shows captions (audit 4 #14).
             self._film_bridge.want = self.captions_visible
-            self._film_bridge.wait_mode = str(self.settings("live_captions").get("film_wait", "start"))
+            mode = str(self.settings("live_captions").get("film_wait", "start"))
+            # Explicit video translation keeps a reserve during playback, unless pauses were disabled.
+            self._film_bridge.wait_mode = "always" if self._caption_session_target and mode == "start" else mode
+            self._film_bridge.precise_start = bool(self._caption_target()
+                and self.settings("live_captions").get("film_model", "precise") == "precise")
         if self._film_bridge is not None and self.captions_visible and not self._film_timer.isActive():
             self._film_timer.start()
 
@@ -1442,7 +1453,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         return (report["tab"], report["page"], report.get("frame", 0), round(report["duration"]),
                 report.get("src", ""), report.get("session", 0), self._caption_language(), self._caption_target(),
                 settings.get("film_model", "precise"), settings.get("film_ahead", "180"),
-                report.get("doc", ""))  # another document (a reload) is another session (audit 5 #6)
+                report["track"][0] if report.get("track") else None, report.get("doc", ""))  # another document (a reload) is another session (audit 5 #6)
 
     def _film_report_late(self, report) -> bool:
         """A report of a closed document, or older than one already handled (audit 4 #4)."""
@@ -1486,6 +1497,14 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 or not self.settings("live_captions").get("browser_films", True)):
             return
         looked_at = report.get("visible", True) and report.get("focused", False)
+        from luxai.film_captions import TrackTranscriber
+        if report.get("track") and not report.get("ended"):
+            self._on_buffered_browser_audio(report, looked_at)
+            return
+        if (film is not None and isinstance(film[3], TrackTranscriber)
+                and (report["tab"], report.get("doc", "")) == (film[0][0], self._film_doc)):
+            self._drop_film()
+            film = None
         if self._prefer_live_browser_audio(report, looked_at):
             return
         from luxai.film_captions import BufferedFilmTranscriber
@@ -1547,11 +1566,13 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
         film = self._film
         key = self._film_key(report)
-        packet = report.get("buffer")
+        packet = report.get("track") or report.get("buffer")
         if film is None or film[0] != key or not isinstance(film[3], BufferedFilmTranscriber) or film[3].stopped:
             if film is not None:
                 self._drop_film()
-            if packet is None or self._film_waiting(key):
+            # A failed HTTP fetch (e.g. a cookie-protected player) must not block the
+            # browser's own audio arriving a moment later for this same video.
+            if packet is None or self._film_waiting(("buffer", key)):
                 return  # no buffered audio yet: keep the ordinary live captions visible
             self._start_film(key, report, [], buffered=True)
             film = self._film
@@ -1569,23 +1590,23 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._drop_film()
         clock, timeline = PlayerClock(), CueTimeline()
         target = self._caption_target()
-        translate = None
-        if target is not None:
-            def translate(text, source, target=target):
-                from luxai.translation import text_language, translate_offline
-                if text_language(text) == target:
-                    return ""
-                return translate_offline(text, target, source)
+        from luxai.translation import CaptionTranslator
+        translate = CaptionTranslator(target) if target else None
         # «Precise»: large-v3-turbo once it is ahead of the player; «Fast»: small only — lighter on a slow
         # PC (audit 3 #22). The fast model always does the catching up.
         fast = lambda: caption_model("small", threads=6)  # noqa: E731
         precise = fast if self.settings("live_captions").get("film_model", "precise") == "fast" \
             else (lambda: caption_model("large-v3-turbo", threads=8))
         worker_type = BufferedFilmTranscriber if buffered else FilmTranscriber
+        if report.get("track"):
+            from luxai.film_captions import TrackTranscriber
+            worker_type = TrackTranscriber
         transcriber = worker_type(candidates, report["page"], clock, timeline, precise,
                                       language=self._caption_language(), translate=translate,
                                       on_error=self._film_error.emit, video_duration=report["duration"],
                                       fast_model_provider=fast, ahead_seconds=self._film_ahead_seconds())
+        transcriber.precise_opening = bool(getattr(self._film_bridge, "precise_start", False)
+            and getattr(self._film_bridge, "wait_mode", "") == "always")
         self._film = (key, clock, timeline, transcriber)
         self._film_doc = report.get("doc", "")
         clock.update(report["time"], report["paused"], report["rate"], report["duration"],
@@ -1610,8 +1631,16 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             return False
         timeline, worker = film
         position = report["time"]
-        begin, end = getattr(worker, "audio_range", (0.0, 0.0))
-        return begin <= position + 0.15 and end >= position + 6 and timeline.covered_until(position) < position + 1
+        # Allow a heartbeat and the worker response before the reserve actually runs out.
+        rate = min(4.0, max(1.0, report.get("rate", 1.0)))
+        available = getattr(worker, "audio_range", None)
+        if available is None:
+            if not worker.ready.is_set():
+                return False
+            available = (0, worker.video_duration)
+        begin, end = available
+        return (begin <= position + 0.15 and end >= position + 6 * rate
+                and timeline.covered_until(position) < position + 2.5 * rate)
 
     def _browser_opening_ready(self, report) -> bool | None:
         film = self._reported_film(report)
@@ -1624,7 +1653,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         # The first lines and a short reserve are enough to start: the worker stays ahead while it plays.
         # After a jump only the first phrase of the new place is awaited.
         reserve = SEEK_RESERVE_SECONDS if report.get("preroll_kind") == "seek" else OPENING_RESERVE_SECONDS
-        target = min(position + BROWSER_AHEAD_SECONDS, position + worker.ahead_seconds, position + reserve)
+        reserve *= min(4.0, max(1.0, report.get("rate", 1.0)))
+        target = position + min(BROWSER_AHEAD_SECONDS, worker.ahead_seconds, reserve)
         if worker.video_duration:
             target = min(target, worker.video_duration)
         audio_range = getattr(worker, "audio_range", None)
@@ -1641,7 +1671,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if report.get("preroll_kind") == "seek" and until > position + 1.0 \
                 and timeline.opening_ready(position, allow_silence=True):
             return True  # after a jump the first phrase is enough: the worker keeps ahead while it plays
-        return until + 0.15 >= target and timeline.opening_ready(position, allow_silence=True)
+        return until + 0.15 >= target and timeline.opening_ready(position, allow_silence=True, until=target)
 
     def _film_ahead_seconds(self) -> float:
         """How far ahead the film is prepared (audit 4 #17): less means less separate download and CPU."""
@@ -1655,7 +1685,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if film is not None:
             film[3].stop()
             if film[3].failed:
-                self._film_failed(film[0])
+                from luxai.film_captions import BufferedFilmTranscriber
+                self._film_failed(("buffer", film[0]) if isinstance(film[3], BufferedFilmTranscriber) else film[0])
         self._set_film_active(False)
 
     def _film_failed(self, key):
@@ -1686,6 +1717,13 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             return
         position = film[1].position()
         if film[1].preroll:
+            if self._film_active and bar.lines:
+                bar.lines = []
+                bar.line_reveal = []
+                bar.reveal = {}
+                self._film_shown = None
+                self._film_shown_keys = set()
+                bar.show_text()
             self._set_film_active(True)  # reserve CPU for the worker while the browser holds playback
             return
         cues = film[2].lines_at(position, keep=bar.max_lines)
@@ -1786,6 +1824,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             dialog.port_unavailable()
 
     def _stop_caption_audio(self):
+        self._cap_last_draft = ("", "")
+        self._cap_phrase += 1
         self._cap_engine_gen += 1  # late lines of the stopped engine are dropped (audit 7 #37)
         capture, self._captions_capture = self._captions_capture, None
         engine, self._captions_engine = self._captions_engine, None
@@ -1798,7 +1838,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if self._captions_bar is None or self._film_active:
             return
         # «Only the translation»: the growing original is not shown.
-        self._captions_bar.set_partial("" if self._captions_translate_only() else text)
+        self._cap_draft_text = text
+        hide = text and self._captions_translate_only() and self._caption_source(text) != self._caption_target()
+        self._captions_bar.set_partial("" if hide else text)
         if text and self.settings("live_captions").get("quality", "hybrid") == "hybrid":
             self._translate_caption_draft(text)
 
@@ -1806,9 +1848,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         """The translation language when captions are translated, else None."""
         settings = self.settings("live_captions")
         from luxai import offline_translate
-        if not settings.get("translate") or not offline_translate.installed():
+        if not (self._caption_session_target or settings.get("translate")) or not offline_translate.installed():
             return None
-        target = settings.get("translate_to", "app")
+        target = self._caption_session_target or settings.get("translate_to", "app")
         if target not in ("ru", "en", "ro"):
             from luxai.response_language import reply_language
             target = reply_language(getattr(self.host, "cfg", {}) or {})
@@ -1823,11 +1865,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         target = self._caption_target()
         if target is None:
             return
-        from luxai.translation import text_language
-        if text_language(text) == target:
+        source = self._caption_source(text)
+        if not source or source == target:
             return
-        engine = self._captions_engine
-        source = (getattr(engine, "detected", None) or self._caption_language() or "") if engine else ""
         phrase = self._cap_phrase
         if getattr(self, "_cap_draft_worker", None) is None:
             from luxai.background import LatestWorker
@@ -1855,11 +1895,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self._on_cap_final(precise)
             return
         target = self._caption_target()
-        from luxai.translation import text_language
-        translate = target is not None and text_language(precise) != target
+        source = self._caption_source(precise)
+        translate = target is not None and bool(source) and source != target
         if bar.correct_line(draft, precise, pending=translate) and translate:
-            engine = self._captions_engine
-            source = (getattr(engine, "detected", None) or self._caption_language() or "") if engine else ""
             self._queue_caption_translation(precise, target, source)
 
     def _on_cap_corrected_many(self, drafts, lines):
@@ -1869,19 +1907,19 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if bar is None or self._film_active or not lines:
             return
         target = self._caption_target()
-        from luxai.translation import text_language
-        translate = target is not None and any(text_language(line) != target for line in lines)
+        sources = [self._caption_source(line) for line in lines]
+        translate = target is not None and any(source and source != target for source in sources)
         if not bar.replace_lines(list(drafts), list(lines), pending=translate) or not translate:
             return
-        engine = self._captions_engine
-        source = (getattr(engine, "detected", None) or self._caption_language() or "") if engine else ""
-        for line in lines:
-            if text_language(line) != target:
+        for line, source in zip(lines, sources):
+            if source and source != target:
                 self._queue_caption_translation(line, target, source)
             else:
                 bar.set_translation(line, "")
 
     def _on_cap_partial_translated(self, text: str, translated: str, phrase: int):
+        if getattr(self, "_cap_draft_text", text) != text:
+            return  # a newer partial already replaced this draft
         if phrase == self._cap_phrase:
             self._cap_last_draft = (text, translated)  # a final line with the same text reuses it
         if self._captions_bar is None or self._film_active or phrase != self._cap_phrase:
@@ -1897,23 +1935,12 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if last_draft[0] == text and last_draft[1]:
             self._captions_bar.add_final(text, last_draft[1])  # already translated as a draft: no wait
             return
-        settings = self.settings("live_captions")
-        from luxai import offline_translate
-        if not settings.get("translate") or not offline_translate.installed():
-            self._captions_bar.add_final(text)  # the translator is still downloading
-            return
-        from luxai.response_language import reply_language
-        from luxai.translation import text_language
-        target = settings.get("translate_to", "app")
-        if target not in ("ru", "en", "ro"):
-            target = reply_language(getattr(self.host, "cfg", {}) or {})
-        if text_language(text) == target:
-            self._captions_bar.add_final(text)  # already in the wanted language
+        target = self._caption_target()
+        source = self._caption_source(text) if target else None
+        if not source or source == target:
+            self._captions_bar.add_final(text)
             return
         self._captions_bar.add_final(text, pending=True)
-
-        engine = self._captions_engine
-        source = (getattr(engine, "detected", None) or self._caption_language() or "") if engine else ""
         self._queue_caption_translation(text, target, source)
 
     def _queue_caption_translation(self, text: str, target: str, source: str = ""):
@@ -1936,21 +1963,25 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                         stale = self._cap_translate_queue.get()
                         if stale is None:
                             return
-                        self._cap_translated.emit(item[0], "")
+                        if item[3] == self._cap_engine_gen and not self._film_active:
+                            self._cap_translated.emit(item[0], "")
                         item = stale
-                    original, language, spoken = item
+                    original, language, spoken, gen = item
+                    if gen != self._cap_engine_gen or self._film_active:
+                        continue
                     from luxai.translation import translate_offline
                     try:
                         translated = translate_offline(original, language, spoken)
                     except Exception:
                         translated = None
-                    self._cap_translated.emit(original, translated or "")  # "" = show the original
+                    if gen == self._cap_engine_gen and not self._film_active:
+                        self._cap_translated.emit(original, translated or "")  # "" = show the original
 
             threading.Thread(target=worker, daemon=True, name="JarvisCaptionTranslate").start()
-        self._cap_translate_queue.put((text, target, source))
+        self._cap_translate_queue.put((text, target, source, self._cap_engine_gen))
 
     def _on_cap_translated(self, original: str, translated: str):
-        if self._captions_bar is not None:
+        if self._captions_bar is not None and not self._film_active:
             self._captions_bar.set_translation(original, translated)
 
     def _on_cap_notice(self, kind: str):
@@ -1975,6 +2006,11 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self._captions_bar.show_text()
 
     def handle_captions_request(self, text: str) -> str | None:
+        from luxai.chat_translate import caption_request
+        target = caption_request(text)
+        if target:
+            self._caption_session_target = target
+            return self.show_captions()
         phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
         phrase = re.sub(r"^(?:джарвис|жарвис|jarvis)[,\s]+", "", phrase)
         show = re.fullmatch(r"(?:покажи|включи|запусти|открой)\s+(?:живые\s+)?субтитры"
@@ -2131,6 +2167,10 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     def stop(self):
         self._stopping = True  # late clipboard / dictation / translation callbacks do nothing now
         self.cancel_document_search()
+        if getattr(self, "_cap_translate_queue", None) is not None:
+            self._cap_translate_queue.put(None)
+        if getattr(self, "_cap_draft_worker", None) is not None:
+            self._cap_draft_worker.close()
         self._stop_film()  # the browser bridge too (the port is free for the next start)
         clipboard = QApplication.clipboard() if QApplication.instance() else None
         if clipboard is not None and self._clipboard_connected:

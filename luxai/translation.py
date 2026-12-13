@@ -97,5 +97,35 @@ def translate_offline(text: str, target: str, source: str = "") -> str | None:
     callers then use the original text.
     """
     from luxai import offline_translate
-    source = source if source in offline_translate.CODES else offline_translate.source_language(text)
+    source = offline_translate.source_code(source) or offline_translate.source_language(text)
     return offline_translate.translate(text, source, target)
+
+
+class CaptionTranslator:
+    """Prefer the spoken language and keep line boundaries when batching film dialogue."""
+
+    def __init__(self, target: str):
+        self.target = target
+
+    def __call__(self, text: str, source: str) -> str | None:
+        return self.many([text], source)[0]
+
+    def many(self, texts: list[str], source: str) -> list[str | None]:
+        from luxai import offline_translate as ot
+        known = ot.source_code(source)
+        groups = {}
+        results = [""] * len(texts)
+        for index, text in enumerate(texts):
+            language = known or ot.source_language(text)
+            if ot.supports(language, self.target):
+                groups.setdefault(language, []).append(index)
+        for language, indices in groups.items():
+            if len(indices) == 1:
+                i = indices[0]
+                results[i] = translate_offline(texts[i], self.target, language)
+                continue
+            model = ot.get()
+            translated = model.translate_many([texts[i] for i in indices], language, self.target) if model else []
+            for j, i in enumerate(indices):
+                results[i] = (translated[j] or None) if j < len(translated) else None
+        return results

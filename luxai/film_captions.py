@@ -50,6 +50,7 @@ BROWSER_START_CHUNK = 8.0
 # the video 28 s before this limit).
 OPENING_RESERVE_SECONDS = 12.0
 OPENING_HOLD_MS = 10000
+PRECISE_HOLD_MS = 22000  # cold CPU model, only in translated precise mode with recovery holds
 # After a jump (a seek, YouTube moving to another minute) the video waits only for the first phrase there.
 SEEK_RESERVE_SECONDS = 6.0
 SEEK_HOLD_MS = 8000  # at most; it goes on as soon as the first phrase there is ready (3–4 s measured)
@@ -282,20 +283,26 @@ class CueTimeline:
                     break
             return shown[::-1]
 
-    def opening_ready(self, position: float, *, allow_silence: bool = False) -> bool:
+    def opening_ready(self, position: float, *, allow_silence: bool = False, until=None) -> bool:
         """The opening audio and first speakable, translated line have both been processed."""
         with self._lock:
             stretch = self._stretch(position + 0.12)
             if stretch is None:
                 return False
             first = bisect.bisect_left(self._starts, position - self._longest)
+            found = False
+            limit = position + 8 if until is None else until
             for index in range(first, len(self.cues)):
                 cue = self.cues[index]
-                if cue.start >= stretch[1] or cue.start > position + 8:
+                if cue.start >= stretch[1] or cue.start > limit:
                     break
                 if cue.end > position:
-                    return not cue.provisional and cue.translation_ready
-            return allow_silence and stretch[1] >= position + 8
+                    if cue.provisional or not cue.translation_ready:
+                        return False
+                    if until is None:
+                        return True
+                    found = True
+            return found or (allow_silence and stretch[1] >= position + 8)
 
 
 # -- media ---------------------------------------------------------------------------------------------
@@ -507,6 +514,44 @@ def decode_audio(container, stream, start: float, end: float) -> tuple[np.ndarra
 
 
 # -- the worker ----------------------------------------------------------------------------------------
+def _word_phrases(segments):
+    """Whisper breaks at token limits even inside sentences. Rejoin across a short gap,
+    and split at actual sentence endings without moving the first or last word."""
+    from luxai.live_captions import trustworthy
+    from luxai.voice_rules import is_hallucinated_outro, is_repetitive_transcript
+
+    pending = []
+
+    def phrase():
+        return "".join(word.word for word in pending).strip(), pending, pending[0].start, pending[-1].end
+
+    for segment in segments:
+        text = segment.text.strip()
+        words = getattr(segment, "words", None)
+        usable = (text and trustworthy(segment) and not is_hallucinated_outro(text)
+                  and not is_repetitive_transcript(text))
+        if not usable or not words:
+            if pending:
+                yield phrase()
+                pending = []
+            if usable:
+                yield text, [], segment.start, segment.end
+            continue
+        for word in words:
+            if pending and (word.start - pending[-1].end > 0.85 or word.end - pending[0].start > 9
+                            or len(pending) >= 40):
+                yield phrase()
+                pending = []
+            pending.append(word)
+            token = word.word.strip().rstrip('»”"’)]')
+            if (token.endswith((".", "!", "?", "…", "。", "！", "？", "؟", "।"))
+                    and token.casefold() not in ("dr.", "mr.", "mrs.", "ms.", "prof.", "dl.", "dna.")):
+                yield phrase()
+                pending = []
+    if pending:
+        yield phrase()
+
+
 class FilmTranscriber:
     """Prepares the lines of one film ahead of the player, on its own thread."""
 
@@ -523,6 +568,9 @@ class FilmTranscriber:
         # ahead of the player; the fast one prepares the first stretch, then the precise one takes over.
         self.fast_model_provider = fast_model_provider
         self.language = language
+        self._fixed_language = language
+        self._last_detection = None
+        self._last_jump = clock.jumps
         self.translate = translate          # text, source language -> translation or "" (None = off)
         self.on_error = on_error
         self.video_duration = float(video_duration or 0.0)
@@ -533,7 +581,9 @@ class FilmTranscriber:
         self._stop = threading.Event()
         self._thread = None
         self._session = None                # this film's gateway session (closed by stop())
+        self.precise_opening = False
         self._urgent = False
+        self._opening_pass = False
         self._empty = 0                     # decodes in a row that returned no audio at all
         self._prompt = ""
 
@@ -619,13 +669,12 @@ class FilmTranscriber:
                 if (total and next_start >= total - 0.2) or next_start - position >= ahead:
                     self._stop.wait(0.5)  # far enough ahead (or the end): wait for the player
                     continue
-                catching_up = self.fast_model_provider is not None and next_start - position < CATCH_UP_SECONDS
-                kind = "fast" if catching_up else "precise"
-                if kind not in models:
-                    models[kind] = (self.fast_model_provider if catching_up else self.model_provider)()
-                model = models[kind]
+                lead = (next_start - position) / self.clock.rate
+                catching_up = self.fast_model_provider is not None and lead < CATCH_UP_SECONDS
                 fresh = not self.timeline.is_covered(position) and next_start - position < 5.0
-                end = min(position + ahead, next_start + (FIRST_CHUNK_SECONDS if fresh else CHUNK_SECONDS))
+                first = self._opening_window(FIRST_CHUNK_SECONDS)
+                model = self._select_model(models, catching_up, position, next_start)
+                end = min(position + ahead, next_start + (first if fresh else CHUNK_SECONDS))
                 if total:
                     end = min(end, total)
                 next_start = self._prepare(model, container, stream, next_start, end, final=bool(total) and end >= total)
@@ -653,6 +702,79 @@ class FilmTranscriber:
         self._empty = 0
         return self._prepare_audio(model, audio, begin, start, end, final)
 
+    def _select_model(self, models, catching_up, position, start):
+        # On explicit video translation, spend the longer startup hold on an accurate opening.
+        # After a seek, while playing or recovering, prioritize keeping up with the player.
+        accurate = (self.precise_opening and self.clock.paused and not self.clock.jumps
+                    and start - position < 1 and not self.timeline.is_covered(position))
+        self._opening_pass = accurate
+        if accurate:
+            self.precise_opening = False  # only the very first pass may spend the startup allowance
+        self._urgent = catching_up and not accurate
+        provider = (self.fast_model_provider if self._urgent else None) or self.model_provider
+        if provider not in models:
+            try:
+                models[provider] = provider()
+            except Exception:
+                if self.fast_model_provider is None or provider is self.fast_model_provider:
+                    raise
+                self.model_provider = self.fast_model_provider
+                self.precise_opening = False
+                return self._select_model(models, True, position, start)
+        return models[provider]
+
+    def _opening_window(self, default):
+        # One pass including the reserve plus room for a sentence crossing its edge.
+        if self.translate and (self.clock.preroll or (self.precise_opening and self.clock.paused)):
+            return min(CHUNK_SECONDS, OPENING_RESERVE_SECONDS * max(1, self.clock.rate) + 11)
+        return default
+
+    def _publish(self, cues, committed, language):
+        """Publish the first line immediately and later translations in small batches."""
+        if self.translate is not None:
+            try:
+                if len(cues) > 1 and callable(getattr(self.translate, "many", None)):
+                    translations = self.translate.many([c.text for c in cues], language or "")
+                else:
+                    translations = [self.translate(c.text, language or "") for c in cues]
+            except Exception:
+                translations = [None] * len(cues)
+            for cue, value in zip(cues, translations):
+                cue.translation_ready = value is not None
+                cue.translation = value or ""
+        if self.stopped:
+            return committed
+        until = max([committed] + [c.end for c in cues if not c.provisional])
+        self.timeline.add(cues, committed, until)
+        for cue in reversed(cues):
+            if not cue.provisional:
+                self._prompt = cue.text[-160:]
+                break
+        return until
+
+    def _recognize(self, model, audio, start):
+        # Reuse the recognition encoder for a periodic language check, including after seeks.
+        if self.clock.jumps != self._last_jump:
+            self._last_jump = self.clock.jumps
+            self._prompt = ""
+            self._last_detection = None
+            self.language = self._fixed_language
+        check = not self._fixed_language and (self._last_detection is None or abs(start - self._last_detection) >= 30)
+        segments, info = model.transcribe(
+            audio, language=None if check else self.language, beam_size=1 if self._urgent or self._opening_pass else 2,
+            temperature=0.0, vad_filter=True, vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
+            condition_on_previous_text=False, initial_prompt=None if check else self._prompt or None, word_timestamps=True,
+            no_speech_threshold=0.6, log_prob_threshold=-1.0, compression_ratio_threshold=2.4)
+        if check:
+            detected = getattr(info, "language", None)
+            probability = getattr(info, "language_probability", 0.0)
+            if isinstance(detected, str) and isinstance(probability, (int, float)) and probability >= 0.7:
+                self.language = detected
+                self._last_detection = start
+            else:
+                self.language = None
+        return segments
+
     def _prepare_audio(self, model, audio, begin: float, start: float, end: float, final: bool) -> float:
         if len(audio) < 16000 * 0.5:
             self.timeline.add([], start, end)  # decoded and (nearly) silent: really nothing said here
@@ -660,13 +782,7 @@ class FilmTranscriber:
         peak = float(np.max(np.abs(audio)))
         if 0.0 < peak < 0.1:
             audio = (audio * min(16.0, 0.1 / peak)).astype(np.float32)
-        # 0.4.3w: the film's language comes from the transcription pass itself (Whisper's detection reuses that
-        # pass's encoder output) — a separate detect_language() was one more full pass exactly while the video waits
-        # for its first phrase. It is kept only when Whisper is sure (≥ 0.7); a music intro no longer locks a wrong
-        # language for the whole film — the next piece detects again.
-        language = self.language
-        from luxai.live_captions import lone_filler, trustworthy
-        from luxai.voice_rules import is_hallucinated_outro, is_repetitive_transcript
+        from luxai.live_captions import lone_filler
 
         jumps = self.clock.jumps
 
@@ -679,34 +795,21 @@ class FilmTranscriber:
             position = self.clock.position()
             return not start - 1.0 <= position <= begin + len(audio) / 16000
         pass_id = next(_PASS_IDS)
-        segments, info = model.transcribe(
-            audio, language=language, beam_size=1 if self._urgent else 2, temperature=0.0, vad_filter=True,
-            vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
-            condition_on_previous_text=False, initial_prompt=self._prompt or None, word_timestamps=True,
-            no_speech_threshold=0.6, log_prob_threshold=-1.0, compression_ratio_threshold=2.4)
-        if not self.language:
-            detected = getattr(info, "language", None)
-            probability = getattr(info, "language_probability", 0.0)
-            if isinstance(detected, str) and isinstance(probability, (int, float)) and probability >= 0.7:
-                self.language = detected
+        segments = self._recognize(model, audio, start)
+        pending = []
+        first_line = True
         reached = begin + len(audio) / 16000
         next_start = reached
         committed = max(start, begin)
-        for segment in segments:
-            if left_behind():
-                next_start = committed  # only what was really prepared counts as prepared
-                break
-            text = segment.text.strip()
-            if not text or not trustworthy(segment) or lone_filler(text) \
-                    or is_hallucinated_outro(text) or is_repetitive_transcript(text):
+        for text, words, first, last in _word_phrases(segments):
+            if self.stopped or left_behind():
+                return committed
+            if not text or lone_filler(text):
                 continue
-            words = getattr(segment, "words", None) or []
-            # Word times are exact; a segment's own start can be up to a second early.
-            first = float(words[0].start) if words else float(segment.start)
-            last = float(words[-1].end) if words else float(segment.end)
             stable_prefix = False
             if (self._urgent and not final and words and begin + last > reached - EDGE_SECONDS
-                    and not text.endswith((".", "!", "?", "…"))):
+                    and (first < 0.75 or last - first >= 6.0)
+                    and not text.endswith((".", "!", "?", "…", "。", "！", "？", "؟", "।"))):
                 stable = [word for word in words if begin + word.end <= reached - EDGE_SECONDS]
                 if len(stable) >= 3:
                     words = stable
@@ -724,22 +827,18 @@ class FilmTranscriber:
                 next_start = min(next_start, max(begin + 0.5, cue.start - 0.2))
                 # A fragment with no sentence ending is retried with more audio instead of
                 # showing a translation of half a sentence.
-                if not cue.text.endswith((".", "!", "?", "…")):
+                if not cue.text.endswith((".", "!", "?", "…", "。", "！", "？", "؟", "।")):
                     continue
-            if self.translate is not None:
-                cue.translation_ready = False
-                try:
-                    translation = self.translate(cue.text, language or "")
-                    cue.translation_ready = translation is not None
-                    cue.translation = translation or ""
-                except Exception:
-                    pass
-            end = committed if cue.provisional else max(committed, cue.end)
-            self.timeline.add([cue], committed, end)
-            committed = end
-            if not cue.provisional:
-                self._prompt = cue.text[-160:]
-        if not self._stop.is_set():
+            pending.append(cue)
+            if first_line or len(pending) >= 4 or not callable(getattr(self.translate, "many", None)):
+                committed = self._publish(pending, committed, self.language)
+                first_line = False
+                pending = []
+        if self.stopped or left_behind():
+            return committed
+        if pending:
+            committed = self._publish(pending, committed, self.language)
+        if not self.stopped:
             self.timeline.add([], committed, next_start)
         return next_start
 
@@ -887,6 +986,8 @@ class BufferedFilmTranscriber(FilmTranscriber):
         retrying_edge = False
         while not self._stop.is_set():
             position = self.clock.position()
+            if position >= available_end:
+                return  # a delayed snapshot or a jump past this window
             near_playhead = position - 0.8
             if not self.clock.paused and not self.timeline.is_covered(position):
                 # Prepare speech the listener can still hear. Starting behind a moving
@@ -900,23 +1001,20 @@ class BufferedFilmTranscriber(FilmTranscriber):
                 return
             realtime_lead = (start - position) / max(0.1, self.clock.rate)
             catching_up = realtime_lead < self.precise_budget
-            self._urgent = catching_up
-            provider = (self.fast_model_provider if catching_up else None) or self.model_provider
             began = time.monotonic()
             if begin <= position + 0.5 and available_end >= position + 4:
                 self.priority_until = began + 10
-            if provider not in models:
-                models[provider] = provider()
             # If the short window cut a phrase, use the rest of the available audio on the retry.
             # Otherwise a long sentence can be recut every few seconds without ever being finished.
-            chunk = BROWSER_START_CHUNK if catching_up and not retrying_edge else CHUNK_SECONDS
+            chunk = self._opening_window(BROWSER_START_CHUNK) if catching_up and not retrying_edge else CHUNK_SECONDS
+            model = self._select_model(models, catching_up, position, start)
             end = min(cap, start + chunk)
             first = max(0, round((start - begin) * 16000))
             last = min(len(audio), round((end - begin) * 16000))
             final = bool(self.video_duration and end >= self.video_duration - 0.25)
-            following = self._prepare_audio(models[provider], audio[first:last], begin + first / 16000,
+            following = self._prepare_audio(model, audio[first:last], begin + first / 16000,
                                             start, end, final)
-            if not catching_up and provider is not self.fast_model_provider:
+            if not catching_up and self.model_provider is not self.fast_model_provider:
                 elapsed = time.monotonic() - began
                 self.precise_budget = max(BROWSER_PRECISE_LEAD, self.precise_budget * 0.9, elapsed * 1.5)
             self.ready.set()
@@ -924,6 +1022,62 @@ class BufferedFilmTranscriber(FilmTranscriber):
                 return
             retrying_edge = following < end - 0.05
             start = following
+
+
+class TrackTranscriber(BufferedFilmTranscriber):
+    """Use already loaded, timed HTML subtitles. No download or second speech recognition."""
+
+    def _work(self):
+        while not self.stopped:
+            self._packet_ready.wait()
+            with self._packet_lock:
+                packet, self._packet = self._packet, None
+                self._packet_ready.clear()
+            if self.stopped:
+                return
+            if packet:
+                self._prepare_track(*packet)
+
+    def _prepare_track(self, language, lines):
+        position = self.clock.position()
+        self.audio_range = (position, lines[-1][1])
+        self.waiting_for_audio = False
+        jumps = self.clock.jumps
+        committed = self.timeline.covered_until(position)
+        remaining = [Cue(start, end, text) for start, end, text in lines if end > committed + 0.01]
+        while remaining and not self.stopped and jumps == self.clock.jumps:
+            batch = 1 if committed <= position else 4
+            committed = self._publish(remaining[:batch], committed, language)
+            remaining = remaining[batch:]
+            self.ready.set()
+        self.waiting_for_audio = True
+
+
+def _parse_track(report, track):
+    """Validate an untrusted rolling snapshot. Only plain text reaches the escaped caption bar."""
+    if (not isinstance(track, dict) or not report["visible"] or not report["active"]
+            or not report["page"] or not report["duration"]):
+        return None
+    cues = track.get("cues")
+    if not isinstance(cues, list) or not 1 <= len(cues) <= 40:
+        return None
+    from luxai.translation_languages import source_code
+    language = source_code(track.get("language"))
+    position = report["time"]
+    lines = []
+    for row in cues:
+        if not isinstance(row, list) or len(row) != 3:
+            return None
+        start, end, text = row
+        if (type(start) not in (float, int) or type(end) not in (float, int)
+                or not max(0, position - 30) <= start < end <= min(position + 90, report["duration"] + 1)
+                or end - start > 30 or end <= position or (lines and start < lines[-1][0])
+                or not isinstance(text, str) or not 0 < len(text) <= 400 or not text.strip()):
+            return None
+        lines.append((start, end, " ".join(text.split())))
+    if lines[0][0] > position + 12:
+        return None
+    return language, lines
 
 
 # -- the local bridge for the browser extension --------------------------------------------------------
@@ -961,6 +1115,8 @@ def parse_report(raw: bytes, *, with_audio: bool = False) -> dict | None:
         }
     except (TypeError, ValueError, OverflowError):
         return None
+    if not 0.1 <= report["rate"] <= 4.0:
+        report["rate"] = 1.0
     if not (0.0 <= report["time"] < 10 ** 6) or report["duration"] != report["duration"] \
             or not (0.0 <= report["duration"] < 10 ** 7):
         return None
@@ -979,6 +1135,9 @@ def parse_report(raw: bytes, *, with_audio: bool = False) -> dict | None:
         if safe_media_url(url):
             entries.append({"url": url, "type": kind})
     report["media"] = entries
+    track = _parse_track(report, data.get("track"))
+    if track:
+        report["track"] = track
     if with_audio:
         packet = data.get("buffer")
         if (not safe_media_url(report["page"]) or not report["active"] or not report["visible"]
@@ -1144,8 +1303,11 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True  # player closed while the reply was in flight
 
     def do_OPTIONS(self):  # noqa: N802 - the browser's CORS preflight
         origin = self._allowed_origin()
@@ -1180,7 +1342,7 @@ class _Handler(BaseHTTPRequestHandler):
         wait = getattr(self.server, "wait_mode", "start")
         if self.server.on_preroll is not None and wait != "off":
             answer["preroll"] = True
-            answer["hold_ms"] = OPENING_HOLD_MS
+            answer["hold_ms"] = PRECISE_HOLD_MS if wait == "always" and self.server.precise_start else OPENING_HOLD_MS
             answer["seek_ms"] = SEEK_HOLD_MS
             answer["underrun_ms"] = UNDERRUN_HOLD_MS
         if self.path == "/v1/want":
@@ -1264,9 +1426,20 @@ class BridgeServer:
         self.token = token  # without a pairing token every request is refused
         self.on_preroll = on_preroll
         self.on_underrun = on_underrun
+        self._precise_start = False
         self._want = False   # Jarvis shows captions and wants the player's state (audit 4 #14)
         self._wait_mode = "start"  # «Wait for captions»: start / off / always
         self._server = None
+
+    @property
+    def precise_start(self) -> bool:
+        return self._precise_start
+
+    @precise_start.setter
+    def precise_start(self, active):
+        self._precise_start = bool(active)
+        if self._server is not None:
+            self._server.precise_start = self._precise_start
 
     @property
     def wait_mode(self) -> str:
@@ -1303,6 +1476,7 @@ class BridgeServer:
         self._server.assembly = BufferAssembly()
         self._server.want = self._want
         self._server.wait_mode = self._wait_mode
+        self._server.precise_start = self._precise_start
         # A short poll: stop() frees the port within ~0.1 s (audit 5 #3; the runtime also retries).
         threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.1},
                          name="JarvisBrowserBridge", daemon=True).start()

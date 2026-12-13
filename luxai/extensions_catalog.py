@@ -299,15 +299,15 @@ PLUGINS: tuple[Plugin, ...] = (
                           ("180", L("3 минуты", "3 minutes", "3 minute")),
                           ("60", L("1 минута", "1 minute", "1 minut")))),
          Setting("film_wait", "choice", L("Ждать субтитры", "Wait for captions", "Așteaptă subtitrările"), "start",
-                 hint=L("Расширение может ненадолго поставить видео на паузу, пока готовятся первые строки (до 10 с), "
-                        "и после перемотки на 10 с и больше — пока не готова первая фраза (обычно 3–4 с, до 8 с). "
-                        "«Также во время фильма»: короткие паузы до 8 с, если субтитры отстают.",
-                        "The extension may briefly pause the video while the first lines are prepared (up to 10 s), "
-                        "and after a jump of 10 s or more until the first phrase there is ready (usually 3–4 s, up to 8 s). "
-                        "«Also during the film»: short holds of up to 8 s when the captions fall behind.",
-                        "Extensia poate pune scurt video pe pauză cât se pregătesc primele rânduri (până la 10 s) "
-                        "și după o derulare de 10 s sau mai mult, până e gata prima frază (de obicei 3–4 s, cel mult 8 s). "
-                        "„Și în timpul filmului”: pauze scurte de până la 8 s când subtitrările rămân în urmă."),
+                 hint=L("В начале видео ждёт до 10 с, после перемотки — до 8 с. «Также во время фильма» "
+                        "пополняет запас субтитров при необходимости. При переводе с точной моделью в этом "
+                        "режиме на подготовку первых фраз даётся до 22 с. Скажите «Переводи видео на русский».",
+                        "Playback can wait up to 10 s at the start and 8 s after a seek. Also during the film "
+                        "allows short pauses to catch up. In that mode, precise translation can take up to 22 s "
+                        "to prepare the first lines. Say “Translate the video to English”.",
+                        "Videoul poate aștepta până la 10 s la început și 8 s după derulare. „Și în timpul filmului” "
+                        "permite pauze scurte pentru sincronizare. În acest mod, traducerea cu modelul precis poate "
+                        "dura până la 22 s la pornire. Spune „Tradu videoul în română”."),
                  options=(("start", L("В начале и после перемотки", "At the start and after a seek",
                                       "La început și după derulare")),
                           ("off", L("Никогда не останавливать", "Never pause the video", "Nu opri niciodată video")),

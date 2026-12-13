@@ -28,6 +28,7 @@ def _strip_name(text: str, prefix: str) -> str:
 
 
 def detectors():
+    from luxai.chat_translate import caption_request
     from luxai.quick_actions import parse as quick_action
     from luxai.steam_games import local_game_request
     from luxai.task_intents import direct_app_request, system_volume_request
@@ -36,7 +37,7 @@ def detectors():
     from luxai.websites import website_plan
     from luxai.task_intents import screenshot_request
     from luxai.weather_service import is_weather_question
-    return (quick_action, system_volume_request, local_game_request, website_plan, direct_app_request, parse_request,
+    return (caption_request, quick_action, system_volume_request, local_game_request, website_plan, direct_app_request, parse_request,
             wants_discord_mic_mute, screenshot_request, is_weather_question)
 
 

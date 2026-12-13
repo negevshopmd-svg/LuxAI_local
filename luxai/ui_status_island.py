@@ -485,16 +485,25 @@ class IslandWindow(QWidget):
     def _second_rect(self) -> QRectF:
         if self.second is None or self.expanded or self._rect.isEmpty() or self.main is None:
             return QRectF()
-        side = self._rect.height()
+        # A collapsing card is still much taller than the compact activity bubble.
+        side = min(self._rect.height(), self.s(COMPACT_H))
         return QRectF(self._rect.right() + self.s(7), self._rect.top(), side, side)
 
     def paintEvent(self, event):
+        with QPainter(self) as painter:
+            self._paint_frame(painter)
+
+    def _paint_frame(self, painter: QPainter):
+        # A translucent top-level widget can receive last frame's alpha buffer on Windows.
+        # Replace it even for a fully collapsed frame, before drawing any glow or thumbnails.
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        painter.fillRect(self.rect(), Qt.GlobalColor.transparent)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        self._buttons = []
         if self._rect.width() < 2 or self._rect.height() < 2:
             return
-        painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        self._buttons = []
         rect = QRectF(self._rect)
         self._paint_body(painter, rect, self.main)
         second = self._second_rect()
@@ -535,8 +544,12 @@ class IslandWindow(QWidget):
     # compact: [icon] title ........ [indicator]
     def _paint_compact(self, painter: QPainter, rect: QRectF, activity: Activity):
         pad = self.s(6)
-        side = rect.height() - 2 * pad
-        icon_rect = QRectF(rect.left() + pad + self.s(2), rect.top() + pad, side, side)
+        # As the card collapses, keep the content within the old header.
+        if rect.height() > self.s(COMPACT_H):
+            rect = QRectF(rect)
+            rect.setHeight(min(rect.height(), self.s(74)))
+        side = min(self.s(46), rect.height() - 2 * pad)
+        icon_rect = QRectF(rect.left() + pad + self.s(2), rect.center().y() - side / 2, side, side)
         self._paint_icon(painter, icon_rect, activity)
         right = rect.right() - self.s(12)
         width = self._paint_indicator(painter, QRectF(right - self.s(58), rect.top(), self.s(58), rect.height()), activity)

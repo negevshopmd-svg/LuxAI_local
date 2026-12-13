@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 ALLOWED_LOCATIONS = ("desktop", "documents", "downloads")
-ALLOWED_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".log"}
+ALLOWED_EXTENSIONS = {".txt", ".md", ".csv", ".json", ".log", ".html", ".htm"}
 DEFAULT_FILE = "Новый файл.txt"
 DEFAULT_FOLDER = "Новая папка"
 
@@ -46,10 +46,36 @@ def split_file_location(text: str) -> tuple[str, str]:
     return text[:match.start()].rstrip(), match.lastgroup
 
 
+def _windows_folder(location: str) -> Path | None:
+    """Follow the Windows shell's Desktop, Documents and Downloads redirects."""
+    import ctypes
+    import uuid
+
+    ids = {"desktop": "B4BFCC3A-DB2C-424C-B029-7FE99A87C641",
+           "documents": "FDD39AD0-238F-46AF-ADB4-6C85480369C7",
+           "downloads": "374DE290-123F-4565-9164-39C4925E467B"}
+    folder = (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(ids[location]).bytes_le)
+    pointer = ctypes.c_wchar_p()
+    try:
+        code = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(pointer))
+        if code == 0 and pointer.value:
+            return Path(pointer.value)
+    except (OSError, AttributeError):
+        pass
+    finally:
+        if pointer:
+            ctypes.windll.ole32.CoTaskMemFree(pointer)
+    return None
+
+
 def user_folder(location="desktop", home: Path | None = None) -> Path:
     location = str(location or "").lower()
     if location not in ALLOWED_LOCATIONS:
         raise ValueError("Unsupported folder")
+    if home is None and os.name == "nt":
+        known = _windows_folder(location)
+        if known is not None:
+            return known
     home = Path(home) if home is not None else Path.home()
     local_name = {"desktop": "Desktop", "documents": "Documents", "downloads": "Downloads"}[location]
     primary = home / local_name
@@ -68,6 +94,7 @@ def safe_name(name: str, is_folder=False) -> str:
     # Whisper can transcribe the spoken TXT extension in Cyrillic.
     # These are explicit transcription variants, not arbitrary extensions.
     if not is_folder:
+        value = re.sub(r"(?i)\.(?:хтмл|хтмель|аштимел|эйчтиэмэл)$", ".html", value)
         value = re.sub(r"(?i)\.(?:текст|тексте|тхт|тиэксти)$", ".txt", value)
     if not value:
         value = DEFAULT_FOLDER if is_folder else DEFAULT_FILE
@@ -85,7 +112,7 @@ def safe_name(name: str, is_folder=False) -> str:
     ):
         raise ValueError("Unsafe filename")
     if not is_folder and Path(value).suffix.casefold() not in ALLOWED_EXTENSIONS:
-        raise ValueError("Only .txt, .md, .csv, .json and .log files are supported")
+        raise ValueError("Only .txt, .md, .csv, .json, .log, .html and .htm files are supported")
     return value
 
 
@@ -120,8 +147,14 @@ def create_user_item(action: str, name: str = "", location="desktop", content=""
         content = str(content or "")
         if len(content) > 4096:
             raise ValueError("Text is too long")
-        with target.open("x", encoding="utf-8") as output:
-            output.write(content)
+        data = content.encode("utf-8")
+        with target.open("xb") as output:
+            output.write(data)
+        if target.is_symlink() or not target.is_file():
+            raise OSError("File creation could not be verified")
+        with target.open("rb") as check:
+            if check.read(len(data) + 1) != data:
+                raise OSError("File content could not be verified")
     return target
 
 
@@ -133,8 +166,83 @@ def list_user_items(location="desktop", home=None) -> list[str]:
     return [entry.name + ("/" if entry.is_dir() else "") for entry in entries[:25]]
 
 
+_FORMAT = (r"html|htm|хтмл|хтмель|аштимел|эйчтиэмэл|эйч ти эм эл|h t m l|"
+           r"txt|тхт|текстовый|text|md|markdown|json|csv|log")
+_CREATE = re.compile(
+    r"(?:(?:пожалуйста|please|te rog|poți să|poti sa|can you|можешь)[, ]+)*"
+    r"(?:создай|создать|сделай|создайте|создавай|create|make|creeaz[ăa]|creezi|f[ăa])\s+"
+    r"(?:(?:мне|новый|новую|новое|an?|new|un|o|nou|nouă|noua)\s+)*"
+    rf"(?:(?P<format>{_FORMAT})[\s-]+)?"
+    r"(?P<item>файл(?:ик)?|file|fi[șs]ier|папк[уа]|директорию|folder|dosar)\b"
+    r"(?:\s+(?P<tail>.+))?", re.I)
+_NAME_LEAD = re.compile(r"^(?:с именем|под именем|с названием|по имени|назови его|named|called|"
+                        r"cu numele|numit|denumit)\s+", re.I)
+_LITERAL = re.compile(r"\s+(?:с текстом|с содержимым|cu textul|with (?:the )?text|containing)\s*:?\s+", re.I)
+
+
+def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
+    """Match one complete local request. Leave compound tasks and descriptions to the planner."""
+    from luxai.fast_intents import strip_wake_name
+    command = strip_wake_name(text, prefix, strip_trailing=False)
+    command = re.sub(r"(?i)^(создай|создать|сделай|создайте|создавай|create|make|creeaz[ăa])\s+"
+                     r"(на рабочем столе|на десктопе|on (?:the )?desktop|pe desktop)\s+",
+                     r"\1 ", command)
+    body, place = split_file_location(command)
+    parts = _LITERAL.split(body, maxsplit=1)
+    if len(parts) == 2 and place == "desktop":
+        parts[0], place = split_file_location(parts[0])
+    match = _CREATE.fullmatch(parts[0].strip(" .!?"))
+    if not match:
+        return None
+    folder = match["item"].casefold() in ("папку", "папка", "директорию", "folder", "dosar")
+    tail = (match["tail"] or "").strip()
+    fmt = match["format"] or ""
+    if not fmt and not folder:
+        after = re.fullmatch(rf"(?P<format>{_FORMAT})(?:\s+(?P<name>.+))?", tail, re.I)
+        if after:
+            fmt, tail = after["format"], after["name"] or ""
+    if folder and (fmt or len(parts) > 1):
+        return None
+    named = bool(_NAME_LEAD.match(tail))
+    tail = _NAME_LEAD.sub("", tail)
+    quoted = len(tail) > 1 and (tail[0], tail[-1]) in (('"', '"'), ("«", "»"), ("“", "”"), ("'", "'"))
+    if not quoted and tail and (re.search(r"\b(?:и|затем|потом|для|чтобы|and|then|for|with|și|si|apoi|pentru|cu|"
+                                          r"на|в|on|in|pe|în|с|из|from|de)\b|[;\r\n]", tail, re.I)
+                                 or (len(tail.split()) > 1 and "." not in tail and not named and (fmt or len(tail.split()) > 4))):
+        return None
+    name = tail.strip(" '\"«»“”")
+    ext = ""
+    if not folder:
+        fmt = fmt.casefold()
+        ext = {"markdown": "md", "text": "txt", "текстовый": "txt", "тхт": "txt"}.get(fmt, fmt)
+        if ext and ext not in ("md", "txt", "log", "csv", "json", "htm"):
+            ext = "html"
+        if not name:
+            name = "index" if ext in ("htm", "html") else Path(DEFAULT_FILE).stem
+        if ext and "." not in name:
+            name += "." + ext
+    try:
+        name = safe_name(name, is_folder=folder)
+    except ValueError:
+        return None
+    if not folder and ext and Path(name).suffix.casefold() != "." + ext:
+        return None
+    content = parts[1].strip().strip('"«»“”') if len(parts) == 2 else ""
+    if not folder and Path(name).suffix.casefold() in (".html", ".htm"):
+        import html
+        content = ('<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n'
+                   '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+                   f'  <title>{html.escape(Path(name).stem)}</title>\n</head>\n'
+                   f'<body>\n  {html.escape(content)}\n</body>\n</html>\n')
+    return {"action": "create_folder" if folder else "create_file", "target": name,
+            "location": place, "content": content}
+
+
 def parse_file_intent(text: str) -> dict | None:
-    """Recognize short Russian filesystem requests without loading a model."""
+    """Recognize short filesystem requests without loading a model."""
+    create = parse_create_request(text)
+    if create:
+        return create
     text, place = split_file_location(str(text or "").strip())
     lowered = text.casefold()
 
@@ -199,33 +307,8 @@ def parse_file_intent(text: str) -> dict | None:
 
     if re.search(r"(?:что|какие)\s+(?:есть\s+)?(?:файлы|файлов|папки)\b|(?:покажи|список)\s+(?:мне\s+)?(?:файлы|файлов|папки)", lowered):
         return {"action": "list_files", "target": "", "location": place, "content": ""}
-    if not re.search(r"\b(?:создай|создать|сделай|создавай|create|creează|creeaza)\b", lowered):
-        return None
-    matched = re.search(r"\b(?:файл|файлик|file|fișier|fisier|папку|папка|folder|директорию)\b", lowered)
-    if matched is None:
-        return None
-    kind = "create_folder" if matched.group(0) in ("папку", "папка", "folder", "директорию") else "create_file"
-    tail = text[matched.end():].strip().strip(" .,!?:;")
-    # A missing name with only a placement clause uses a harmless default.
-    tail = re.sub(
-        r"^(?:на\s+рабоч(?:ем|ий)\s+стол(?:е|а)|в\s+(?:папке\s+)?(?:документах|загрузках)|on\s+(?:the\s+)?desktop)\s*$",
-        "", tail, flags=re.IGNORECASE,
-    )
-    # Remove common placement suffix. A name can contain spaces, e.g. Мой отчёт.
-    tail = re.split(
-        r"\s+(?:на\s+рабоч(?:ем|ий)\s+стол(?:е|а)|в\s+(?:папке\s+)?(?:документ[а-я]*|загрузк[а-я]*)|on\s+(?:the\s+)?desktop)\b",
-        tail, maxsplit=1, flags=re.IGNORECASE,
-    )[0].strip()
-    # Do not fabricate a file name from instructions containing a freeform path.
-    tail = re.sub(r"^(?:с\s+именем|под\s+именем|с\s+названием|по\s+имени)\s+", "", tail, flags=re.IGNORECASE)
-    tail = tail.strip(" '\"«».,!?")
-    if not tail or tail in ("на", "в"):
-        tail = DEFAULT_FOLDER if kind == "create_folder" else DEFAULT_FILE
-    try:
-        name = safe_name(tail, is_folder=kind == "create_folder")
-    except ValueError:
-        return None
-    return {"action": kind, "target": name, "location": place, "content": ""}
+    # Do not reinterpret an unmatched question, negation or multi-step task as a filename.
+    return None
 
 
 def resolve_user_item(name: str, location="desktop", home=None) -> Path:

@@ -3,7 +3,7 @@
 The only translator of Jarvis (0.4.2j): ≈0.3-0.8 s per sentence on the CPU,
 nothing leaves the PC. The model folder lives in ``models/`` next to the app
 (kept by Update.bat) and is downloaded once, in the background, on first use.
-Ten languages both ways (ru uk en ro de fr es it pt pl); captions and reading translate into ru/en/ro.
+All source tags in the pinned tokenizer, ten chat targets and ru/en/ro for captions and reading.
 
 Model: facebook/nllb-200-distilled-600M (CC-BY-NC 4.0, non-commercial use),
 converted by JustFrederik/nllb-200-distilled-600M-ct2-int8.
@@ -13,7 +13,11 @@ from __future__ import annotations
 import os
 import re
 import threading
+from collections import OrderedDict
+from functools import cached_property
 from pathlib import Path
+
+from .translation_languages import CODES, detect, source_code
 
 from .local_models import MODELS_DIR
 
@@ -30,9 +34,7 @@ SHA256 = {  # SHA-256 of every file of that commit (LFS objects and the small fi
     "shared_vocabulary.txt": "a132a83330f45514c2476eb81d1d69b3c41762264d16ce0a7ea982e5d6c728e5",
     "special_tokens_map.json": "992bd4ed610d644d6823081937bcc91bb8878dd556cea4ae5327f2480361330e",
 }
-CODES = {"en": "eng_Latn", "ro": "ron_Latn", "ru": "rus_Cyrl", "uk": "ukr_Cyrl", "de": "deu_Latn",
-         "fr": "fra_Latn", "es": "spa_Latn", "it": "ita_Latn", "pt": "por_Latn", "pl": "pol_Latn"}
-TARGETS = tuple(CODES)  # captions / reading use ru/en/ro; the chat may ask for any of these
+TARGETS = ("en", "ro", "ru", "uk", "de", "fr", "es", "it", "pt", "pl")
 _WORDS = {
     "en": set("""the a an and or of to in on for with is are was were be been it this that you your we our they
 their he she his her i my me not no yes but if then than as at by from have has had do does did will would can
@@ -40,7 +42,7 @@ could should about there what which who when where how all so too very just also
 don't it's i'm we're you're going get got""".split()),
     "ro": set("""și si sau de la în in pe cu din pentru este sunt era au a fost fi nu da dar dacă daca că ca care ce
 cum când cand unde mai foarte doar acest această aceasta acesta aceste lui ei el ea noi voi ele lor meu mea tău tau
-său un o unei unui al ale prin după dupa până pana fără fara despre mâine azi vom merge uita""".split()),
+său un o unei unui al ale prin după dupa până pana fără fara despre mâine azi vom merge uita am timp ziua avem acum e tu""".split()),
     "de": set("""der die das und ist nicht ich du wir sie ein eine einen mit auf für von zu den dem des auch sich es
 wird werden morgen deshalb wir fahren deine dein mein nur noch schon aber oder wenn dass bin bist sind war""".split()),
     "fr": set("""le la les et est une un des pas je tu nous vous il elle que qui dans pour avec sur ce ne n' c'est
@@ -82,10 +84,20 @@ _SHORT_LOOKUP.update({"thank you": "thanks", "la revedere": "bye", "au revoir": 
                       "tudo bem": "ok", "до свидания": "bye"})
 
 
-def _short_answer(piece: str, target: str) -> str | None:
+# A short homograph in another language can be an entirely different word.
+_SHORT_SOURCES = {
+    "так": ("uk",), "да": ("ru", "bg"), "da": ("ro",), "ja": ("de", "nl", "sv", "no", "da"),
+    "nu": ("ro",), "no": ("en", "es", "it"), "non": ("fr",), "pa": ("ro",),
+    "gut": ("de",), "tak": ("pl",), "oi": ("pt",), "hi": ("en",), "добре": ("uk", "bg"),
+}
+
+
+def _short_answer(piece: str, target: str, source: str = "") -> str | None:
     """A known one-word phrase («Да.», «Thanks!») in the target language, or None."""
     match = re.fullmatch(r"\s*[-–—]?\s*(.*?)\s*([.!?…]*)\s*", piece)
     core = (match.group(1) if match else piece).casefold().strip(" ,")
+    if source and core in _SHORT_SOURCES and source not in _SHORT_SOURCES[core]:
+        return None
     meaning = _SHORT_LOOKUP.get(core)
     if meaning is None or target not in ("en", "ro", "ru"):
         return None
@@ -110,27 +122,62 @@ def installed(directory: Path | None = None) -> bool:
 
 
 def supports(source: str, target: str) -> bool:
-    return source in CODES and target in TARGETS and source != target
+    source = source_code(source)
+    return bool(source) and target in TARGETS and CODES[source] != CODES[target]
 
 
 def source_language(text: str) -> str:
     """The language code of ``text`` for the model, or "" when it cannot be told."""
-    value = str(text or "")
+    value = str(text or "")[:4096]
+    lowered = value.casefold()
+    short = lowered.strip(" .!?…,-–—")
+    if short in ("da", "nu", "pa", "buna", "bine", "mersi", "multumesc", "mulțumesc", "salut"):
+        return "ro"
+    if short in ("да", "нет", "ага", "спасибо"):
+        return "ru"
+    if short in ("ні", "дякую", "привіт"):
+        return "uk"
+    if short in ("hi", "no", "yes", "hello", "bye"):
+        return "en"
+    if re.search(r"[ぁ-ヿ]", value):
+        return "ja"
+    if re.search(r"[가-힣]", value):
+        return "ko"
+    if re.search(r"[一-鿿]", value):
+        return "zh-Hant" if detect(value) == "zh-Hant" else "zh"
     letters = re.findall(r"[^\W\d_]", value)
     if len(letters) < 3:
         return ""
+    guess = detect(value)
     cyrillic = sum(1 for char in letters if "\u0400" <= char <= "\u04ff")
     if cyrillic / len(letters) > 0.3:
         ukrainian = len(re.findall(r"[іїєґ]", value.casefold()))
         russian = len(re.findall(r"[ыэъё]", value.casefold()))
+        if re.search(r"\b(?:какво|каква|благодаря|къде|това|също|добър)\b", lowered):
+            return "bg"
+        if re.search(r"\b(?:що|дякую|дуже|якщо|будь ласка)\b", lowered):
+            return "uk"
+        if guess in ("ru", "uk") or (guess and (len(letters) >= 15 or re.search(r"[ўқғңҳәјљњћџѓќѕ]", lowered))):
+            return guess
         return "uk" if ukrainian > russian else "ru"
-    lowered = value.casefold()
     words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", lowered)
     scores = {code: sum(1 for word in words if word in vocabulary) for code, vocabulary in _WORDS.items()}
     for code, marks in _LETTERS.items():
         scores[code] += 2 * sum(lowered.count(mark) for mark in marks)
     best = max(scores, key=scores.get)
-    return best if scores[best] > 0 else "en"
+    if guess == "en" and scores["en"] == 0 and scores[best] >= 2 and len(letters) <= 40:
+        return best  # a shared word like "train" can dominate a short French sentence
+    if guess and (len(letters) >= 14 or scores[best] < 2 or scores.get(guess, 0) >= scores[best]):
+        return guess
+    if scores[best]:
+        return best
+    if re.search(r"[a-z]", lowered):
+        return "en"
+    for code, pattern in (("ar", "[ء-ي]"), ("he", "[א-ת]"), ("el", "[Α-ω]"), ("hi", "[ऀ-ॿ]"),
+                          ("th", "[ก-๛]"), ("bn", "[ঀ-৿]"), ("ka", "[ა-ჰ]"), ("hy", "[Ա-ֆ]")):
+        if re.search(pattern, value):
+            return code
+    return ""
 
 
 def _pieces(text: str) -> list[str]:
@@ -138,30 +185,16 @@ def _pieces(text: str) -> list[str]:
     value = " ".join(str(text or "").split())
     if not value:
         return []
-    sentences = re.split(r"(?<=[.!?…])\s+", value)
-    pieces, current = [], ""
+    sentences = re.split(r"(?<=[.!?…؟।])\s+|(?<=[。！？])\s*", value)
+    pieces = []
     for sentence in sentences:
-        if len(sentence) <= MAX_PIECE:
-            if current:
-                pieces.append(current)
-                current = ""
-            pieces.append(sentence)
-            continue
         while len(sentence) > MAX_PIECE:
-            cut = sentence.rfind(" ", 0, MAX_PIECE)
+            cut = sentence.rfind(" ", 0, MAX_PIECE + 1)
             cut = cut if cut > 0 else MAX_PIECE
-            if current:
-                pieces.append(current)
-                current = ""
             pieces.append(sentence[:cut])
             sentence = sentence[cut:].strip()
-        if current and len(current) + 1 + len(sentence) > MAX_PIECE:
-            pieces.append(current)
-            current = sentence
-        else:
-            current = f"{current} {sentence}".strip()
-    if current:
-        pieces.append(current)
+        if sentence:
+            pieces.append(sentence)
     return pieces
 
 
@@ -176,6 +209,11 @@ class OfflineTranslator:
                                                  inter_threads=1, intra_threads=threads)
         self._run = threading.Lock()
 
+    @cached_property
+    def _cache(self):
+        # Allocate only when actually running a translation, under the model lock.
+        return OrderedDict()
+
     def _tokens(self, text: str, source: str) -> list[str]:
         # NLLB source = <lang> tokens </s>; the tokenizer adds </s> but its language token
         # is fixed at build time, so the right one is set here.
@@ -183,30 +221,57 @@ class OfflineTranslator:
         return [CODES[source]] + tokens + ["</s>"]
 
     def translate(self, text: str, source: str, target: str) -> str:
+        return self.translate_many([text], source, target)[0]
+
+    def translate_many(self, texts: list[str], source: str, target: str) -> list[str]:
+        """Translate independent lines together, keeping a result for every timestamp."""
+        source = source_code(source)
         if not supports(source, target):
-            return ""
-        pieces = _pieces(text)
-        if not pieces:
-            return ""
-        out = [_short_answer(piece, target) for piece in pieces]
-        todo = [index for index, done in enumerate(out) if done is None]
-        if todo:
-            batch = [self._tokens(pieces[index], source) for index in todo]
-            # A translation is rarely 3× longer than its source: a cap stops invented continuations.
-            longest = max(len(tokens) for tokens in batch)
+            return [""] * len(texts)
+        lines = [_pieces(text) for text in texts]
+        values = {}
+        for line in lines:
+            for piece in line:
+                if piece not in values:
+                    values[piece] = _short_answer(piece, target, source) if any(c.isalpha() for c in piece) else piece
+        todo = [piece for piece, value in values.items() if value is None]
+        for i in range(0, len(todo), 6):
+            # Yield the model lock between batches so long reads don't starve captions.
             with self._run:
-                results = self.translator.translate_batch(
-                    batch, target_prefix=[[CODES[target]]] * len(batch), beam_size=2,
-                    max_decoding_length=min(256, 3 * longest + 8), repetition_penalty=1.1, no_repeat_ngram_size=4)
-            for index, result in zip(todo, results):
-                tokens = [token for token in result.hypotheses[0] if token not in CODES.values()]
-                ids = [self.tokenizer.token_to_id(token) for token in tokens]
-                value = self.tokenizer.decode([i for i in ids if i is not None], skip_special_tokens=True).strip()
-                out[index] = re.sub(r"^[-–—]\s+", "", value)  # subtitle dialogue dash
-        joined = re.sub(r"\s+([.,!?;:…])", lambda match: match.group(1), " ".join(piece for piece in out if piece))
-        if target == "ro":  # the model writes the old cedilla letters (ş ţ)
-            joined = joined.translate(_RO_COMMA)
-        return joined
+                self._translate_batch(todo[i:i + 6], values, source, target)
+        out = []
+        for line in lines:
+            # A failed piece must not silently remove a sentence from the middle.
+            joined = " ".join(values[p] or p for p in line) if any(values[p] for p in line) else ""
+            joined = re.sub(r"\s+([.,!?;:…])", r"\1", joined)
+            out.append(joined.translate(_RO_COMMA) if target == "ro" else joined)
+        return out
+
+    def _translate_batch(self, pieces, values, source, target):
+        missing = []
+        for piece in pieces:
+            key = (source, target, piece)
+            if key in self._cache:
+                values[piece] = self._cache[key]
+                self._cache.move_to_end(key)
+            else:
+                missing.append(piece)
+        if not missing:
+            return
+        batch = [self._tokens(piece, source) for piece in missing]
+        longest = max(len(tokens) for tokens in batch)
+        results = self.translator.translate_batch(
+            batch, target_prefix=[[CODES[target]]] * len(batch), beam_size=2,
+            max_decoding_length=min(384, 3 * longest + 8), repetition_penalty=1.1, no_repeat_ngram_size=4)
+        for piece, result in zip(missing, results):
+            tokens = [token for token in result.hypotheses[0] if "_" not in token or CODES.get(token) != token]
+            ids = [self.tokenizer.token_to_id(token) for token in tokens]
+            value = self.tokenizer.decode([i for i in ids if i is not None], skip_special_tokens=True).strip()
+            value = re.sub(r"^[-–—]\s+", "", value)
+            if value:
+                values[piece] = self._cache[source, target, piece] = value
+                if len(self._cache) > 256:
+                    self._cache.popitem(last=False)
 
 
 def _signature(directory: Path | None = None) -> tuple | None:

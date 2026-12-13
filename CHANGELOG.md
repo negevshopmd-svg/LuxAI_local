@@ -1,3 +1,12 @@
+## 0.4.6k — Offline translation and synchronized browser captions (2026-12-13)
+
+- Use local language detection, Whisper codes and the pinned NLLB source tags. Translate complete sentences in small batches and reuse repeated translations in memory.
+- Jarvis Film Captions 1.14 uses the player's loaded, timed subtitles when available. It can prepare buffered speech after a direct media request fails, resynchronize after a seek and adjust the reserve for playback speed.
+- Say “Translate the video to English” to select a translation for this session. Precise translation with recovery pauses can wait up to 22 seconds at startup. The option to disable pauses is respected.
+- Reload the extension or restart the browser and reopen the video. Live and protected streams use available playback audio and can have a delay.
+- Clear the status island on every frame as it shrinks. Create and verify supported desktop files directly, including spoken HTML requests. Preserve existing files by choosing a new name.
+- Not tested live: third-party streaming services, DRM playback, the on-screen island in the user session or creation on the real desktop. Tested in isolated Edge, on a reused Qt frame and in temporary directories.
+
 ## 0.4.6j — Recheck cloud and local AI from Tools (2026-12-12)
 
 - Each AI status card has a compact Recheck button. The local button runs a short inference with the selected model. The cloud button checks the configured provider.

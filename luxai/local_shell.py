@@ -529,7 +529,8 @@ def execute_shell_plan(
     try:
         plan = validate_shell_plan(raw, authorization)
     except ShellValidationError as exc:
-        return ShellResult("needs_authorization" if exc.needs_authorization else "failed", str(exc), question=exc.question)
+        return ShellResult("needs_authorization" if exc.needs_authorization else "failed", str(exc),
+                           question=exc.question, details={"validation_failed": not exc.needs_authorization})
     if sys.platform != "win32":
         return ShellResult("unsupported", "Local CMD and PowerShell execution is available only on Windows")
     if not isinstance(timeout, (int, float)) or not 0 < timeout <= MAX_TIMEOUT_SECONDS:

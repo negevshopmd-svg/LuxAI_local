@@ -180,7 +180,7 @@
     // already loaded, instead of waiting for its next append (YouTube may wait a minute for that).
     if (!state.header || bytes.length > limit || state.detached) return;
     const src = sources.get(state.source);
-    if (!src || (selected && src !== selected)) return;
+    if (!src) return;
     if (state.offset !== offset || state.generation !== generation) reset(state);
     state.offset = offset;
     state.generation = generation;
@@ -189,11 +189,18 @@
     if (!chunk) return;
     chunk.parts.push(bytes.slice());
     captured.add(state);
+    if (captured.size > 4) {
+      for (const old of captured) {
+        if (old !== state && sources.get(old.source) !== selected) reset(old);
+        if (captured.size <= 4) break;
+      }
+    }
     chunk.size += bytes.length;
     state.size += bytes.length;
     while (state.size > limit && state.chunks.length) state.size -= state.chunks.shift().size;
     lastStored = state;
     if (!active) return; // kept, not sent
+    if (selected && src !== selected) return;
     pending = { state, offset };
     if (timer === null) {
       const delay = Math.max(240, minimumInterval - (performance.now() - lastPublished));
@@ -240,8 +247,9 @@
           captured.delete(state); // audit 7 #32: never the removed track
           continue;
         }
+        if (selected && sources.get(state.source) !== selected) continue;
         state.full = true;
-        pending = pending || { state, offset: state.offset };
+        pending = { state, offset: state.offset };
       }
       if (pending && timer === null) timer = setTimeout(publish, 240);
       return;
@@ -249,7 +257,8 @@
     if (message?.type !== "jarvis-buffer-control") return;
     const next = message.active === true;
     const src = typeof message.src === "string" ? message.src : "";
-    if ((!next && active) || message.reset || (selected && src && selected !== src)) {
+    const changed = selected !== src;
+    if ((!next && active) || message.reset) {
       generation += 1;
       for (const state of captured) reset(state);
       pending = null;
@@ -260,7 +269,11 @@
     const turnedOn = next && !active;
     active = next;
     selected = src;
-    if (turnedOn && lastStored && captured.has(lastStored) && attached(lastStored)) {
+    if (next && (turnedOn || changed)) {
+      lastStored = [...captured].reverse().find((state) =>
+        attached(state) && (!selected || sources.get(state.source) === selected));
+    }
+    if (next && (turnedOn || changed) && lastStored && captured.has(lastStored) && attached(lastStored)) {
       // audit 7 #31: send the audio the player loaded before captions were turned on
       lastStored.full = true;
       pending = { state: lastStored, offset: lastStored.offset };

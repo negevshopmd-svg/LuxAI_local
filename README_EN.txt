@@ -1,4 +1,8 @@
-LUXAI LOCAL (JARVIS) 0.4.6j — UPDATE 2026-12-12
+LUXAI LOCAL (JARVIS) 0.4.6k — UPDATE 2026-12-13
+
+0.4.6k — Say “Translate the video to English” for this caption session. Jarvis uses loaded subtitle tracks or prepares accessible audio before playback. The precise model can take up to 22 seconds at startup. Reload the Jarvis Film Captions extension or restart the browser, then reopen the video. Live streams and protected video depend on available playback sound.
+
+The status island clears the previous frame as it shrinks. Say “Create an HTML file on the desktop” to create and verify index.html. Existing files keep their contents.
 
 0.4.6j: In Tools, use the Recheck button on either AI card to run an extra local or cloud check.
 

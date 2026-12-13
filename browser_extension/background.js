@@ -8,7 +8,7 @@ const MEDIA_PATH = /\.(m3u8|mp4|webm|m4v|mov|mkv)$/i;
 const MEDIA_TYPES = /mpegurl|video\/(mp4|webm|x-matroska|quicktime)|audio\/(mp4|mpeg|aac|webm)/i;
 const KEEP = 20;
 const TIMEOUT = 4000;   // one request may take this long, then it is abandoned
-const WANT_EVERY = 10000; // while Jarvis does not want reports, it is asked again at most this often
+const WANT_EVERY = 2000; // while Jarvis does not want reports, it is asked again at most this often
 
 // -- pairing: the secret Jarvis wrote into this extension's folder (pairing.json) --
 let token = null;
@@ -329,9 +329,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       ended: message.ended,
       rate: message.rate,
       duration: message.duration,
-      src: liveOnly ? "" : message.src || "",
-      buffer: sender.tab.active && message.visible ? message.buffer : undefined,
-      media: own.map((item) => ({ url: item.url, type: item.type })),
+      src: liveOnly || message.protected || message.live ? "" : message.src || "",
+      track: sender.tab.active && message.visible && !message.protected && !message.live ? message.track : undefined,
+      buffer: sender.tab.active && message.visible && !message.protected && !message.live ? message.buffer : undefined,
+      media: message.protected || message.live ? [] : own.map((item) => ({ url: item.url, type: item.type })),
     });
     reply({ want: true, needSeen: !liveOnly && !seen, preroll: prerollSupported, ...holdLimits,
             underrun: !!document.underrun, openingReady: !!document.openingReady, openingPreparing: !!document.openingPreparing,

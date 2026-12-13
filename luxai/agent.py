@@ -422,13 +422,16 @@ class LocalAgent:
             path = create_user_item(
                 action, valid_name, location, content=plan.get("content", ""),
             )
-            if not path.exists():
+            if not (path.is_dir() if action == "create_folder" else path.is_file()):
                 raise OSError("Windows не подтвердил создание")
             self.last_file = {"name": path.name, "location": location}
             self.last_execution_success = True
-            return f"Проверено: создано «{path.name}» ({location})."
+            return self._say(f"Проверено: создано «{path.name}» ({location}).",
+                             f"Am creat și verificat „{path.name}” ({location}).",
+                             f"Created and verified “{path.name}” ({location}).", text)
         except (OSError, ValueError) as exc:
-            return f"Не удалось создать: {exc}"
+            return self._say(f"Не удалось создать: {exc}", f"Nu am putut crea fișierul sau dosarul. {exc}",
+                             f"Could not create the file or folder. {exc}", text)
 
     def remember(self, text, answer):
         self.history.extend([

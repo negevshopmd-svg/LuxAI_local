@@ -1,5 +1,9 @@
-LUXAI LOCAL 0.4.6j — ACTUALIZARE 2026-12-12
+LUXAI LOCAL 0.4.6k — ACTUALIZARE 2026-12-13
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6k — Spune „Tradu videoul în română” pentru sesiunea curentă de subtitrări. Jarvis folosește subtitrările încărcate de player sau pregătește sunetul disponibil înainte de redare. Modelul precis poate avea nevoie de până la 22 s la pornire. Reîncarcă extensia Jarvis Film Captions sau repornește browserul, apoi redeschide videoul. La transmisiuni live și clipuri protejate, subtitrarea depinde de sunetul disponibil în timpul redării.
+
+Insula șterge cadrul anterior când se restrânge. Spune „Creează un fișier HTML pe desktop” pentru a crea și verifica index.html. Fișierele existente rămân intacte.
 
 0.4.6j: În Instrumente, butonul Reverifică de pe fiecare card AI pornește o verificare suplimentară pentru modelul local sau furnizorul din cloud.
 
