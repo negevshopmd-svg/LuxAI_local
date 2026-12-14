@@ -25,6 +25,18 @@ _MESSAGES = {
     "replace": ("Укажите точный фрагмент и замену, например «Замени в нём „Привет“ на „Здравствуй“».",
                 "Specify the exact text, for example ‘Replace “Hi” with “Hello” in that file’.",
                 "Indică textul exact, de exemplu «Înlocuiește în el „Bună” cu „Salut”»."),
+    "page_large": ("Эту страницу нельзя целиком отправить локальной модели. Укажите правку, например «Измени в index.html заголовок слайда 2 на „Марс“».",
+                   "The whole page won't fit in the local model. Try a specific edit such as “Change title of slide 2 in index.html to ‘Mars’”.",
+                   "Pagina întreagă nu încape în modelul local. Cere o editare precisă, de exemplu „Modifică în index.html titlul slide-ului 2 în «Marte»”."),
+    "deck_limit": ("Запрошенный размер презентации недоступен. Файл не изменён.",
+                   "I can’t build a presentation of that size. The file is unchanged.",
+                   "Nu pot genera o prezentare de dimensiunea cerută. Fișierul a rămas neschimbat."),
+    "deck_topic": ("Укажите тему слайдов или добавьте текст на страницу. Файл не изменён.",
+                   "Give a topic or add text to the page first. The file is unchanged.",
+                   "Spune tema slide-urilor sau adaugă text în pagină. Fișierul a rămas neschimbat."),
+    "deck_result": ("Слайдов — {name}. Строк кода — {location}.",
+                    "Slides — {name}. Lines of code — {location}.",
+                    "Am verificat {name} slide-uri și {location} rânduri de cod."),
     "large": ("Текст слишком длинный для безопасного изменения. Прикрепите файл в чате.",
               "The text is too long for this edit. Attach the file in chat.",
               "Textul este prea lung pentru această modificare. Atașează fișierul în chat."),
@@ -37,6 +49,12 @@ _MESSAGES = {
     "busy": ("Локальная модель занята. Повторите запрос, когда она освободится. Файл не изменён.",
              "The local model is busy. Retry when it is available. The file is unchanged.",
              "Modelul local este ocupat. Reîncearcă după ce se eliberează. Fișierul a rămas neschimbat."),
+    "timeout": ("Время ожидания локальной модели истекло. Файл не изменён.",
+                "The local model timed out. The file is unchanged.",
+                "Modelul local nu a răspuns la timp. Fișierul a rămas neschimbat."),
+    "worker_failed": ("Процесс локальной модели завершился без ответа. Файл не изменён.",
+                      "The local model stopped before returning an answer. The file is unchanged.",
+                      "Procesul modelului local s-a oprit înainte de răspuns. Fișierul a rămas neschimbat."),
     "engine": ("Не удалось запустить локальную генерацию. Проверьте модель в «Дополнениях». Файл не изменён.",
                "Local generation failed. Check the model in Add-ons. The file is unchanged.",
                "Generarea locală a eșuat. Verifică modelul în Suplimente. Fișierul a rămas neschimbat."),
@@ -86,13 +104,23 @@ class FileResult:
     key: str
     name: str = ""
     location: str = ""
+    size: tuple[int, int] | None = None
 
     @property
     def ok(self):
         return self.key in {"created", "saved", "same"}
 
     def reply(self, language):
-        return message(self.key, language, self.name, self.location)
+        answer = message(self.key, language, self.name, self.location)
+        if self.size and self.ok:
+            answer += " " + message("deck_result", language, *self.size)
+        return answer
+
+
+def _deck_size(content):
+    if '<main id="deck" data-kind="' in content:
+        return content.count('<section class="slide" '), len(content.splitlines())
+    return None
 
 
 @dataclass(frozen=True)
@@ -127,7 +155,7 @@ def _read(name, place):
     path = files.resolve_user_item(name, place)
     if not path.is_file() or path.stat().st_nlink > 1:
         raise FileProblem("read")
-    item = attachments.load_attachment(path, allow_folder=False)
+    item = attachments.load_attachment(path, allow_folder=False, local_page=True)
     if item.truncated:
         raise FileProblem("large")
     if not item.editable or item.kind != "text":
@@ -172,16 +200,17 @@ def prepare(request: FileRequest, last, language, agent, cancelled=None) -> Prep
                 json.loads(content)
             except (ValueError, RecursionError):
                 raise FileProblem("format")
+        local_page = target.suffix.lower() in (".html", ".htm")
         if item is None:
-            if len(content) > files.creation_limit(name):
+            if len(content) > files.creation_limit(name, local_page=local_page):
                 raise FileProblem("large")
             question = message("ask_starter" if starter else "create", language, name, location)
             return PreparedEdit(name, location, content, None, question, starter)
-        if len(content) > attachments.MAX_EXTRACTED_CHARS:
+        if len(content) > (attachments.MAX_LOCAL_PAGE_CHARS if local_page else attachments.MAX_EXTRACTED_CHARS):
             raise FileProblem("large")
         if old == content:
-            return FileResult("same", name, location)
-        proposal = attachments.propose_text_edit([item], item.id, content)
+            return FileResult("same", name, location, _deck_size(content))
+        proposal = attachments.propose_text_edit([item], item.id, content, local_page=local_page)
         if proposal.export_only:
             raise FileProblem("format")
         question = (message("ask_starter", language, name, location) if starter else
@@ -201,10 +230,10 @@ def commit(edit: PreparedEdit, *, confirmed=False, cancelled=None) -> FileResult
         return FileResult("cancelled")
     try:
         if edit.proposal is None:
-            path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text)
-            return FileResult("starter" if edit.starter else "created", path.name, edit.location)
+            path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text, local_page=True)
+            return FileResult("starter" if edit.starter else "created", path.name, edit.location, _deck_size(edit.text))
         result = attachments.apply_text_edit(edit.proposal, confirmed=True, cancelled=cancelled)
-        return FileResult("starter" if edit.starter else "saved", result.path.name, edit.location)
+        return FileResult("starter" if edit.starter else "saved", result.path.name, edit.location, _deck_size(edit.text))
     except InterruptedError:
         return FileResult("cancelled")
     except (OSError, ValueError):

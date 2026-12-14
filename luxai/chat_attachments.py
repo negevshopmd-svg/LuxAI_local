@@ -23,6 +23,7 @@ MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_TOTAL_BYTES = 20 * 1024 * 1024
 MAX_ATTACHMENTS = 8
 MAX_EXTRACTED_CHARS = 24_000
+MAX_LOCAL_PAGE_CHARS = 1_000_000  # Local file editor only, never a chat or prompt budget.
 MAX_IMAGE_PIXELS = 25_000_000
 MAX_IMAGE_EDGE = 1600
 BACKUP_ROOT = Path(__file__).resolve().parents[1] / ".luxai_data" / "file_edits"
@@ -311,7 +312,14 @@ def load_folder(path: str | Path, max_chars: int = MAX_EXTRACTED_CHARS) -> Attac
                       warnings=tuple(notes), editable=False, truncated=truncated)
 
 
-def load_attachment(path: str | Path, *, allow_folder: bool = True, deadline=None, cancelled=None) -> Attachment:
+def _edit_limit(suffix, local_page):
+    if local_page and suffix.casefold() in (".html", ".htm"):
+        return MAX_LOCAL_PAGE_CHARS
+    return MAX_EXTRACTED_CHARS
+
+
+def load_attachment(path: str | Path, *, allow_folder: bool = True, deadline=None, cancelled=None,
+                    local_page=False) -> Attachment:
     """Snapshot one selected file (or folder) locally; image loading never runs OCR."""
     if allow_folder and Path(path).expanduser().is_dir():
         return load_folder(path)
@@ -325,10 +333,11 @@ def load_attachment(path: str | Path, *, allow_folder: bool = True, deadline=Non
                   content=data, stat_signature=signature)
     if suffix in TEXT_SUFFIXES or selected.name.casefold() in {"license", "notice", "dockerfile", "makefile"}:
         text, encoding, newline, bom, notes, mixed = _text_content(data)
-        truncated = len(text) > MAX_EXTRACTED_CHARS
+        limit = _edit_limit(suffix, local_page)
+        truncated = len(text) > limit
         if truncated:
             notes += ("Text exceeds the chat limit; only an excerpt is available and editing is disabled.",)
-        return Attachment(**common, kind="text", text=text[:MAX_EXTRACTED_CHARS], encoding=encoding,
+        return Attachment(**common, kind="text", text=text[:limit], encoding=encoding,
                           newline=newline, bom=bom, warnings=notes, truncated=truncated,
                           editable=not mixed and not truncated)
     if suffix in IMAGE_SUFFIXES:
@@ -454,14 +463,15 @@ def _encoded_text(attachment: Attachment, text: str) -> bytes:
         raise AttachmentError("The edited text cannot be represented in the original encoding; save a UTF-8 text copy instead.") from exc
 
 
-def propose_text_edit(attachments, attachment_id: str, new_text: str) -> EditProposal:
+def propose_text_edit(attachments, attachment_id: str, new_text: str, *, local_page=False) -> EditProposal:
     """Create a preview for an attachment ID from the actual selected set."""
     selected = [attachment for attachment in attachments if attachment.id == attachment_id]
     if len(selected) != 1:
         raise AttachmentError("The edit target is not one of the selected attachments.")
     attachment = selected[0]
-    if not isinstance(new_text, str) or len(new_text) > MAX_EXTRACTED_CHARS:
-        raise AttachmentError("The edited text must be a string of at most 24000 characters.")
+    limit = _edit_limit(attachment.path.suffix, local_page)
+    if not isinstance(new_text, str) or len(new_text) > limit:
+        raise AttachmentError(f"The edited text must be a string of at most {limit} characters.")
     # DOCX uses vertical tabs to distinguish manual breaks from paragraphs.
     # Plain text must remain readable by the same validator used on attach.
     controls = "\t\r\n\f" if attachment.kind == "text" else "\t\r\n\f\v"
@@ -496,9 +506,11 @@ def propose_text_edit(attachments, attachment_id: str, new_text: str) -> EditPro
         notes = ("PDF editing is a plain-text export only; the original PDF is unchanged.",)
     if len(content) > MAX_FILE_BYTES:
         raise AttachmentError("The edited file would exceed 10 MB.")
-    diff = "\n".join(difflib.unified_diff(attachment.text.splitlines(), normalized.splitlines(),
-                                        fromfile=attachment.name, tofile=attachment.name + " (proposed)",
-                                        lineterm=""))
+    # The local command dialog uses a filename and backup confirmation, not a line diff.
+    # Avoid a quadratic comparison on long, similar generated documents.
+    diff = "" if local_page else "\n".join(difflib.unified_diff(
+        attachment.text.splitlines(), normalized.splitlines(), fromfile=attachment.name,
+        tofile=attachment.name + " (proposed)", lineterm=""))
     return EditProposal(attachment, normalized, content, diff, export_only, notes)
 
 

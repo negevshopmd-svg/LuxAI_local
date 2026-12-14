@@ -76,7 +76,7 @@ class IsolatedGGUF:
                 raise GGUFWorkerError(
                     "Local GGUF process failed or was stopped. Check model compatibility, "
                     "available RAM and logs/local_ai_install.log. The engine is prepared "
-                    "automatically at startup/update. Jarvis remains running."
+                    "automatically at startup/update. Jarvis remains running.", code="worker_failed"
                 )
             failure_code = "invalid_reply"
             for line in reversed(completed.stdout.splitlines()):
@@ -94,7 +94,7 @@ class IsolatedGGUF:
             raise GGUFWorkerError("No response from local GGUF worker")
         except subprocess.TimeoutExpired as error:
             failure_code = "timeout"
-            raise GGUFWorkerError("Local GGUF model timed out; try a smaller model or more RAM.") from error
+            raise GGUFWorkerError("Local GGUF model timed out; try a smaller model or more RAM.", code="timeout") from error
         except (OSError, UnicodeError) as error:
             raise GGUFWorkerError("Could not start the isolated GGUF process.") from error
         finally:

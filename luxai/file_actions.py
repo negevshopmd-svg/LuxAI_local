@@ -138,15 +138,15 @@ def _unique_name(directory: Path, name: str) -> Path:
     raise FileExistsError("Too many similarly named files")
 
 
-def creation_limit(name: str) -> int:
+def creation_limit(name: str, *, local_page=False) -> int:
     # Generated styles and markup count too. Match the readable edit limit for web pages.
     if Path(name).suffix.lower() in (".htm", ".html"):
-        from luxai.chat_attachments import MAX_EXTRACTED_CHARS
-        return MAX_EXTRACTED_CHARS
+        from luxai.chat_attachments import MAX_EXTRACTED_CHARS, MAX_LOCAL_PAGE_CHARS
+        return MAX_LOCAL_PAGE_CHARS if local_page else MAX_EXTRACTED_CHARS
     return 4096
 
 
-def create_user_item(action: str, name: str = "", location="desktop", content="", home=None) -> Path:
+def create_user_item(action: str, name: str = "", location="desktop", content="", home=None, *, local_page=False) -> Path:
     if action not in {"create_file", "create_folder"}:
         raise ValueError("Unsupported file operation")
     directory = user_folder(location, home=home)
@@ -162,7 +162,7 @@ def create_user_item(action: str, name: str = "", location="desktop", content=""
         target.mkdir(exist_ok=False)
     else:
         content = str(content or "")
-        if len(content) > creation_limit(valid_name):
+        if len(content) > creation_limit(valid_name, local_page=local_page):
             raise ValueError("Text is too long")
         data = content.encode("utf-8")
         with target.open("xb") as output:

@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6m — ACTUALIZARE 2026-12-14
+LUXAI LOCAL 0.4.6n — ACTUALIZARE 2026-12-14
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6n — Prezentări HTML mari. Spune „Modifică index.html, fă 24 de slide-uri despre toate planetele și 3000 de rânduri de cod”. Pentru Sistemul Solar există material integrat. Pentru alte teme, modelul local scrie în etape. Poți naviga cu săgețile sau prin glisare și poți modifica titlul unui singur slide.
 
 0.4.6m — Pagini pe tema cerută. Spune „Scrie în index.html un site simplu despre vibe coding”. Jarvis acceptă un text fără titlu separat și încearcă încă o dată dacă lipsește conținutul. Un șablon este semnalat separat și nu înlocuiește textul existent.
 

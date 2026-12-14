@@ -1,3 +1,11 @@
+## 0.4.6n — Large local HTML presentations (2026-12-14)
+
+- Route slide requests through a bounded local builder. Generate text for other topics in small batches and never publish a partial deck. Distinguish model timeouts and worker exits from startup errors.
+- Include an offline, trilingual Solar System guide with original inline SVG artwork, data, questions and links to NASA Science and JPL. The line budget controls the detail of the drawings. Report verified slide and line counts.
+- Local named HTML edits can now read, back up, replace and reopen pages of up to one million characters. Ordinary chat attachments and prompts retain their limits. Edit a single slide title or paragraph without regenerating the file.
+- Tested the reported 24-slide, 3000-line request through the Qt command queue in a temporary Desktop folder. Checked navigation, quiz answers and rendering in Qt WebEngine. Tested other subjects with a temporary Qwen3-0.6B model. Generated text depends on the model and may contain factual errors.
+- Not tested live: the user's own desktop page or model, a physical touchscreen, microphone or Telegram account.
+
 ## 0.4.6m — Website drafts without a separate title (2026-12-14)
 
 - Fix the false incomplete-text error on a complete one-paragraph website draft. Build the page title from the requested topic, preserve full paragraphs, and use visible text from HTML responses. Model output is escaped before rendering.

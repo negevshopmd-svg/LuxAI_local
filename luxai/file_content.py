@@ -153,7 +153,8 @@ def _generate(agent, task, language, *, site=False, original="", retry=False):
     except FileProblem:
         raise
     except (RuntimeError, OSError) as exc:
-        raise FileProblem("busy" if getattr(exc, "code", "") == "busy" else "engine") from exc
+        code = getattr(exc, "code", "")
+        raise FileProblem(code if code in {"busy", "timeout", "worker_failed"} else "engine") from exc
     except Exception as exc:
         raise FileProblem("incomplete") from exc
 
@@ -183,7 +184,7 @@ def _website(agent, task, language, cancelled):
             draft = _generate(agent, task, language, site=True, retry=retry)
         except FileProblem as exc:
             reason = str(exc)
-            if reason in ("model", "busy", "engine"):
+            if reason in ("model", "busy", "engine", "worker_failed", "timeout"):
                 break
             if reason != "incomplete":
                 raise
@@ -194,7 +195,7 @@ def _website(agent, task, language, cancelled):
     if guide and (not copy or not site_drafts.describes_ai(copy[1])):
         copy = guide[0], [guide[1]]
     if not copy:
-        if not topic or reason in {"busy", "engine"}:
+        if not topic or reason in {"busy", "engine", "timeout", "worker_failed"}:
             raise FileProblem(reason)
         intro, caption, *cards = site_drafts.study_guide(language)
         body = f"  <header>{escape(intro)}</header>\n  <h1>{escape(topic)}</h1>\n" + _cards(caption, cards)
@@ -283,13 +284,21 @@ def _html_edit(current, task):
     return None
 
 
-def _revise(agent, task, language, current, site):
-    if not current.strip():
-        raise FileProblem("empty")
+def _revise(agent, task, language, current, site, cancelled=None):
     if site:
-        exact = _html_edit(current, task)
+        from luxai.web_decks import build_if_requested
+        exact = _html_edit(current, task) if current.strip() else None
         if exact is not None:
             return exact
+        deck = build_if_requested(task, current, language, agent, cancelled)
+        if deck is not None:
+            return deck
+        if re.search(r"^(?:чтобы (?:в н[её]м |там )?было |(?:to be )?about |(?:să fie )?despre )", task, re.I) and site_drafts.topic_from(task):
+            return _website(agent, task, language, cancelled)
+    if not current.strip():
+        raise FileProblem("empty")
+    if site and len(current.encode("utf-8")) > 6000:
+        raise FileProblem("page_large")
     draft = _generate(agent, task, language, original=current)
     if draft.strip() == current.strip() or re.search(r"^\s*(?:<<<|>>>)\s*$", draft, re.M):
         raise FileProblem("incomplete")
@@ -310,13 +319,18 @@ def compose(request, current, suffix, language, agent, title, cancelled=None):
     if request.operation == "replace":
         return _replace(payload, current)
     if request.operation == "revise":
-        return _revise(agent, payload, language, current, site)
+        return _revise(agent, payload, language, current, site, cancelled)
     text = _LITERAL.sub("", payload)
     value = _unquote(text)
     literal = value != text or (text != payload and ":" in payload[:len(payload) - len(text)])
     if not value.strip():
         raise FileProblem("empty")
     if not literal:
+        if site and (request.operation in ("write", "rewrite") or '<main id="deck" data-kind="' in current):
+            from luxai.web_decks import build_if_requested
+            deck = build_if_requested(value, current, language, agent, cancelled, append=request.operation == "append")
+            if deck is not None:
+                return deck
         about = _ABOUT_JARVIS.search(value) or (
             _SITE.search(value) and re.search(r"\b(?:jarvis|джарвис[ае]?)\b", value, re.I))
         if site and request.operation != "append" and (about or _SITE.search(value)):

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6m — UPDATE 2026-12-14
+LUXAI LOCAL (JARVIS) 0.4.6n — UPDATE 2026-12-14
+
+0.4.6n — Large HTML presentations. Say “Change index.html to show all the planets with 24 slides and 3000 lines of code”. Solar System content works offline without a model. For other topics, the local model drafts slides in batches. Navigate with arrow keys or a swipe and edit individual slide headings.
 
 0.4.6m — Websites on your chosen topic. Say “Write a simple website about vibe coding in index.html”. Jarvis accepts text without a separate heading and retries once if the body is missing. A starter page is clearly identified and never replaces existing work.
 

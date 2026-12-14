@@ -1,0 +1,214 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: dark;
+  --ink: #f6f5f1;
+  --muted: #b5bdc9;
+  --rule: #ffffff24;
+  --accent: #ffbc87;
+  font: 16px/1.5 "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #07090e;
+  color: var(--ink);
+  scrollbar-color: #677484 #07090e;
+}
+::selection { background: var(--accent); color: #08090e }
+[hidden] { display: none !important }
+body { margin: 0; background: radial-gradient(ellipse at 72% 45%, #162231 0%, transparent 57%) }
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at 75% 44%, color-mix(in srgb, var(--accent) 17%, transparent), transparent 42%);
+  pointer-events: none;
+}
+a { color: inherit; text-underline-offset: .25em }
+button, a { font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+button {
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  transition: color .2s, background-color .2s, border-color .2s;
+}
+button:hover, a:hover { color: var(--accent) }
+button:disabled { opacity: .32; cursor: default }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+#sprites { position: absolute; width: 0; height: 0; overflow: hidden }
+#deck {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto 1fr auto;
+  width: min(89%, 88rem);
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: auto;
+  isolation: isolate;
+}
+.top, .identity, .controls, .tabs, .choices button, .chapter { display: flex; align-items: center }
+.top {
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: clamp(1rem, 3.6vh, 2.6rem);
+  border-bottom: 1px solid var(--rule);
+}
+.identity { gap: .9rem; min-width: 0 }
+.identity svg { width: 2.75rem; flex: none; color: var(--accent) }
+h1 { font-size: 1.18rem; line-height: 1.22; margin: 0; font-weight: 600; overflow-wrap: anywhere }
+.controls { gap: .65rem; flex: none }
+#counter { font: .94rem/1.3 Consolas, monospace; margin-right: 1rem; letter-spacing: .04em }
+#counter span { color: var(--muted) }
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 2.94rem;
+  height: 2.94rem;
+  border-radius: 50%;
+  border: 1px solid #ffffff4d;
+}
+.arrow svg { width: 1.35rem }
+#next { background: var(--accent); color: #0a1119; border-color: transparent }
+.arrow:hover { border-color: var(--accent) }
+#next:hover { background: #fff }
+.slide {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 49% 51%;
+  align-items: center;
+  gap: 0;
+  padding-block: clamp(.75rem, 2.6vh, 2rem);
+}
+.copy { min-width: 0; position: relative; z-index: 1 }
+h2 {
+  margin: 0;
+  font-size: clamp(3.4rem, 7.4vw, 6rem);
+  font-weight: 650;
+  line-height: 1.03;
+  letter-spacing: -.04em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.secondary h2 { font-size: clamp(2.1rem, 4.3vw, 4.3rem); line-height: 1.09 }
+.copy p {
+  margin: 1.6rem 0 0;
+  color: #cad1da;
+  font-size: clamp(1rem, 1.45vw, 1.3rem);
+  line-height: 1.62;
+  max-width: 42ch;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .8rem;
+  border-block: 1px solid var(--rule);
+  margin: 2.2rem 0 0;
+  padding: 1.23rem 0;
+}
+dt { color: var(--muted); font-size: .8rem }
+dd { margin: .26rem 0 0; font-size: clamp(1.1rem, 1.7vw, 1.65rem); font-weight: 600 }
+dd small { font-size: .66em; color: var(--muted) }
+.tabs { flex-wrap: wrap; gap: .4rem 1.55rem; margin-top: 1.6rem }
+.tabs button { min-height: 2.75rem; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 500 }
+.tabs [aria-current], .tabs button:hover { color: var(--accent); border-color: currentColor }
+.source { display: inline-flex; color: var(--accent); margin-top: 1.4rem; font-size: .95rem }
+.figure { min-width: 0; grid-template-columns: minmax(0,1fr); margin: 0; display: grid; place-items: center; position: relative; pointer-events: none }
+.figure svg { width: min(104%, 60vh); max-height: 46rem; overflow: visible; color: var(--accent) }
+.sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none }
+.sky svg { width: 100%; height: 100%; opacity: .7 }
+.choices { display: grid; gap: .6rem; margin: 1.75rem 0 0; max-width: 32rem }
+.choices button {
+  gap: .9rem;
+  text-align: left;
+  padding: .72rem .95rem;
+  border: 1px solid var(--rule);
+  border-radius: .6rem;
+  color: #d5deed;
+  font-size: 1.05rem;
+}
+.choices span { font: .9rem Consolas, monospace; color: var(--accent) }
+.choices button:hover { border-color: var(--accent) }
+.choices [data-state="yes"] { background: #153831; border-color: #5cdfb1 }
+.choices [data-state="no"] { background: #452624; border-color: #e89683 }
+.feedback { display: block; min-height: 2rem; margin-top: .7rem; color: var(--ink) }
+.chapters {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: .5rem;
+  padding-bottom: clamp(1rem, 3.8vh, 3rem);
+}
+.chapter {
+  flex-direction: column;
+  gap: .52rem;
+  padding: 1.2rem .15rem .4rem;
+  color: var(--muted);
+  border-top: 2px solid var(--rule);
+  font-size: .94rem;
+}
+.chapter[aria-current] { color: var(--accent); border-color: currentColor; font-weight: 600 }
+.chapter:hover { border-color: currentColor }
+.chapter span { width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+.chapter svg { width: 3rem; height: 3rem }
+.chapter i { font: 1.2rem/1.6 Consolas, monospace; font-style: normal }
+[data-kind="text"] .chapters { display: flex; overflow-x: auto }
+[data-kind="text"] .chapter { flex: 1 0 8rem; min-width: 0; max-width: 16rem }
+@media (max-width: 990px) {
+  #deck { width: 92% }
+  .slide { grid-template-columns: 54% 46% }
+  .figure svg { width: min(102%, 59vh) }
+  .chapter { font-size: .81rem }
+  .tabs { column-gap: 1rem }
+}
+@media (min-width: 741px) and (max-height: 850px) {
+  .top { padding-block: 2.3vh }
+  .chapters { padding-bottom: 1.6vh }
+  .chapter { padding-top: .83rem }
+  .copy p { margin-top: 1.18rem }
+  .tabs, dl { margin-top: 1.25rem }
+  .figure svg { width: min(104%, 62vh) }
+}
+@media (max-width: 740px) {
+  #deck { width: 89%; grid-template-rows: auto auto 1fr }
+  .top { padding-block: .9rem; gap: .6rem }
+  .identity { gap: .5rem }
+  .identity svg { width: 1.9rem }
+  h1 { font-size: .94rem }
+  .controls { gap: .38rem }
+  .arrow { width: 2.6rem; height: 2.6rem }
+  #counter { font-size: .8rem; margin-right: .25rem; letter-spacing: 0 }
+  .slide { grid-template-columns: 100%; padding: .45rem 0 1rem }
+  .figure { grid-row: 1 }
+  .figure svg { width: min(74vw, 26vh); min-width: 11rem; max-width: 100% }
+  h2 { font-size: clamp(2.5rem, 11vw, 4.5rem) }
+  .secondary h2 { font-size: clamp(1.7rem, 7.5vw, 2.8rem) }
+  .copy p { margin-top: .85rem; line-height: 1.48; max-width: 100% }
+  dl { margin-top: 1.3rem; padding-block: .9rem; gap: .55rem }
+  dt { font-size: .73rem; line-height: 1.25 }
+  dd { font-size: clamp(.95rem, 4.5vw, 1.23rem) }
+  .tabs { margin-top: .75rem; font-size: .88rem; gap: .15rem .93rem }
+  .chapters { display: grid; grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; min-width: 0 }
+  .chapter { padding-top: .56rem; gap: .2rem; min-width: 0 }
+  .chapter svg { width: 2.5rem; height: 2.5rem }
+}
+@media (max-width: 360px) {
+  .identity svg { display: none }
+  .chapter { font-size: .72rem }
+  #deck { width: 92%; grid-template-columns: minmax(0,1fr) }
+  .controls { gap: .23rem }
+  .arrow { width: 2.42rem; height: 2.42rem }
+  dd { overflow-wrap: anywhere }
+}
+@media (min-width: 741px) and (prefers-reduced-motion: no-preference) {
+  .slide:not([hidden]) .figure { animation: reveal .46s cubic-bezier(.16,1,.3,1) both }
+  @keyframes reveal { from { opacity: .55; transform: translateX(1.7rem) scale(.97) } }
+}
+@media print {
+  body { background: white }
+  body::before, .sky, .top, .tabs, .chapters { display: none }
+  #deck { display: block; width: 100% }
+  .slide[hidden], .slide { display: grid !important; break-after: page }
+  h2, .copy p, .choices button, dt, dd, dd small, .source { color: black }
+}
