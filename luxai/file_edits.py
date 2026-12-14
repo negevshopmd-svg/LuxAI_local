@@ -7,7 +7,7 @@ from pathlib import Path
 
 from luxai import chat_attachments as attachments
 from luxai import file_actions as files
-from luxai.file_content import FileProblem, compose
+from luxai.file_content import FileProblem, StarterPage, compose
 from luxai.file_requests import FileRequest
 
 _MESSAGES = {
@@ -34,6 +34,18 @@ _MESSAGES = {
     "model": ("Для такого текста выберите локальную модель в настройках AI или продиктуйте готовый текст в кавычках.",
               "Select a local model in AI settings to draft this, or give the exact text in quotes.",
               "Alege un model local în setările AI pentru redactare sau scrie textul exact între ghilimele."),
+    "busy": ("Локальная модель занята. Повторите запрос, когда она освободится. Файл не изменён.",
+             "The local model is busy. Retry when it is available. The file is unchanged.",
+             "Modelul local este ocupat. Reîncearcă după ce se eliberează. Fișierul a rămas neschimbat."),
+    "engine": ("Не удалось запустить локальную генерацию. Проверьте модель в «Дополнениях». Файл не изменён.",
+               "Local generation failed. Check the model in Add-ons. The file is unchanged.",
+               "Generarea locală a eșuat. Verifică modelul în Suplimente. Fișierul a rămas neschimbat."),
+    "starter": ("Модель не подготовила статью. В «{name}» ({location}) сохранён и проверен только шаблон с вопросами.",
+                "The model could not draft the article. Only a starter page with questions was saved and verified in “{name}” ({location}).",
+                "Modelul nu a produs articolul. Am salvat și verificat doar un șablon cu întrebări în „{name}” ({location})."),
+    "ask_starter": ("Нет готового текста. Сохранить только шаблон с вопросами в «{name}» ({location})?",
+                    "The article is unavailable. Save only a starter page with questions in “{name}” ({location})?",
+                    "Articolul nu e gata. Salvez doar un șablon cu întrebări în „{name}” ({location})?"),
     "incomplete": ("Локальная модель не вернула полный текст. Файл не изменён.",
                    "The local model did not return complete text. The file is unchanged.",
                    "Modelul local nu a returnat textul complet. Fișierul a rămas neschimbat."),
@@ -90,6 +102,7 @@ class PreparedEdit:
     text: str
     proposal: attachments.EditProposal | None
     question: str
+    starter: bool = False
 
 
 def _destination(request, last):
@@ -122,11 +135,15 @@ def _read(name, place):
     return item
 
 
+def _blank(item):
+    if item is None or not item.text.strip():
+        return True
+    return (item.path.suffix.lower() in {".html", ".htm"} and
+            item.text.strip() == files.html_scaffold(item.name).strip())
+
+
 def _question(request, item, content, language, location):
-    # Filling an empty file or Jarvis's blank scaffold is a routine operation.
-    original = item.text.strip()
-    if item.path.suffix.lower() in {".html", ".htm"} and original == files.html_scaffold(item.name).strip():
-        original = ""
+    original = "" if _blank(item) else item.text.strip()
     replaced = request.operation in {"rewrite", "revise"} or (
         request.operation == "write" and content.startswith("<!doctype html>")
         and not content.startswith(original.split("</body>")[0].rstrip()))
@@ -134,7 +151,7 @@ def _question(request, item, content, language, location):
     return ("⚠ " if original else "") + message(kind, language, item.name, location)
 
 
-def prepare(request: FileRequest, last, language, agent) -> PreparedEdit | FileResult:
+def prepare(request: FileRequest, last, language, agent, cancelled=None) -> PreparedEdit | FileResult:
     """Called on a worker. Nothing is written while selecting or drafting."""
     name, location = "", ""
     try:
@@ -144,16 +161,22 @@ def prepare(request: FileRequest, last, language, agent) -> PreparedEdit | FileR
         item = None if request.create else _read(name, location)
         old = item.text if item else ""
         target = Path(name)
-        content = compose(request, old, target.suffix.lower(), language, agent, target.stem)
+        content = compose(request, old, target.suffix.lower(), language, agent, target.stem, cancelled)
+        starter = isinstance(content, StarterPage)
+        if starter:
+            if not _blank(item):
+                raise FileProblem(content.reason)
+            content = content.text
         if target.suffix.lower() == ".json":
             try:
                 json.loads(content)
             except (ValueError, RecursionError):
                 raise FileProblem("format")
         if item is None:
-            if len(content) > 4096:
+            if len(content) > files.creation_limit(name):
                 raise FileProblem("large")
-            return PreparedEdit(name, location, content, None, message("create", language, name, location))
+            question = message("ask_starter" if starter else "create", language, name, location)
+            return PreparedEdit(name, location, content, None, question, starter)
         if len(content) > attachments.MAX_EXTRACTED_CHARS:
             raise FileProblem("large")
         if old == content:
@@ -161,8 +184,9 @@ def prepare(request: FileRequest, last, language, agent) -> PreparedEdit | FileR
         proposal = attachments.propose_text_edit([item], item.id, content)
         if proposal.export_only:
             raise FileProblem("format")
-        question = _question(request, item, content, language, location)
-        return PreparedEdit(name, location, content, proposal, question)
+        question = (message("ask_starter", language, name, location) if starter else
+                    _question(request, item, content, language, location))
+        return PreparedEdit(name, location, content, proposal, question, starter)
     except FileProblem as exc:
         return FileResult(str(exc), name, location)
     except FileNotFoundError:
@@ -178,9 +202,9 @@ def commit(edit: PreparedEdit, *, confirmed=False, cancelled=None) -> FileResult
     try:
         if edit.proposal is None:
             path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text)
-            return FileResult("created", path.name, edit.location)
+            return FileResult("starter" if edit.starter else "created", path.name, edit.location)
         result = attachments.apply_text_edit(edit.proposal, confirmed=True, cancelled=cancelled)
-        return FileResult("saved", result.path.name, edit.location)
+        return FileResult("starter" if edit.starter else "saved", result.path.name, edit.location)
     except InterruptedError:
         return FileResult("cancelled")
     except (OSError, ValueError):

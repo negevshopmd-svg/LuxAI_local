@@ -443,7 +443,7 @@ class LocalAgent:
     def finish_file_edit(self, text, result, language):
         """Keep the verified basename, including any automatic duplicate suffix."""
         self.last_execution_success = result.ok
-        if result.ok:
+        if result.ok or result.key == "starter":
             self.last_file = {"name": result.name, "location": result.location}
         answer = result.reply(language)
         self.remember(text, answer)

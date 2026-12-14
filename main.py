@@ -3203,7 +3203,7 @@ class MainWindow(QMainWindow):
                 if isinstance(work, PreparedEdit):
                     result = commit(work, confirmed=True, cancelled=cancelled)
                 else:
-                    result = prepare(work, last, language, agent)
+                    result = prepare(work, last, language, agent, cancelled)
             except Exception:
                 result = FileResult("write" if isinstance(work, PreparedEdit) else "read", work.name
                                     if isinstance(work, PreparedEdit) else work.target)

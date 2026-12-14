@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6l — ACTUALIZARE 2026-12-14
+LUXAI LOCAL 0.4.6m — ACTUALIZARE 2026-12-14
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6m — Pagini pe tema cerută. Spune „Scrie în index.html un site simplu despre vibe coding”. Jarvis acceptă un text fără titlu separat și încearcă încă o dată dacă lipsește conținutul. Un șablon este semnalat separat și nu înlocuiește textul existent.
 
 0.4.6l — Asistent pentru streameri și editarea fișierelor. Activează pluginul pentru a controla scenele, transmisiunea, înregistrarea, microfonul și clipurile din OBS. Pentru chatul Twitch poți combina insula, mesajele peste ferestre și citirea cu voce.
 După ce creezi un fișier HTML, spune „Scrie în el un site simplu despre tine” sau indică numele index.html. Jarvis verifică ce a salvat și păstrează o copie de siguranță la editare. Poți cere modificări și din Telegram.

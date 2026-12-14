@@ -1,3 +1,11 @@
+## 0.4.6m — Website drafts without a separate title (2026-12-14)
+
+- Fix the false incomplete-text error on a complete one-paragraph website draft. Build the page title from the requested topic, preserve full paragraphs, and use visible text from HTML responses. Model output is escaped before rendering.
+- Ask the local model for a short explanation and example. Retry missing or truncated copy once, skip a retry after cancellation, and distinguish busy workers from malformed replies. Include an offline worked example for vibe coding. A generic starter is explicitly labelled, only allowed on new or blank pages and never reported as a finished article.
+- Handle combined HTML creation and writing with the same page size limit as later edits. Reject conflicting file types and keep appended paragraphs in the page.
+- Reproduced with Qwen3-0.6B and tested the Qt command queue with Qwen3-0.6B and Qwen3-8B in temporary Desktop folders. Model accuracy varies by topic and language.
+- Not tested live: the user's own desktop document, microphone or Telegram account.
+
 ## 0.4.6l — Streamer helper and verified file edits (2026-12-14)
 
 - Enable Streamer helper to control local OBS Studio through WebSocket 5. Check the connection, switch scenes, mute a microphone, record, pause or resume, and save replay clips. Starting or ending a broadcast requires confirmation on this PC. Windows protects the optional password.

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6l — UPDATE 2026-12-14
+LUXAI LOCAL (JARVIS) 0.4.6m — UPDATE 2026-12-14
+
+0.4.6m — Websites on your chosen topic. Say “Write a simple website about vibe coding in index.html”. Jarvis accepts text without a separate heading and retries once if the body is missing. A starter page is clearly identified and never replaces existing work.
 
 0.4.6l — Streamer helper and verified file edits. Enable the plugin to control OBS scenes, live streams, recording, the microphone and replay clips. Pick any combination of the status island, on-screen feed and voice for Twitch chat.
 After creating an HTML file, say “Write a simple website about you in it” or name index.html. Jarvis checks the saved file and keeps a backup when editing. You can also use owner messages from Telegram.

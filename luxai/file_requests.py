@@ -137,6 +137,13 @@ def _target(text, operation):
     return FileRequest(operation, name, payload, first or second, file_type=_typed_suffix(typed))
 
 
+_WEB_TASK = re.compile(
+    r"^(?:(?:мне|простой|простую|обычный|небольшой|красивый|a|an|simple|basic|small|un|o|simpl[ăau])\s+)*"
+    r"(?:сайт|страницу|веб[ -]?(?:сайт|страницу)|(?:html[ -]?)?код|web[ -]?(?:site|page)|page|"
+    r"(?:html )?code|site|pagin[ăa]|cod(?:ul)?)\b", re.I)
+_THERE = re.compile(r"^(?:туда|там|there|acolo)\s+", re.I)
+
+
 def _edit(command: str) -> FileRequest | None:
     match = _VERB.match(command)
     if not match:
@@ -146,6 +153,10 @@ def _edit(command: str) -> FileRequest | None:
     direct = _target(body, operation)
     if direct is not None:
         return direct
+    # Only infer a web file for "there" when both destination and content are unambiguous.
+    there = _THERE.match(body)
+    if there and operation == "write" and _WEB_TASK.match(body[there.end():]):
+        return FileRequest("write", "@last", body[there.end():], file_type=".html")
     # "Write hello to Notes.txt" and "Замени «А» на «Б» в файле X.txt".
     # Do not search inside quoted data or peel off arbitrary app names.
     for split in reversed(list(_TRAILING.finditer(body))[-5:]):
@@ -177,11 +188,16 @@ def _combined(command: str) -> FileRequest | None:
         if edit is None:
             verb = _VERB.match(second)
             payload = second[verb.end():]
-            if _QUOTED.fullmatch(payload) or re.match(r"^(?:текст|text|textul)\s*:", payload, re.I):
+            implicit_site = (verb.lastgroup == "write" and plan["target"].lower().endswith((".html", ".htm"))
+                             and _WEB_TASK.match(payload))
+            if implicit_site or _QUOTED.fullmatch(payload) or re.match(r"^(?:текст|text|textul)\s*:", payload, re.I):
                 edit = FileRequest(verb.lastgroup, "@last", payload)
             else:
                 return None
         if edit.problem or edit.operation not in {"write", "append", "rewrite"}:
+            return replace(edit, problem="target")
+        target_type = "." + plan["target"].rsplit(".", 1)[-1].casefold()
+        if edit.file_type and edit.file_type != (".html" if target_type == ".htm" else target_type):
             return replace(edit, problem="target")
         if ((edit.target != "@last" and edit.target.casefold() != plan["target"].casefold())
                 or (edit.location and edit.location != plan["location"])):
