@@ -19,8 +19,8 @@ DEFAULT_FOLDER = "Новая папка"
 # Placement is a clause, not any mention of "documents" in a filename. Keep
 # this shared by open and rename so a requested folder never becomes part of
 # the basename or silently redirects an operation to Desktop.
-_FILE_LOCATION_SUFFIX = re.compile(
-    r"\s+(?:"
+_FILE_LOCATION = (
+    r"(?:"
     r"(?P<desktop>на\s+рабоч(?:ем|ий)\s+стол(?:е|а)|"
     r"с\s+рабоч(?:его|ем)\s+стол(?:а|е)|"
     r"на\s+(?:десктопе|desktop)|с\s+(?:десктопа|desktop)|"
@@ -33,9 +33,18 @@ _FILE_LOCATION_SUFFIX = re.compile(
     r"из\s+(?:папки\s+)?загрузок|"
     r"(?:in|from)\s+(?:the\s+)?downloads(?:\s+folder)?|"
     r"(?:din|în|in)\s+(?:(?:folderul|dosarul)\s+)?(?:descărcări|descarcari))"
-    r")\s*[.!?]*$",
-    flags=re.IGNORECASE,
+    r")"
 )
+_FILE_LOCATION_SUFFIX = re.compile(r"\s+" + _FILE_LOCATION + r"\s*[.!?]*$", re.I)
+_FILE_LOCATION_PREFIX = re.compile(_FILE_LOCATION + r"(?=$|[\s,:])", re.I)
+
+
+def take_file_location(text: str) -> tuple[str, str]:
+    """Take a location immediately beside an edit target, never from its literal payload."""
+    match = _FILE_LOCATION_PREFIX.match(text)
+    if match is None:
+        return text, ""
+    return text[match.end():].lstrip(" \t\r\n,:"), match.lastgroup
 
 
 def split_file_location(text: str) -> tuple[str, str]:
@@ -180,6 +189,30 @@ _NAME_LEAD = re.compile(r"^(?:с именем|под именем|с назва�
 _LITERAL = re.compile(r"\s+(?:с текстом|с содержимым|cu textul|with (?:the )?text|containing)\s*:?\s+", re.I)
 
 
+def html_scaffold(name, content=""):
+    """An empty user file can be filled later without overwriting prior work."""
+    import html
+    return ('<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n'
+            '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+            f'  <title>{html.escape(Path(name).stem)}</title>\n</head>\n'
+            f'<body>\n  {html.escape(content)}\n</body>\n</html>\n')
+
+
+def _named_file(command: str) -> str:
+    """Allow 'create index.html' without treating a description as a filename."""
+    match = re.fullmatch(r"(?:создай|создать|создайте|create|creeaz[ăa])\s+"
+                         r"([^\s]+|\"[^\"\n]+\"|«[^»\n]+»|“[^”\n]+”|„[^”\n]+”)", command, re.I)
+    if not match:
+        return ""
+    name = match[1].strip('„”"«»“')
+    if "." not in name:
+        return ""
+    try:
+        return safe_name(name)
+    except ValueError:
+        return ""
+
+
 def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
     """Match one complete local request. Leave compound tasks and descriptions to the planner."""
     from luxai.fast_intents import strip_wake_name
@@ -191,9 +224,13 @@ def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
     parts = _LITERAL.split(body, maxsplit=1)
     if len(parts) == 2 and place == "desktop":
         parts[0], place = split_file_location(parts[0])
-    match = _CREATE.fullmatch(parts[0].strip(" .!?"))
+    request = parts[0].strip(" .!?")
+    match = _CREATE.fullmatch(request)
     if not match:
-        return None
+        direct = _named_file(request)
+        if not direct:
+            return None
+        match = _CREATE.fullmatch(f'create file "{direct}"')
     folder = match["item"].casefold() in ("папку", "папка", "директорию", "folder", "dosar")
     tail = (match["tail"] or "").strip()
     fmt = match["format"] or ""
@@ -229,11 +266,7 @@ def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
         return None
     content = parts[1].strip().strip('"«»“”') if len(parts) == 2 else ""
     if not folder and Path(name).suffix.casefold() in (".html", ".htm"):
-        import html
-        content = ('<!doctype html>\n<html>\n<head>\n  <meta charset="utf-8">\n'
-                   '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
-                   f'  <title>{html.escape(Path(name).stem)}</title>\n</head>\n'
-                   f'<body>\n  {html.escape(content)}\n</body>\n</html>\n')
+        content = html_scaffold(name, content)
     return {"action": "create_folder" if folder else "create_file", "target": name,
             "location": place, "content": content}
 
@@ -243,14 +276,15 @@ def parse_file_intent(text: str) -> dict | None:
     create = parse_create_request(text)
     if create:
         return create
-    text, place = split_file_location(str(text or "").strip())
+    from luxai.fast_intents import command_text
+    text, place = split_file_location(command_text(text, trim_trailing_politeness=False, normalize_unicode=False))
     lowered = text.casefold()
 
     # Allow bounded offline rename/Recycle Bin workflows, with a real
     # last-created file context. If the command is incomplete, ask for a
     # filename rather than claiming a write happened.
-    rename = re.search(
-        r"\b(?:переименуй|переименовать|переименуйте|rename|redenumește|redenumeste)\b\s+(.+)",
+    rename = re.fullmatch(
+        r"(?:переименуй|переименовать|переименуйте|rename|redenumește|redenumeste)\b\s+(.+)",
         text, flags=re.IGNORECASE,
     )
     if rename:
@@ -284,26 +318,24 @@ def parse_file_intent(text: str) -> dict | None:
             "location": place, "content": "",
         }
 
-    if re.search(r"\b(?:удали|удалить|сотри|удалите|delete)\b", lowered):
-        match = re.search(
-            r"\b(?:файл|file)\s+([A-Za-zА-Яа-яЁё0-9_.() -]{1,100})",
-            text, flags=re.IGNORECASE,
-        )
-        source = "@last"
-        if match:
-            candidate = re.split(
-                r"\s+(?:с|из)\s+рабоч(?:его|ем)\s+стол(?:а|е)",
-                match.group(1), maxsplit=1, flags=re.IGNORECASE,
-            )[0].strip(" .,!?")
-            if candidate.casefold() not in {"его", "этот", "новый", ""}:
-                try:
-                    source = safe_name(candidate, is_folder=True)
-                except ValueError:
-                    return None
-        return {
-            "action": "trash_file", "source": source, "target": "",
-            "location": place, "content": "",
-        }
+    # Only an actual pronoun can target the last item. A phrase about
+    # deletion, a partial path, or a filename without "file" never implies it.
+    trash = re.fullmatch(r"(?:удали|удалить|сотри|удалите|delete|[șs]terge)\s+(.+?)\s*[.!?]*", text, re.I)
+    if trash:
+        body = trash[1]
+        if body.casefold() in {"его", "этот файл", "последний файл", "it", "this file", "that file",
+                               "acest fișier", "acest fisier", "fișierul acesta", "fisierul acesta"}:
+            source = "@last"
+        else:
+            candidate = re.sub(r"^(?:файл|(?:the )?file|fi[șs]ierul)\s+", "", body, flags=re.I)
+            candidate = candidate.strip(" '\"«»“”")
+            if "." not in candidate or re.search(r"\s+(?:и|потом|and|then|[șs]i|apoi)\s+", candidate, re.I):
+                return None
+            try:
+                source = safe_name(candidate)
+            except ValueError:
+                return None
+        return {"action": "trash_file", "source": source, "target": "", "location": place, "content": ""}
 
     if re.search(r"(?:что|какие)\s+(?:есть\s+)?(?:файлы|файлов|папки)\b|(?:покажи|список)\s+(?:мне\s+)?(?:файлы|файлов|папки)", lowered):
         return {"action": "list_files", "target": "", "location": place, "content": ""}

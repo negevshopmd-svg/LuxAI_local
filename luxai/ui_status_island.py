@@ -27,7 +27,7 @@ EXPANDED_W = 392
 IDLE = {"dot": (96, 24), "clock": (118, 30), "clock_date": (190, 30)}
 QUICK_ICONS = {"mic": "mic", "quiet": "volume-x", "captions": "captions", "screenshot": "camera",
                "timer": "clock", "clipboard": "clipboard", "jarvis": "jarvis"}
-KIND_ICONS = {"listening": "mic", "speaking": "audio-lines", "working": "sparkles", "waiting": "message-circle",
+KIND_ICONS = {"twitch": "message-square", "listening": "mic", "speaking": "audio-lines", "working": "sparkles", "waiting": "message-circle",
               "error": "x", "reply": "jarvis", "break": "coffee", "dictation": "mic", "convert": "download",
               "notification": "bell", "captions": "captions", "demo": "sparkles", "timer": "clock", "ring": "bell",
               "game": "gamepad-2", "played": "gamepad-2", "discord": "headphones", "steam": "download", "meeting": "clipboard-list",
@@ -42,7 +42,7 @@ def compact_text(activity: Activity) -> str:
         return activity.subtitle
     if activity.kind == "discord" and activity.data.get("where"):
         return activity.data["where"]
-    if activity.kind in ("notification", "error", "break") and activity.subtitle:
+    if activity.kind in ("twitch", "notification", "error", "break") and activity.subtitle:
         return f"{activity.title}: {activity.subtitle}"
     return activity.title
 
@@ -824,7 +824,7 @@ class IslandWindow(QWidget):
         if kind == "game":
             return [("quick:screenshot", t("Снимок экрана", "Screenshot", "Captură")),
                     ("game:hide", t("Скрыть до выхода", "Hide until I quit", "Ascunde până ies"))]
-        if kind in ("notification", "reply", "error", "volume", "battery", "demo", "played", "steam_done"):
+        if kind in ("twitch", "notification", "reply", "error", "volume", "battery", "demo", "played", "steam_done"):
             return [("dismiss", t("Закрыть", "Close", "Închide"))]
         return []
 

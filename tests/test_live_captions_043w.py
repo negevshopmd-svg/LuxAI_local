@@ -201,8 +201,27 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(queued, ["Good evening, in the news.", "Tomorrow it will rain."])
 
     def test_the_engine_reports_many_corrections_through_its_own_signal(self):
-        source = (ROOT / "luxai" / "extensions_runtime.py").read_text(encoding="utf-8")
-        self.assertIn("on_correct_many=(lambda drafts, lines: self._cap_engine_corrected_many.emit(", source)
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from luxai import extensions_catalog as catalog
+        from luxai.extensions_runtime import ExtensionsRuntime
+
+        host = SimpleNamespace(cfg={"language": "ru"}, tray_icon=None, online_planner=None)
+        runtime = ExtensionsRuntime(host)
+        self.addCleanup(lambda: (runtime.deleteLater(), QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)))
+        runtime.state = catalog.normalize_state({"live_captions": {"enabled": True, "settings": {"quality": "hybrid"}}})
+        received = []
+        runtime._cap_engine_corrected_many.connect(lambda *args: received.append(args))
+        with mock.patch.object(lc, "CaptionEngine") as factory, mock.patch("luxai.loopback_audio.LoopbackCapture"), \
+                mock.patch.object(runtime, "_on_cap_corrected_many") as correct:
+            runtime._start_caption_audio()
+            report = factory.call_args.kwargs["on_correct_many"]
+            generation = runtime._cap_engine_gen
+            report(("one", "two"), ("One.", "Two."))
+            self.assertEqual(received, [(["one", "two"], ["One.", "Two."], generation)])
+            correct.assert_called_once_with(["one", "two"], ["One.", "Two."])
+            runtime._stop_caption_audio()
+            report(("old",), ("Old.",))
+            self.assertEqual(correct.call_count, 1)
 
 
 if __name__ == "__main__":

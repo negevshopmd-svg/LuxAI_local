@@ -536,7 +536,7 @@ class CommandRegistry:
 
     def match(self, spoken, prefix="Jarvis", *, source="voice", sensitivity=100, paraphrases=False):
         command = normalize_phrase(strip_wake_name(spoken, prefix))
-        if not command:
+        if not command or len(command) > 1000:
             return None
         # User-created commands override defaults only when exact phrases match.
         entries = self.entries()
@@ -619,6 +619,10 @@ class CommandRegistry:
 
     def disabled_match(self, spoken, prefix="Jarvis", *, sensitivity=100, paraphrases=False):
         """Do not resurrect disabled, deleted or replaced phrases via native/AI routing."""
+        # Both matchers reject a phrase over 1000 characters. Avoid rebuilding
+        # the entire library twice for the same long file payload on the UI thread.
+        if len(normalize_phrase(strip_wake_name(spoken, prefix))) > 1000:
+            return False
         entries = self.entries()
         if any(phrase_matches(item, spoken, prefix) for item in entries):
             return False

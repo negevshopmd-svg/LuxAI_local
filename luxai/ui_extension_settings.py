@@ -353,13 +353,14 @@ class SecretField(QWidget):
 
     def __init__(self, setting, language, saved: bool, parent=None):
         super().__init__(parent)
+        self.secret_key = setting.key
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         self.line = QLineEdit()
         self.line.setEchoMode(QLineEdit.EchoMode.Password)
         self.line.setMaxLength(setting.max_length)
         self.line.setMinimumWidth(280)
-        self.line.textChanged.connect(self.changed.emit)
+        self.line.textChanged.connect(lambda _text: self.changed.emit())
         from luxai.icons import icon
         self.eye = self.line.addAction(icon("eye", color="#94a3b8"), QLineEdit.ActionPosition.TrailingPosition)
         self.eye.triggered.connect(self._toggle)
@@ -371,6 +372,14 @@ class SecretField(QWidget):
         self.line.setEchoMode(QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password)
 
     def set_saved(self, saved: bool, language: str):
+        self.saved = saved
+        if self.secret_key == "obs_password":
+            self.line.setPlaceholderText(text(L("Пароль сохранён", "Password saved", "Parolă salvată") if saved else
+                                              L("Пароль из OBS", "Password from OBS", "Parola din OBS"), language))
+            self.line.setEchoMode(QLineEdit.EchoMode.Password)
+            if hasattr(self, "forget_action"):
+                self.forget_action.setVisible(saved)
+            return
         self.line.setPlaceholderText(w("secret_saved" if saved else "secret_empty", language))
 
     def value(self):
@@ -595,7 +604,7 @@ class FolderField(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         self.line = QLineEdit()
-        self.line.textChanged.connect(self.changed.emit)
+        self.line.textChanged.connect(lambda _text: self.changed.emit())
         browse = QPushButton(ui("browse", language))
         browse.clicked.connect(lambda: self._choose(text(setting.label, language)))
         row.addWidget(self.line, 1)
@@ -823,6 +832,10 @@ class PluginSettingsView(QWidget):
                 setting = next(item for item in plugin.settings if item.key == key)
                 extra = [next(item for item in plugin.settings if item.key == other) for other in groups[key]]
                 self._add_setting(card, setting, extra)
+                continue
+            if plugin.id == "streamer_helper" and key.startswith("@"):
+                from luxai.ui_streamer import add_streamer_row
+                add_streamer_row(self, card, key)
                 continue
             if key == "@status":
                 self._add_status_row(card)
@@ -2052,6 +2065,16 @@ class PluginSettingsView(QWidget):
                 values[setting.key] = validate_value(setting, self._raw(setting.key))
             except ValueError as error:
                 problems.append(f"{text(setting.label, self.language)}: {error}")
+        if self.plugin.id == "streamer_helper":
+            from luxai.obs_control import ObsError, obs_url
+            from luxai.streamer import words
+            from luxai.twitch_chat import channel_name
+            try:
+                obs_url(values.get("obs_host", ""))
+            except ObsError:
+                problems.append(words("bad_host", self.language))
+            if values.get("twitch_channel") and not channel_name(values["twitch_channel"]):
+                problems.append(words("bad_channel", self.language))
         hotkeys = [values[s.key] for s in self.plugin.settings if s.kind == "hotkey" and values.get(s.key)]
         if len(hotkeys) != len(set(hotkeys)):
             problems.append(ui("hotkey_error", self.language))
@@ -2244,6 +2267,12 @@ class PluginSettingsView(QWidget):
                 button.style().polish(button)
 
     def detach(self):
+        if hasattr(self.runtime, "streamer_changed") and hasattr(self, "obs_panel"):
+            for panel in (self.obs_panel, self.twitch_row):
+                try:
+                    self.runtime.streamer_changed.disconnect(panel.render)
+                except (RuntimeError, TypeError):
+                    pass
         if self.runtime is not None and hasattr(self, "captions_button"):
             try:
                 self.runtime.captions_changed.disconnect(self._render_captions_button)

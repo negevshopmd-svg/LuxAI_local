@@ -1,0 +1,187 @@
+"""Prepare, confirm and verify edits to named files in the user's known folders."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import json
+from pathlib import Path
+
+from luxai import chat_attachments as attachments
+from luxai import file_actions as files
+from luxai.file_content import FileProblem, compose
+from luxai.file_requests import FileRequest
+
+_MESSAGES = {
+    "target": ("Уточните имя файла, например «Напиши в index.html простой сайт про тебя».",
+               "Name the file, for example “Write a simple website about you in index.html”.",
+               "Spune numele fișierului, de exemplu „Scrie în index.html un site simplu despre tine”."),
+    "unsafe": ("Укажите только имя файла TXT, MD, LOG, JSON, CSV, HTML или HTM на рабочем столе, в документах или загрузках.",
+               "Use a TXT, MD, LOG, JSON, CSV, HTML or HTM filename in Desktop, Documents or Downloads.",
+               "Indică numele unui fișier TXT, MD, LOG, JSON, CSV, HTML sau HTM din Desktop, Documente sau Descărcări."),
+    "missing": ("Файл «{name}» не найден ({location}). Проверьте имя и папку.",
+                "I couldn’t find “{name}” ({location}). Check the name and folder.",
+                "Nu am găsit „{name}” ({location}). Verifică numele și dosarul."),
+    "empty": ("Уточните, что записать в файл.", "Tell me what to write in the file.",
+              "Spune-mi ce să scriu în fișier."),
+    "replace": ("Укажите точный фрагмент и замену, например «Замени в нём „Привет“ на „Здравствуй“».",
+                "Specify the exact text, for example ‘Replace “Hi” with “Hello” in that file’.",
+                "Indică textul exact, de exemplu «Înlocuiește în el „Bună” cu „Salut”»."),
+    "large": ("Текст слишком длинный для безопасного изменения. Прикрепите файл в чате.",
+              "The text is too long for this edit. Attach the file in chat.",
+              "Textul este prea lung pentru această modificare. Atașează fișierul în chat."),
+    "format": ("Не могу сохранить формат файла. Прикрепите его в чате, чтобы проверить изменения.",
+               "I couldn’t preserve the file format. Attach it in chat to review the changes.",
+               "Nu am putut păstra formatul. Atașează fișierul în chat pentru a verifica modificările."),
+    "model": ("Для такого текста выберите локальную модель в настройках AI или продиктуйте готовый текст в кавычках.",
+              "Select a local model in AI settings to draft this, or give the exact text in quotes.",
+              "Alege un model local în setările AI pentru redactare sau scrie textul exact între ghilimele."),
+    "incomplete": ("Локальная модель не вернула полный текст. Файл не изменён.",
+                   "The local model did not return complete text. The file is unchanged.",
+                   "Modelul local nu a returnat textul complet. Fișierul a rămas neschimbat."),
+    "read": ("Не могу безопасно прочитать «{name}». Проверьте доступ и выберите обычный файл без ссылок.",
+             "I couldn’t safely read “{name}”. Check access and use a regular file, without links.",
+             "Nu am putut citi în siguranță „{name}”. Verifică accesul și folosește un fișier obișnuit, fără legături."),
+    "write": ("Не удалось подтвердить запись в «{name}». Проверьте, не изменён ли файл и не заблокирован ли он.",
+              "I couldn’t verify the write to “{name}”. Check whether it changed or is locked.",
+              "Nu am putut verifica scrierea în „{name}”. Verifică dacă fișierul a fost modificat sau blocat."),
+    "checking": ("Готовлю изменения файла…", "Preparing file changes…", "Pregătesc modificările fișierului…"),
+    "create": ("Создать и заполнить «{name}» ({location})?", "Create and fill “{name}” ({location})?",
+               "Creez și completez „{name}” ({location})?"),
+    "edit": ("Изменить «{name}» ({location}) с резервной копией?",
+             "Edit “{name}” ({location}) and keep a backup?",
+             "Modific „{name}” ({location}) și păstrez o copie de siguranță?"),
+    "overwrite": ("Заменить содержимое «{name}» ({location}) с резервной копией?",
+                  "Replace the contents of “{name}” ({location}) and keep a backup?",
+                  "Înlocuiesc conținutul din „{name}” ({location}) și păstrez o copie de siguranță?"),
+    "cancelled": ("Действие отменено.", "Action cancelled.", "Acțiune anulată."),
+    "created": ("Проверено. Файл «{name}» создан и заполнен ({location}).",
+                "Created and verified the contents of “{name}” ({location}).",
+                "Am creat și am verificat conținutul fișierului „{name}” ({location})."),
+    "saved": ("Проверено. Файл «{name}» обновлён ({location}). Резервная копия сохранена.",
+              "Updated and verified “{name}” ({location}). A backup was saved.",
+              "Am actualizat și verificat „{name}” ({location}). Am păstrat o copie de siguranță."),
+    "same": ("В «{name}» уже такой текст. Изменения не нужны.",
+             "“{name}” already contains that text. No changes were needed.",
+             "„{name}” conține deja acest text. Nu a fost nevoie de modificări."),
+}
+
+
+def message(key, language, name="", location=""):
+    return _MESSAGES[key][{"ru": 0, "en": 1, "ro": 2}[language]].format(name=name, location=location)
+
+
+@dataclass(frozen=True)
+class FileResult:
+    key: str
+    name: str = ""
+    location: str = ""
+
+    @property
+    def ok(self):
+        return self.key in {"created", "saved", "same"}
+
+    def reply(self, language):
+        return message(self.key, language, self.name, self.location)
+
+
+@dataclass(frozen=True)
+class PreparedEdit:
+    name: str
+    location: str
+    text: str
+    proposal: attachments.EditProposal | None
+    question: str
+
+
+def _destination(request, last):
+    name, place = request.target, request.location
+    if name == "@last":
+        if not last or (place and last.get("location") != place):
+            raise FileProblem("target")
+        name, place = last.get("name", ""), last.get("location", "")
+    elif not place:
+        place = last.get("location") if last and last.get("name", "").casefold() == name.casefold() else "desktop"
+    if place not in files.ALLOWED_LOCATIONS or not name or Path(name).suffix.lower() not in files.ALLOWED_EXTENSIONS:
+        raise FileProblem("unsafe")
+    suffix = Path(name).suffix.lower()
+    if request.file_type and request.file_type != (".html" if suffix == ".htm" else suffix):
+        raise FileProblem("target")
+    if files.safe_name(name) != name or attachments._is_secret_name(name):
+        raise FileProblem("unsafe")
+    return name, place
+
+
+def _read(name, place):
+    path = files.resolve_user_item(name, place)
+    if not path.is_file() or path.stat().st_nlink > 1:
+        raise FileProblem("read")
+    item = attachments.load_attachment(path, allow_folder=False)
+    if item.truncated:
+        raise FileProblem("large")
+    if not item.editable or item.kind != "text":
+        raise FileProblem("format")
+    return item
+
+
+def _question(request, item, content, language, location):
+    # Filling an empty file or Jarvis's blank scaffold is a routine operation.
+    original = item.text.strip()
+    if item.path.suffix.lower() in {".html", ".htm"} and original == files.html_scaffold(item.name).strip():
+        original = ""
+    replaced = request.operation in {"rewrite", "revise"} or (
+        request.operation == "write" and content.startswith("<!doctype html>")
+        and not content.startswith(original.split("</body>")[0].rstrip()))
+    kind = "overwrite" if original and replaced else "edit"
+    return ("⚠ " if original else "") + message(kind, language, item.name, location)
+
+
+def prepare(request: FileRequest, last, language, agent) -> PreparedEdit | FileResult:
+    """Called on a worker. Nothing is written while selecting or drafting."""
+    name, location = "", ""
+    try:
+        if request.problem:
+            raise FileProblem(request.problem)
+        name, location = _destination(request, last)
+        item = None if request.create else _read(name, location)
+        old = item.text if item else ""
+        target = Path(name)
+        content = compose(request, old, target.suffix.lower(), language, agent, target.stem)
+        if target.suffix.lower() == ".json":
+            try:
+                json.loads(content)
+            except (ValueError, RecursionError):
+                raise FileProblem("format")
+        if item is None:
+            if len(content) > 4096:
+                raise FileProblem("large")
+            return PreparedEdit(name, location, content, None, message("create", language, name, location))
+        if len(content) > attachments.MAX_EXTRACTED_CHARS:
+            raise FileProblem("large")
+        if old == content:
+            return FileResult("same", name, location)
+        proposal = attachments.propose_text_edit([item], item.id, content)
+        if proposal.export_only:
+            raise FileProblem("format")
+        question = _question(request, item, content, language, location)
+        return PreparedEdit(name, location, content, proposal, question)
+    except FileProblem as exc:
+        return FileResult(str(exc), name, location)
+    except FileNotFoundError:
+        return FileResult("missing", name, location)
+    except (OSError, ValueError):
+        return FileResult("read", name, location)
+
+
+def commit(edit: PreparedEdit, *, confirmed=False, cancelled=None) -> FileResult:
+    """Use the exact approved snapshot and verify bytes before reporting success."""
+    if not confirmed or (cancelled and cancelled()):
+        return FileResult("cancelled")
+    try:
+        if edit.proposal is None:
+            path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text)
+            return FileResult("created", path.name, edit.location)
+        result = attachments.apply_text_edit(edit.proposal, confirmed=True, cancelled=cancelled)
+        return FileResult("saved", result.path.name, edit.location)
+    except InterruptedError:
+        return FileResult("cancelled")
+    except (OSError, ValueError):
+        return FileResult("write", edit.name, edit.location)

@@ -17,12 +17,13 @@ from dataclasses import dataclass, field
 
 # Kinds in the order they win when several are active at once (first = most important).
 PRIORITY = ("ring", "error", "listening", "speaking", "working", "waiting", "break", "meeting", "dictation", "convert",
-            "notification", "played", "steam_done", "volume", "reply", "discord", "game", "steam", "timer", "media",
+            "twitch", "notification", "played", "steam_done", "volume", "reply", "discord", "game", "steam", "timer", "media",
             "captions", "battery", "demo")
 # Kinds that only flash for a few seconds.
-TRANSIENT = {"error", "notification", "volume", "reply", "battery", "demo", "played", "steam_done"}
+TRANSIENT = {"twitch", "error", "notification", "volume", "reply", "battery", "demo", "played", "steam_done"}
 # Colour of each kind (the «activity» accent mode).
 COLORS = {
+    "twitch": "#bf94ff",
     "ring": "#ff9f0a", "error": "#ff453a", "listening": "#30d158", "speaking": "#0a84ff", "working": "#bf5af2",
     "waiting": "#ffd60a", "break": "#32d74b", "dictation": "#ff375f", "convert": "#64d2ff", "notification": "#0a84ff",
     "volume": "#ffffff", "reply": "#5e9cff", "timer": "#ff9f0a", "media": "#ff375f", "captions": "#64d2ff",
@@ -31,16 +32,17 @@ COLORS = {
 }
 # Which source each kind belongs to: every source has its own priority in the settings (or «Off»).
 SOURCE = {
+    "twitch": "twitch",
     "ring": "timers", "timer": "timers", "listening": "jarvis", "speaking": "jarvis", "working": "jarvis",
     "waiting": "jarvis", "error": "jarvis", "reply": "jarvis", "break": "breaks", "dictation": "tools",
     "convert": "tools", "captions": "tools", "notification": "notifications", "volume": "volume", "media": "media",
     "battery": "battery", "game": "games", "played": "games", "discord": "discord", "steam": "steam",
     "steam_done": "steam", "meeting": "tools",
 }
-SOURCES = ("jarvis", "discord", "games", "steam", "media", "timers", "notifications", "volume", "tools", "breaks",
+SOURCES = ("twitch", "jarvis", "discord", "games", "steam", "media", "timers", "notifications", "volume", "tools", "breaks",
            "battery")
 LEVELS = {"off": -1, "low": 0, "normal": 1, "high": 2, "top": 3}
-DEFAULT_LEVELS = {"jarvis": "normal", "discord": "normal", "games": "normal", "steam": "normal", "media": "normal",
+DEFAULT_LEVELS = {"twitch": "normal", "jarvis": "normal", "discord": "normal", "games": "normal", "steam": "normal", "media": "normal",
                   "timers": "normal", "notifications": "off", "volume": "normal", "tools": "normal", "breaks": "normal",
                   "battery": "low"}
 BUBBLE_KINDS = ("timer", "media", "captions", "dictation", "convert", "game", "discord", "steam", "meeting")

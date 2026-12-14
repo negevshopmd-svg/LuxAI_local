@@ -93,6 +93,11 @@ def parse_action(text: str) -> dict | None:
         return validate_step({"action": "wait_seconds", "target": pause[1]})
     typing = re.fullmatch(r"(?:напечатай|введи|напиши|type|write|scrie|scrii|tastează|tasteaza|introdu)\s+(?:(?:текст|(?:the\s+)?text|textul)\s+)?(.{1,350})", original, re.I)
     if typing:
+        # A file destination must never become unreviewed keystrokes, even in
+        # the command wizard or a fallback route outside the chat dispatcher.
+        from luxai.file_requests import is_chat_draft, parse_file_edit
+        if parse_file_edit(original) is not None or is_chat_draft(original):
+            return None
         return validate_step({"action": "type_text", "target": typing[1]})
     return None
 

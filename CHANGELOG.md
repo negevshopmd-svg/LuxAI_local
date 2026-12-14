@@ -1,3 +1,12 @@
+## 0.4.6l — Streamer helper and verified file edits (2026-12-14)
+
+- Enable Streamer helper to control local OBS Studio through WebSocket 5. Check the connection, switch scenes, mute a microphone, record, pause or resume, and save replay clips. Starting or ending a broadcast requires confirmation on this PC. Windows protects the optional password.
+- Read a public Twitch chat on the status island, in a click-through feed, aloud, or in any combination. Preview messages and adjust appearance, priority, speech rate limits and filters. Chat messages never execute commands.
+- Distinguish writing to a named file or the last file in this session from dictation and drafting a reply. Preserve literal text, the selected folder and duplicate suffixes. Verify saved content and back up existing files. A simple website about Jarvis works offline, with a local GGUF model available for other drafts.
+- Mark owner commands from Telegram before dispatch, preserve long file payloads and keep sensitive confirmations on the PC. Avoid inferring a delete target from unrelated phrases. Show release notes separated by a dash in all three languages.
+- Tested with an isolated portable OBS instance, synthetic audio, a public read-only Twitch connection, a local test model and temporary Windows folders.
+- Not tested live: a public broadcast, sending real Telegram messages, a physical microphone, the user's own OBS profile or editing the user's real Desktop.
+
 ## 0.4.6k — Offline translation and synchronized browser captions (2026-12-13)
 
 - Use local language detection, Whisper codes and the pinned NLLB source tags. Translate complete sentences in small batches and reuse repeated translations in memory.

@@ -523,7 +523,7 @@ def _verify_original(attachment: Attachment) -> None:
 
 
 def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
-                    backup_root: str | Path | None = None) -> EditResult:
+                    backup_root: str | Path | None = None, cancelled=None) -> EditResult:
     """Apply a reviewed proposal to its original selected file, with backup."""
     if confirmed is not True:
         raise AttachmentError("Preview and confirm the proposed edit before applying it.")
@@ -532,6 +532,8 @@ def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
     attachment = proposal.attachment
     if hashlib.sha256(attachment.content).hexdigest() != attachment.sha256:
         raise AttachmentError("The attachment snapshot is invalid. Select the file again.")
+    if cancelled and cancelled():
+        raise InterruptedError("File edit cancelled.")
     _verify_original(attachment)
     backup_directory = Path(backup_root) if backup_root is not None else BACKUP_ROOT
     backup_directory = backup_directory.expanduser().absolute()
@@ -556,13 +558,15 @@ def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
                 os.fsync(output.fileno())
             os.chmod(temporary, stat.S_IMODE(attachment.path.stat().st_mode))
             _verify_original(attachment)  # Recheck after backup and staging.
+            if cancelled and cancelled():
+                raise InterruptedError("File edit cancelled.")
             os.replace(temporary, attachment.path)
             applied, _ = _read_file(attachment.path)
             if hashlib.sha256(applied).hexdigest() != hashlib.sha256(proposal.new_content).hexdigest():
                 raise AttachmentError("The file changed while the edit was being verified. The original backup is retained.")
         finally:
             temporary.unlink(missing_ok=True)
-    except AttachmentError:
+    except (AttachmentError, InterruptedError):
         raise
     except OSError as exc:
         raise AttachmentError(f"The edit could not be applied safely: {type(exc).__name__}. The original or backup remains available.") from exc

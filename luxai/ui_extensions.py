@@ -229,13 +229,18 @@ class ConnectionCard(QFrame):
         for widget in self.findChildren(QWidget):
             widget.setProperty("i18n_skip", True)
 
-    def update_card(self, state, language):
+    def update_card(self, state, language, runtime=None):
         identifier, _, title, users, field = self.connection
         self.name.setText(text(title, language))
         self.used.setText(ui("used_by", language, names=", ".join(text(PLUGIN_BY_ID[u].title, language) for u in users)))
         configured = bool(state.get(users[0], {}).get("settings", {}).get(field))
-        self.status.setText(ui("connected" if configured else "not_connected", language))
-        self.dot.set_color("#32b87a" if configured else "#7c8696")
+        if identifier in ("obs", "twitch"):
+            from luxai.ui_streamer import connection_status
+            label, color = connection_status(identifier, runtime, language, configured)
+        else:
+            label, color = ui("connected" if configured else "not_connected", language), ("#32b87a" if configured else "#7c8696")
+        self.status.setText(label)
+        self.dot.set_color(color)
         self.button.setText(ui("configure", language))
 
 
@@ -348,6 +353,8 @@ class ExtensionsPage(QWidget):
             card.configure.connect(self.open_settings)
             column.addWidget(card)
             self.connection_cards.append(card)
+        if hasattr(runtime, "streamer_changed"):
+            runtime.streamer_changed.connect(self._update_connections)
         column.addStretch()
         self.stack.addWidget(connections)
 
@@ -507,9 +514,12 @@ class ExtensionsPage(QWidget):
             self.content_layout.addWidget(empty)
         self.content_layout.addStretch()
         self._render_cards()
-        for card in self.connection_cards:
-            card.update_card(self.state, language)
+        self._update_connections()
         self._update_topic_buttons()
+
+    def _update_connections(self):
+        for card in self.connection_cards:
+            card.update_card(self.state, self.language, self.runtime)
 
     def _render_cards(self):
         for plugin_id, card in self.cards.items():
@@ -632,8 +642,7 @@ class ExtensionsPage(QWidget):
         """Audit 7 #14: main could not write config.json and put the old state back — show that state."""
         self.state = normalize_state(previous)
         self._render_cards()
-        for card in self.connection_cards:
-            card.update_card(self.state, self.language)
+        self._update_connections()
         view = self.settings_view
         if view is not None and hasattr(view, "save_failed"):
             entry = self.state.get(view.plugin.id, {})
@@ -642,8 +651,7 @@ class ExtensionsPage(QWidget):
     def _commit(self):
         self.state = normalize_state(self.state)
         self._render_cards()
-        for card in self.connection_cards:
-            card.update_card(self.state, self.language)
+        self._update_connections()
         self.state_changed.emit(copy.deepcopy(self.state))
 
 

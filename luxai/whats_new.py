@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DATES_FILE = Path(__file__).resolve().parent / "assets" / "release_dates.json"
 README = {"ru": "README_RU.txt", "en": "README_EN.txt", "ro": "README_RO.txt"}
-VERSION = re.compile(r"^(\d+\.\d+\.\d+[a-z]?):\s+(.*)$")
+VERSION = re.compile(r"^(\d+\.\d+\.\d+[a-z]?)(?::|\s+[—–])\s+(.*)$")
 VERSION_IN_TEXT = re.compile(r"\b(\d+\.\d+\.\d+[a-z]?)\b")
 
 

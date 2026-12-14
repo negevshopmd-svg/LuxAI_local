@@ -447,7 +447,7 @@ class IslandMixin:
         actions = {"break": lambda: self._island_break("done"), "ring": lambda: self._island_ring("stop"),
                    "speaking": self._island_stop_voice, "media": lambda: self._island_media("play_pause"),
                    "dictation": lambda: self._island_dictation("stop"), "captions": self._island_open_captions,
-                   "notification": self._island_dismiss, "reply": self._island_open, "error": self._island_open,
+                   "twitch": self._island_dismiss, "notification": self._island_dismiss, "reply": self._island_open, "error": self._island_open,
                    "volume": self._island_dismiss, "battery": self._island_dismiss, "demo": self._island_dismiss,
                    "played": self._island_dismiss, "game": lambda: self._island.peek(5.0) if self._island else None,
                    "discord": lambda: self._island_discord("mic"), "steam": lambda: self._island_steam("open"),

@@ -303,6 +303,7 @@ class MainWindow(QMainWindow):
     adaptive_task_progress = Signal(str, str)
     direct_macro_ready = Signal(str, object, str, int)
     direct_task_ready = Signal(str, str, str)
+    file_edit_ready = Signal(int, str, str, object)
     screen_inspection_ready = Signal(str, object, str)
     ocr_setup_ready = Signal(bool, str)
     selected_summary_ready = Signal(str, str, str)
@@ -333,6 +334,7 @@ class MainWindow(QMainWindow):
         self.online_planner = OnlinePlanner(self.cfg)
         self.online_plan_ready.connect(self._on_online_plan)
         self.direct_task_ready.connect(self._on_direct_task_ready)
+        self.file_edit_ready.connect(self._on_file_edit_ready)
         self.steam_game_ready.connect(self._on_steam_game_ready)
         self.screen_inspection_ready.connect(self._on_screen_inspection_ready)
         self.ocr_setup_ready.connect(self._on_ocr_setup_ready)
@@ -738,7 +740,10 @@ class MainWindow(QMainWindow):
         queued = [group for group in self._command_queue if not any(group is old for old in before)]
         for group in queued:
             group["origin"] = dict(origin)
-        if not queued and getattr(self, "extensions_runtime", None) is not None:
+        if queued:
+            # Dispatch only after the remote permission boundary and reply address are attached.
+            self._dispatch_command()
+        elif getattr(self, "extensions_runtime", None) is not None:
             self.extensions_runtime.remote_command_finished(dict(origin), "\n".join(replies).strip(), ok=True)
         return True
 
@@ -2824,30 +2829,53 @@ class MainWindow(QMainWindow):
                 label.setText(value)
                 label.setVisible(bool(value))
 
-    def run_command(self, text):
-        """Queue multi-part commands, routing unfamiliar ones off the UI thread."""
-        text = str(text or "").strip()
-        if not text:
-            return
+    def _queue_file_request(self, text):
+        """Keep literal data together, including aliases, app names and command-chain words."""
+        from luxai.file_requests import file_command, is_chat_draft
+        prefix = getattr(self, "cfg", {}).get("wake_prefix", "Jarvis")
+        request = file_command(text, prefix)
+        if request is None and not is_chat_draft(text, prefix):
+            return False
+        if self.apply_settings() is False:
+            return True
+        if len(self._command_queue) >= 8:
+            self.mic_status.setText(tr("Очередь заполнена. Подождите завершения команды."))
+            return True
+        self._command_queue.append({
+            "parts": [text], "answers": [], "routes": [], "original_text": text, "file_request": request,
+        })
+        self._dispatch_command()
+        return True
+
+    def _consume_command_mode(self, text):
+        """Resolve a pending turn or capture a complete writing request before normalizing words."""
         if not self.dictation_active and mode_control(text, getattr(self, "cfg", {})) == "stop":
             self.stop_command_chain()
-            return
+            return True
         from luxai.task_intents import is_task_cancel
-        if is_task_cancel(text) and getattr(self, "_attachment_active", None):
+        cancel = is_task_cancel(text)
+        if cancel and getattr(self, "_command_queue", None) and self._command_queue[0].get("editing_file"):
+            self.stop_command_chain()
+            return True
+        if cancel and getattr(self, "_attachment_active", None):
             self._attachment_token += 1
             self._attachment_active = None
             self.cancel_attachment.hide()
             self._resolved_command(self._active_text or text, tr("Обработка файлов отменена."))
-            return
+            return True
         if getattr(self, "_pending_discord_message", None) is not None:
             self._continue_discord_message(text)
-            return
-        if is_task_cancel(text) and (getattr(self, "_adaptive_runtime", None) or getattr(self, "_pending_agent_task", None)):
+            return True
+        if cancel and (getattr(self, "_adaptive_runtime", None) or getattr(self, "_pending_agent_task", None)):
             self._cancel_adaptive_task()
-            return
+            return True
+        if (not self.dictation_active and not self.command_wizard.active
+                and getattr(self, "_pending_agent_task", None) is None
+                and MainWindow._queue_file_request(self, text)):
+            return True
         if self.dictation_active:
             self._type_voice_chunk(text)
-            return
+            return True
         if is_dictation_start(text):
             self.dictation_active = True
             prompt = (
@@ -2857,13 +2885,13 @@ class MainWindow(QMainWindow):
             )
             self.append_message("Jarvis", prompt, "#a5b9dc")
             self.mic_status.setText("Диктовка включена — скажите «стоп» для завершения")
-            return
+            return True
         if self.command_wizard.active:
             self._wizard_handle_answer(text)
-            return
+            return True
         if is_create_command_request(text):
             self.start_voice_command_wizard()
-            return
+            return True
         pending = getattr(self, "_pending_agent_task", None)
         if pending is not None:
             self._pending_agent_task = None
@@ -2876,11 +2904,11 @@ class MainWindow(QMainWindow):
                 "adaptive_resume": {**pending, "clarification": text},
             })
             self._dispatch_command()
-            return
-        # 0.4.4i: «микро в дс» = «микрофон в дискорде». Only here, after dictation, a Discord message being
-        # composed and answers to Jarvis's questions, so text that is sent or typed as it is stays untouched.
-        from luxai.short_names import expand_short_names
-        text = expand_short_names(text)
+            return True
+        return False
+
+    def _dispatch_text_extension(self, text):
+        """Give enabled extensions the first turn for their own commands."""
         # Timers and alarms (extension). Saved commands with the same phrase win.
         runtime = getattr(self, "extensions_runtime", None)
         if runtime is not None and not self._saved_command_matches(text):
@@ -2891,7 +2919,7 @@ class MainWindow(QMainWindow):
             from luxai.extensions_runtime import AsyncReply
             if isinstance(reply, AsyncReply):
                 self.mic_status.setText(tr("Перевожу…") if reply == "…" else str(reply))
-                return
+                return True
             if reply:
                 # A translation is spoken in its own language (an English one with the English voice).
                 taken = getattr(runtime, "take_reply_language", None)
@@ -2901,7 +2929,26 @@ class MainWindow(QMainWindow):
                 self.mic_status.setText(reply.split("\n")[0])
                 if self.cfg.get("tts_enabled", True):
                     self._queue_speech(reply, spoken_language)
-                return
+                return True
+        return False
+
+    def run_command(self, text):
+        """Queue multi-part commands, routing unfamiliar ones off the UI thread."""
+        text = str(text or "").strip()
+        if not text:
+            return
+        if MainWindow._consume_command_mode(self, text):
+            return
+        # 0.4.4i: «микро в дс» = «микрофон в дискорде». Only here, after dictation, a Discord message being
+        # composed and answers to Jarvis's questions, so text that is sent or typed as it is stays untouched.
+        from luxai.short_names import expand_short_names
+        from luxai.streamer import obs_request
+        # A scene name such as "DS" or "Mic" is literal, not an app/device abbreviation.
+        obs = obs_request(text, self.cfg.get("wake_prefix", "Jarvis"))
+        if not obs or obs[0] != "scene":
+            text = expand_short_names(text)
+        if MainWindow._dispatch_text_extension(self, text):
+            return
         self.apply_settings()
         # "You missed, try again" is meaningful feedback about the LAST
         # desktop goal, not a new small-talk request. Retry from a NEW image
@@ -3103,6 +3150,90 @@ class MainWindow(QMainWindow):
         self._current_route = ("Windows: локальная команда" if mode == "native"
                                else "Open-Meteo" if mode == "weather" else "локальный OCR")
         self._resolved_command(text, answer)
+
+    def _start_draft_reply(self, text):
+        """Write an answer in chat without planning desktop actions or typing into another app."""
+        from luxai.response_language import language_instruction
+        language = reply_language(self.cfg, text)
+        generation = self._command_generation
+        fallback = bool(self.cfg.get("local_llm_fallback_enabled", True))
+        task = ("Compose the text or example code requested by the user. Do not run commands or claim to have "
+                "changed files. " + language_instruction(language))
+
+        def run():
+            try:
+                answer = self.online_planner.rewrite_text(text, task)
+                if not answer and not self._closed and generation == self._command_generation:
+                    answer = self.agent.handle_chat(text, draft=True) if fallback else {
+                        "ru": "Не удалось подготовить текст. Проверьте подключение к облачному AI.",
+                        "en": "I could not draft the text. Check the cloud AI connection.",
+                        "ro": "Nu am putut redacta textul. Verifică legătura cu AI-ul cloud.",
+                    }[language]
+            except Exception as exc:
+                answer = self._error_message(exc)
+            if not self._closed and generation == self._command_generation:
+                try:
+                    self.local_reply_ready.emit(text, answer, generation)
+                except RuntimeError:
+                    pass
+
+        self._current_route = {"ru": "ответ в чате", "en": "chat reply", "ro": "răspuns în chat"}[language]
+        threading.Thread(target=run, daemon=True, name="JarvisChatDraft").start()
+
+    def _start_file_edit(self, text, request):
+        from luxai.file_edits import message
+        language = reply_language(self.cfg, text)
+        self._command_queue[0]["editing_file"] = True
+        self.agent.last_execution_success = False
+        self.mic_status.setText(message("checking", language))
+        self._file_edit_worker(self._command_generation, text, language, request)
+
+    def _file_edit_worker(self, generation, text, language, work):
+        from luxai.file_edits import FileResult, PreparedEdit, commit, prepare
+        agent = self.agent
+        last = dict(agent.last_file or {})
+
+        def cancelled():
+            return self._closed or self._command_generation != generation
+
+        def run():
+            if cancelled():
+                return
+            try:
+                if isinstance(work, PreparedEdit):
+                    result = commit(work, confirmed=True, cancelled=cancelled)
+                else:
+                    result = prepare(work, last, language, agent)
+            except Exception:
+                result = FileResult("write" if isinstance(work, PreparedEdit) else "read", work.name
+                                    if isinstance(work, PreparedEdit) else work.target)
+            if not cancelled():
+                try:
+                    self.file_edit_ready.emit(generation, text, language, result)
+                except RuntimeError:
+                    pass
+
+        threading.Thread(target=run, daemon=True, name="JarvisFileEdit").start()
+
+    def _on_file_edit_ready(self, generation, text, language, result):
+        from luxai.file_edits import FileResult, PreparedEdit
+        if (self._closed or generation != self._command_generation or not self._processing
+                or self._active_text != text or not self._command_queue):
+            return
+        if isinstance(result, PreparedEdit):
+            approved = self.confirm_action(result.question)
+            # The dialog runs a nested event loop. A stop or new request invalidates this approval.
+            if self._closed or generation != self._command_generation:
+                return
+            if approved:
+                self._file_edit_worker(generation, text, language, result)
+                return
+            result = FileResult("cancelled")
+        self._command_queue[0].pop("editing_file", None)
+        if not result.ok:
+            self._command_queue[0]["outcome_status"] = "failed"
+        self._current_route = {"ru": "локальные файлы", "en": "local files", "ro": "fișiere locale"}[language]
+        self._resolved_command(text, self.agent.finish_file_edit(text, result, language))
 
     def _start_native_plan(self, text, plan):
         """Approve one explicit local request on Qt, then verify it off-thread."""
@@ -3455,6 +3586,8 @@ class MainWindow(QMainWindow):
         return result
 
     def _dispatch_command(self):
+        if isinstance(getattr(self, "_remote_text_replies", None), list):
+            return  # run_remote_text labels all newly queued groups before executing any step.
         if self._processing or self._closed or not self._command_queue:
             return
         current = self._command_queue[0]
@@ -3540,6 +3673,18 @@ class MainWindow(QMainWindow):
             return True
 
         saved = self.command_registry.match(text, prefix, **_command_match_options(self.cfg))
+        from luxai.command_registry import phrase_matches
+        from luxai.file_requests import FileRequest, file_command, is_chat_draft
+        request = current.pop("file_request") if "file_request" in current else file_command(text, prefix)
+        exact_saved = saved is not None and phrase_matches(saved, text, prefix)
+        if request is not None:
+            if exact_saved and not saved.get("learned"):
+                self._execute_registered(text, saved)
+            elif isinstance(request, FileRequest):
+                self._start_file_edit(text, request)
+            else:
+                self._start_native_plan(text, request)
+            return True
         from luxai.macro_planner import is_discord_message_request
         from luxai.visual_reasoner import is_visual_goal
         feedback = self._command_queue[0].get("visual_feedback", "")
@@ -3565,8 +3710,6 @@ class MainWindow(QMainWindow):
             return True
         protected_workflow = bool(is_discord_message_request(text) or detect_research_dm_request(text)
                                   or detect_discord_screen_review(text) or looks_like_discord_screen_review(text))
-        from luxai.command_registry import phrase_matches
-        exact_saved = saved is not None and phrase_matches(saved, text, prefix)
         if exact_saved and saved.get("builtin") and not protected_workflow:
             from luxai.default_chrome_commands import CHROME_PRESET_GROUPS
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
@@ -3580,19 +3723,16 @@ class MainWindow(QMainWindow):
                 self._execute_registered(text, saved)
                 return True
         if not protected_workflow and (not exact_saved or saved.get("learned")):
-            from luxai.file_actions import parse_create_request
             from luxai.office_shortcuts import office_draft_kind
-            if saved is None or saved.get("builtin") or saved.get("learned"):
-                create = parse_create_request(text, prefix)
-                if create is not None:
-                    self._start_native_plan(text, create)
-                    return True
             kind = office_draft_kind(text, prefix)
             if kind:
                 if current.get("origin"):
                     self._resolved_command(text, tr("Откройте чат Jarvis на компьютере для работы с Office."))
                 else:
                     self._start_attachment_chat(text, (), office_kind=kind)
+                return True
+            if is_chat_draft(text, prefix):
+                self._start_draft_reply(text)
                 return True
         ctx.update(saved=saved, feedback=feedback, protected_workflow=protected_workflow,
                    manual_saved=saved is not None and not saved.get("builtin", False)

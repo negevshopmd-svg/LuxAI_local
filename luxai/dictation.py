@@ -355,6 +355,11 @@ def voice_dictation_request(text: str, phrases: str, wake: str = "") -> str | No
         match = re.match(re.escape(phrase).replace(r"\ ", r"\s+") + r"(?=$|[\s,.:;!?—–-])[\s,.:;!?—–-]*",
                          value, flags=re.IGNORECASE)
         if match:
+            # Smart dictation runs before the command dispatcher. Defer a
+            # named/last-file destination to its normal wake and approval checks.
+            from luxai.file_requests import file_command, is_chat_draft
+            if file_command(value, wake) is not None or is_chat_draft(value, wake):
+                return None
             return value[match.end():].strip()
     return None
 

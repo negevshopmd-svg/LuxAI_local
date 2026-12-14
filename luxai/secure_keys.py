@@ -29,12 +29,14 @@ LEGACY_OPENAI_FILE = LEGACY_SECRET_DIR / "openai_key.dpapi"
 def _validate_secret_provider(provider: str) -> None:
     # Speech credentials share DPAPI storage, but Fish is not a chat/agent
     # provider and must never be offered as an OpenAI-compatible endpoint.
-    if provider not in ("fish", "telegram"):
+    if provider not in ("fish", "telegram", "obs"):
         provider_config(provider)
 
 
 def _environment_variable(provider: str) -> str:
     _validate_secret_provider(provider)
+    if provider == "obs":
+        return "LUXAI_OBS_PASSWORD"
     if provider == "telegram":
         return "TELEGRAM_BOT_TOKEN"
     return "FISH_API_KEY" if provider == "fish" else ENV_VARS[provider]
@@ -147,7 +149,8 @@ def store_api_key(key: str, provider: str = "openai") -> None:
     """DPAPI round-trip verified before replacing the previous saved key."""
     _validate_secret_provider(provider)
     key = str(key).strip()
-    if not key or len(key) > 2048 or any(ord(ch) < 33 or ord(ch) == 127 for ch in key):
+    minimum = 32 if provider == "obs" else 33  # OBS passwords can include spaces
+    if not key or len(key) > 2048 or any(ord(ch) < minimum or ord(ch) == 127 for ch in key):
         raise ValueError("Invalid API key")
     encrypted = _win_crypt(key.encode("utf-8"), encrypt=True)
     SECRET_DIR.mkdir(parents=True, exist_ok=True)

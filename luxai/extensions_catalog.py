@@ -796,6 +796,10 @@ PLUGINS: tuple[Plugin, ...] = (
                  options=(("off", L("Выключено", "Off", "Oprit")), ("low", L("Низкий", "Low", "Scăzut")),
                           ("normal", L("Обычный", "Normal", "Normal")), ("high", L("Высокий", "High", "Ridicat")),
                           ("top", L("Всегда первым", "Always first", "Mereu primul")))),
+         Setting("p_twitch", "choice", L("Чат Twitch", "Twitch chat", "Chat Twitch"), "normal",
+                 options=(("off", L("Выключено", "Off", "Oprit")), ("low", L("Низкий", "Low", "Scăzut")),
+                          ("normal", L("Обычный", "Normal", "Normal")), ("high", L("Высокий", "High", "Ridicat")),
+                          ("top", L("Всегда первым", "Always first", "Mereu primul")))),
          Setting("p_tools", "choice", L("Диктовка, субтитры, конвертер", "Dictation, captions, converter", "Dictare, subtitrări, convertor"), "normal",
                  options=(("off", L("Выключено", "Off", "Oprit")), ("low", L("Низкий", "Low", "Scăzut")),
                           ("normal", L("Обычный", "Normal", "Normal")), ("high", L("Высокий", "High", "Ridicat")),
@@ -1119,12 +1123,51 @@ PLUGINS: tuple[Plugin, ...] = (
           "Twitch chat — on the island, as an overlay and aloud.",
           "Controlează OBS prin voce și comenzi: live, înregistrare, scene, microfon, clipuri. "
           "Chatul Twitch — pe insulă, peste ferestre și cu voce."),
-        False,
-        (Setting("obs_host", "text", L("Адрес OBS WebSocket", "OBS WebSocket address", "Adresa OBS WebSocket"), "127.0.0.1:4455", max_length=100,
-                 hint=L("Пароль хранится в защищённом хранилище Windows.", "The password is kept in Windows protected storage.",
-                        "Parola se păstrează în stocarea protejată Windows.")),
-         Setting("twitch_channel", "text", L("Канал Twitch", "Twitch channel", "Canal Twitch"), "", max_length=60),
-         Setting("read_chat", "bool", L("Читать чат вслух", "Read chat aloud", "Citește chatul cu voce"), False)),
+        True,
+        (Setting("obs_host", "text", L("Адрес WebSocket", "WebSocket address", "Adresa WebSocket"),
+                 "127.0.0.1:4455", max_length=100,
+                 hint=L("На этом компьютере. Стандартный порт 4455.", "On this PC. The default port is 4455.",
+                        "Pe acest PC. Portul implicit este 4455.")),
+         Setting("obs_password", "secret", L("Пароль WebSocket", "WebSocket password", "Parola WebSocket"), "",
+                 max_length=256, hint=L("Хранится в защищённом хранилище Windows.",
+                                       "Saved in protected Windows storage.", "Salvată în stocarea protejată Windows.")),
+         Setting("mic_input", "text", L("Микрофон в OBS", "OBS microphone", "Microfon în OBS"), "", max_length=256,
+                 hint=L("Пустое поле — первый вход Mic/Aux.",
+                        "Source name. Leave blank for the first Mic/Aux.",
+                        "Numele sursei. Lasă gol pentru primul Mic/Aux.")),
+         Setting("twitch_channel", "text", L("Канал Twitch", "Twitch channel", "Canal Twitch"), "", max_length=100,
+                 hint=L("Имя или ссылка на публичный канал.", "Public channel name or link.", "Numele sau linkul canalului public.")),
+         Setting("chat_island", "bool", L("На островке", "On the status island", "Pe insula de stare"), True,
+                 hint=L("Включите «Островок» и задайте приоритет чата.", "Enable the status island and set the chat priority there.", "Activează insula de stare și alege acolo prioritatea chatului.")),
+         Setting("chat_overlay", "bool", L("Поверх окон", "Over other windows", "Peste ferestre"), True,
+                 hint=L("Лента пропускает нажатия мыши.", "Clicks pass through the chat.", "Clicurile trec prin chat.")),
+         Setting("read_chat", "bool", L("Читать чат вслух", "Read chat aloud", "Citește chatul cu voce"), False,
+                 hint=L("Текст передаётся выбранному голосу Jarvis. Звук может попасть в эфир.",
+                        "Uses the selected Jarvis voice. The stream may pick up the sound.",
+                        "Folosește vocea aleasă în Jarvis. Sunetul se poate auzi în transmisie.")),
+         Setting("corner", "choice", L("Угол экрана", "Screen corner", "Colțul ecranului"), "bottom_right",
+                 options=(("top_left", L("Сверху слева", "Top left", "Stânga sus")),
+                          ("top_right", L("Сверху справа", "Top right", "Dreapta sus")),
+                          ("bottom_left", L("Снизу слева", "Bottom left", "Stânga jos")),
+                          ("bottom_right", L("Снизу справа", "Bottom right", "Dreapta jos")))),
+         Setting("lines", "int", L("Сообщений на экране", "Messages on screen", "Mesaje pe ecran"), 4, minimum=1, maximum=8),
+         Setting("lifetime", "int", L("Время показа", "Show each message for", "Durata afișării"), 8, minimum=3, maximum=30,
+                 suffix=L(" с", " s", " s")),
+         Setting("font_size", "int", L("Размер текста", "Text size", "Mărimea textului"), 16, minimum=12, maximum=26),
+         Setting("opacity", "int", L("Плотность фона", "Background opacity", "Opacitatea fundalului"), 84,
+                 minimum=25, maximum=100, suffix=L("%", "%", "%")),
+         Setting("skip_commands", "bool", L("Скрывать команды ботов", "Hide bot commands", "Ascunde comenzile boților"), True,
+                 hint=L("Строки, начинающиеся с ! или /.", "Lines starting with ! or /.", "Mesajele care încep cu ! sau /.")),
+         Setting("skip_links", "bool", L("Пропускать сообщения со ссылками", "Skip messages with links", "Omite mesajele cu linkuri"), True),
+         Setting("ignored_users", "tags", L("Скрытые пользователи", "Hidden users", "Utilizatori ascunși"), "",
+                 hint=L("Имя пользователя Twitch", "Twitch username", "Nume de utilizator Twitch"), max_length=1500),
+         Setting("read_author", "bool", L("Произносить имя автора", "Read the sender’s name", "Citește numele autorului"), True),
+         Setting("speech_gap", "int", L("Интервал чтения", "Minimum time between readings", "Interval minim între citiri"), 6,
+                 minimum=2, maximum=30, suffix=L(" с", " s", " s"),
+                 hint=L("Если чат активен, лишние сообщения не накапливаются.",
+                        "Busy chats do not build up a queue of old messages.", "Mesajele vechi nu se acumulează în coadă.")),
+         Setting("clip_hotkey", "hotkey", L("Сохранить клип", "Save a clip", "Salvează un clip"), ""),
+         Setting("mic_hotkey", "hotkey", L("Микрофон OBS вкл. / выкл.", "Toggle OBS microphone", "Comută microfonul OBS"), "")),
     ),
 )
 
@@ -1149,6 +1192,29 @@ CONVERTER_VIDEO_SECTORS = ("s_mp4", "s_vcompress", "s_gif", "s_tomp3", "s_mute")
 # "Settings" card. The "basic" (on/off) card and the actions/test card are
 # always added by the page itself.
 SECTIONS = {
+    "streamer_helper": (
+        Section("obs", "radio", L("OBS Studio", "OBS Studio", "OBS Studio"),
+                L("В OBS откройте «Сервис» → «Настройки сервера WebSocket» и включите сервер.",
+                  "In OBS open Tools → WebSocket Server Settings and enable the server.",
+                  "În OBS deschide Instrumente → Setări server WebSocket și activează serverul."),
+                ("obs_host", "obs_password", "mic_input", "@obs_panel")),
+        Section("twitch", "message-square", L("Чат Twitch", "Twitch chat", "Chat Twitch"),
+                L("Только чтение. Выберите один или несколько способов показа.",
+                  "Read only. Choose any combination of outputs.",
+                  "Doar citire. Poți combina opțiunile de mai jos."),
+                ("twitch_channel", "@twitch_status", "chat_island", "chat_overlay", "read_chat", "@chat_preview")),
+        Section("overlay", "monitor", L("Вид чата", "Chat appearance", "Aspectul chatului"),
+                L("Настройте ленту для основного экрана.", "Adjust the feed on your main screen.",
+                  "Reglează afișarea pe ecranul principal."),
+                ("corner", "lines", "lifetime", "font_size", "opacity", "@overlay_preview")),
+        Section("filters", "sliders-horizontal", L("Фильтры и голос", "Filters and voice", "Filtre și voce"),
+                L("Фильтры действуют и на озвучку.", "Filters also apply to speech.", "Filtrele se aplică și citirii cu voce."),
+                ("skip_commands", "skip_links", "@ignored_note", "ignored_users", "read_author", "speech_gap")),
+        Section("keys", "keyboard", L("Горячие клавиши", "Shortcuts", "Taste rapide"),
+                L("Для клипов запустите буфер повторов в OBS.", "Start the OBS replay buffer before saving clips.",
+                  "Pornește bufferul de reluări în OBS înainte să salvezi clipuri."),
+                ("clip_hotkey", "mic_hotkey")),
+    ),
     "ask_documents": (
         Section("sources", "folder", L("Источники", "Sources", "Surse"),
                 L("Где искать и какие файлы читать.", "Where to search and which files to read.",
@@ -1287,7 +1353,7 @@ SECTIONS = {
                   "then the rest.",
                   "Oprește ce nu-ți trebuie — de exemplu lasă doar Discord. La același nivel: alarma, apoi Jarvis, "
                   "apoi restul."),
-                ("p_jarvis", "p_discord", "p_games", "p_steam", "p_media", "p_timers", "p_notifications", "p_volume", "p_tools", "p_breaks", "p_battery", "show_hearing", "show_reply", "paused_media")),
+                ("p_jarvis", "p_discord", "p_games", "p_steam", "p_media", "p_timers", "p_notifications", "p_twitch", "p_volume", "p_tools", "p_breaks", "p_battery", "show_hearing", "show_reply", "paused_media")),
         Section("games", "gamepad-2", L("Игры", "Games", "Jocuri"),
                 L("Иконка и название игры, сколько вы в ней — даже поверх игры в окне без рамки.",
                   "The game's icon and name, how long you have played — even over a borderless game.",
@@ -1348,6 +1414,10 @@ SECTIONS = {
 _ON_LEVELS = ("low", "normal", "high", "top")
 # A setting is editable only while another setting has one of these values.
 ENABLED_IF = {
+    "streamer_helper": {
+        **{key: ("chat_overlay", (True,)) for key in ("corner", "lines", "font_size", "opacity")},
+        "read_author": ("read_chat", (True,)), "speech_gap": ("read_chat", (True,)),
+    },
     "ask_documents": {"cloud": ("ai_answer", (True,))},
     "quick_circle": {"search_engine": ("show_search", (True,))},
     "meeting_notes": {"notes_language": ("ai_source", ("auto", "cloud", "local"))},
@@ -1555,6 +1625,11 @@ VOICE_HELP = {
 }
 
 BASIC_TEXT = {
+    "streamer_helper": (
+        L("Помощник стримера", "Streamer helper", "Asistent pentru streameri"),
+        L("Управляйте OBS и читайте чат Twitch вместе или по отдельности.",
+          "Use OBS controls and Twitch chat together or separately.",
+          "Poți folosi OBS și chatul Twitch împreună sau separat.")),
     "visual_avatar": (L("Включить аватар", "Turn the avatar on", "Pornește avatarul"),
                       L("Шар поверх всех окон. Голосом: «покажи аватар» / «скрой аватар».",
                         "An orb above all windows. By voice: “show the avatar” / “hide the avatar”.",
@@ -1609,6 +1684,13 @@ def sections_for(plugin: Plugin) -> tuple:
 
 def how_it_works(plugin: Plugin, settings: dict, language: str) -> tuple[str, str]:
     """(key chip or "", explanation) for the right-hand "How it works" box."""
+    if plugin.id == "streamer_helper":
+        return "", text(L("«OBS, покажи сцены», «OBS, сцена Игра», «OBS, начни запись», «OBS, выключи микрофон» или "
+                          "«OBS, сохрани клип». Начало и завершение эфира требуют подтверждения.",
+                          "Say “OBS, list scenes”, “OBS, scene Game”, “OBS, start recording”, “OBS, mute mic” or "
+                          "“OBS, save clip”. Jarvis asks before starting or ending a stream.",
+                          "Spune „OBS, arată scenele”, „OBS, scena Joc”, „OBS, pornește înregistrarea”, "
+                          "„OBS, oprește microfonul” sau „OBS, salvează clipul”. Jarvis cere confirmare pentru pornirea și oprirea transmisiei."), language)
     if plugin.id == "ask_documents":
         chip = "+".join(part.capitalize() for part in str(settings.get("hotkey") or "").split("+"))
         body = L("Скажите «Найди в документах договор аренды» или введите вопрос в чате.",
@@ -1739,6 +1821,20 @@ def default_settings(plugin: Plugin) -> dict:
     return {setting.key: copy.deepcopy(setting.default) for setting in stored_settings(plugin)}
 
 
+def _validate_tags(setting: Setting, value):
+    if not isinstance(value, str):
+        raise ValueError("text expected")
+    names = []
+    for name in value.replace(",", "\n").splitlines():
+        name = " ".join(name.split())[:60]
+        if name and "\x00" not in name and name.casefold() not in {item.casefold() for item in names}:
+            names.append(name)
+    value = "\n".join(names)
+    if len(value) > setting.max_length:
+        raise ValueError("too long")
+    return value
+
+
 def validate_value(setting: Setting, value):
     """Return a safe value for ``setting`` or raise ValueError."""
     kind = setting.kind
@@ -1765,7 +1861,8 @@ def validate_value(setting: Setting, value):
         return normalize_hotkey(value) if value else ""
     if kind == "secret":
         value = str(value or "").strip()
-        if len(value) > setting.max_length or any(ord(char) < 33 for char in value):
+        minimum = 32 if setting.key == "obs_password" else 33
+        if len(value) > setting.max_length or any(ord(char) < minimum for char in value):
             raise ValueError("invalid secret")
         return value
     if kind == "color":
@@ -1774,17 +1871,7 @@ def validate_value(setting: Setting, value):
             raise ValueError("colour expected")
         return value.lower()
     if kind == "tags":
-        if not isinstance(value, str):
-            raise ValueError("text expected")
-        names = []
-        for name in value.replace(",", "\n").splitlines():
-            name = " ".join(name.split())[:60]
-            if name and "\x00" not in name and name.casefold() not in {item.casefold() for item in names}:
-                names.append(name)
-        value = "\n".join(names)
-        if len(value) > setting.max_length:
-            raise ValueError("too long")
-        return value
+        return _validate_tags(setting, value)
     if kind in ("text", "multiline", "folder", "folder_list"):
         if not isinstance(value, str):
             raise ValueError("text expected")

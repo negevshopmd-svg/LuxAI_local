@@ -1,7 +1,9 @@
-LUXAI LOCAL (JARVIS) 0.4.6k — UPDATE 2026-12-13
+LUXAI LOCAL (JARVIS) 0.4.6l — UPDATE 2026-12-14
+
+0.4.6l — Streamer helper and verified file edits. Enable the plugin to control OBS scenes, live streams, recording, the microphone and replay clips. Pick any combination of the status island, on-screen feed and voice for Twitch chat.
+After creating an HTML file, say “Write a simple website about you in it” or name index.html. Jarvis checks the saved file and keeps a backup when editing. You can also use owner messages from Telegram.
 
 0.4.6k — Say “Translate the video to English” for this caption session. Jarvis uses loaded subtitle tracks or prepares accessible audio before playback. The precise model can take up to 22 seconds at startup. Reload the Jarvis Film Captions extension or restart the browser, then reopen the video. Live streams and protected video depend on available playback sound.
-
 The status island clears the previous frame as it shrinks. Say “Create an HTML file on the desktop” to create and verify index.html. Existing files keep their contents.
 
 0.4.6j: In Tools, use the Recheck button on either AI card to run an extra local or cloud check.

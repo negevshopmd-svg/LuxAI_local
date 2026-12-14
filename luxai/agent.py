@@ -440,9 +440,28 @@ class LocalAgent:
         ])
         self.history = self.history[-self.max_history_messages:]
 
+    def finish_file_edit(self, text, result, language):
+        """Keep the verified basename, including any automatic duplicate suffix."""
+        self.last_execution_success = result.ok
+        if result.ok:
+            self.last_file = {"name": result.name, "location": result.location}
+        answer = result.reply(language)
+        self.remember(text, answer)
+        return answer
+
     def handle_fast(self, text, confirm_callback=lambda _: False):
         self.last_execution_success = False
         self.last_executed_plan = None
+        from luxai.file_requests import parse_file_edit
+        request = parse_file_edit(text, self.config.get("wake_prefix", "Jarvis"))
+        if request is not None:
+            # Non-Qt callers use the same prepare/confirm/commit contract.
+            from luxai.file_edits import PreparedEdit, commit, prepare
+            language = self._response_language(text)
+            result = prepare(request, self.last_file, language, self)
+            if isinstance(result, PreparedEdit):
+                result = commit(result, confirmed=confirm_callback(result.question))
+            return self.finish_file_edit(text, result, language)
         command = strip_wake_name(text, self.config.get("wake_prefix", "Jarvis"))
         if not command:
             response = self._say("Слушаю.", "Te ascult.", "I'm listening.", text)
@@ -716,7 +735,7 @@ class LocalAgent:
                 flags=re.I | re.S,
             ).strip()[:950] or None
 
-    def handle_chat(self, text):
+    def handle_chat(self, text, *, draft=False):
         """Generate a text reply only; safe to run outside the Qt GUI thread."""
         # Always handle everyday conversation before loading the optional
         # GGUF backend. "Hello, Jarvis" must work even without llama_cpp.
@@ -737,16 +756,17 @@ class LocalAgent:
                 "If the request is unclear, ask briefly for clarification."
             )
         }]
+        if draft:
+            messages[0]["content"] += " Return the requested draft in full, including complete code when requested."
         messages.extend(self.history[-self.max_history_messages:])
         # Qwen3 defaults to generating lengthy internal reasoning; /no_think
         # avoids most of that work for short spoken answers.
         model_name = str(self.loaded_path or "").lower()
         user_prompt = text + (" /no_think" if "qwen3" in model_name else "")
         messages.append({"role": "user", "content": user_prompt})
+        budget = {"max_tokens": 1500, "n_ctx": 4096} if draft else {"max_tokens": 96}
         try:
-            result = llm.create_chat_completion(
-                messages=messages, max_tokens=96, temperature=0.2,
-            )
+            result = llm.create_chat_completion(messages=messages, temperature=0.2, **budget)
             answer = result["choices"][0]["message"]["content"].strip()
         except (AttributeError, KeyError, TypeError):
             transcript = "\n".join(
@@ -757,7 +777,7 @@ class LocalAgent:
                 "You are Jarvis, a concise voice assistant. "
                 + language_instruction(self._response_language(text))
                 + " Avoid internal notes.\n" + transcript + "\nJarvis:",
-                max_tokens=96, temperature=0.2,
+                temperature=0.2, **budget,
                 stop=["Пользователь:", "User:", "<|im_end|>"],
             )
             answer = result["choices"][0]["text"].strip()

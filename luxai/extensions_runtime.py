@@ -711,9 +711,10 @@ def _damaged_still_there(path) -> bool:
 from luxai.runtime_island import IslandMixin  # noqa: E402
 from luxai.runtime_meeting import MeetingMixin  # noqa: E402
 from luxai.runtime_pet import PetMixin  # noqa: E402
+from luxai.runtime_streamer import StreamerMixin  # noqa: E402
 
 
-class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
+class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObject):
     """Starts/stops ready plugins. ``host`` is the MainWindow-like object.
 
     The host may provide: ``cfg`` (dict), ``tray_icon``, ``_queue_speech(text, lang)``,
@@ -730,6 +731,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
     _read_notice = Signal(str)
     _notif_ready = Signal(str, int)  # a (translated) notification sentence + its reader session
     pc_status_changed = Signal(str, dict)  # state, details (bot name, error)
+    streamer_changed = Signal()
     timers_changed = Signal()
     notification_apps_changed = Signal()
     convert_progress = Signal(float)
@@ -951,8 +953,24 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._island_init()
         self._meeting_init()
         self._pet_init()
+        self._streamer_init()
 
     # -- helpers --
+    def _worker_result(self, signal_name, *values):
+        """Deliver late results only while the runtime still owns a live Qt object."""
+        if getattr(self, "_stopping", False):
+            return
+        try:
+            getattr(self, signal_name).emit(*values)
+        except RuntimeError as error:
+            # Qt may destroy the C++ owner between checking _stopping and emitting.
+            # Surface unrelated errors, including bad signal signatures.
+            if "deleted" not in str(error).lower():
+                raise
+
+    def _worker_callback(self, signal_name):
+        return lambda *args: self._worker_result(signal_name, *args)
+
     @property
     def language(self) -> str:
         cfg = getattr(self.host, "cfg", {}) or {}
@@ -1029,6 +1047,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         self._apply_timers()
         self._apply_notifications()
         self._apply_island()
+        self._apply_streamer()
         self._apply_pet()
         if self.enabled("meeting_notes"):
             QTimer.singleShot(8000, self._recover_meetings)
@@ -1055,7 +1074,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             if not entries:
                 return
             from luxai.command_triggers import WindowsHotkeyListener
-            self._listener = WindowsHotkeyListener(self.hotkey.emit, owner="extensions")
+            self._listener = WindowsHotkeyListener(self._worker_callback("hotkey"), owner="extensions")
         try:
             self._listener.sync(entries)
         except ValueError as error:
@@ -1254,12 +1273,12 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         hybrid = quality == "hybrid"
         self._cap_engine_gen += 1
         gen = self._cap_engine_gen
-        engine = CaptionEngine(model, language, lambda text: self._cap_engine_partial.emit(text, gen),
-                               lambda text: self._cap_engine_final.emit(text, gen),
-                               on_error=self._cap_error.emit, precise_provider=precise if hybrid else None,
-                               on_correct=(lambda draft, text: self._cap_engine_corrected.emit(draft, text, gen))
+        engine = CaptionEngine(model, language, lambda text: self._worker_result("_cap_engine_partial", text, gen),
+                               lambda text: self._worker_result("_cap_engine_final", text, gen),
+                               on_error=self._worker_callback("_cap_error"), precise_provider=precise if hybrid else None,
+                               on_correct=(lambda draft, text: self._worker_result("_cap_engine_corrected", draft, text, gen))
                                if hybrid else None,
-                               on_correct_many=(lambda drafts, lines: self._cap_engine_corrected_many.emit(
+                               on_correct_many=(lambda drafts, lines: self._worker_result("_cap_engine_corrected_many",
                                    list(drafts), list(lines), gen)) if hybrid else None)
         self._cap_phrase += 1
         source = str(settings.get("source") or "")
@@ -1283,8 +1302,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 chunk = _np.zeros_like(chunk)
             engine.feed(chunk)
 
-        capture = LoopbackCapture(feed, app_pid=pid, on_error=self._cap_error.emit, app_name=source,
-                                  on_notice=self._cap_notice.emit)
+        capture = LoopbackCapture(feed, app_pid=pid, on_error=self._worker_callback("_cap_error"), app_name=source,
+                                  on_notice=self._worker_callback("_cap_notice"))
         self._captions_engine = engine.start()
         self._captions_capture = capture.start()
 
@@ -1313,7 +1332,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if not token:
             return None
         from luxai.film_captions import BridgeServer
-        bridge = BridgeServer(self._film_report.emit, on_hello=self._extension_hello.emit, token=token,
+        bridge = BridgeServer(self._worker_callback("_film_report"), on_hello=self._worker_callback("_extension_hello"), token=token,
                               on_preroll=self._browser_opening_ready, on_underrun=self._browser_underrun)
         return bridge if bridge.start() else None
 
@@ -1603,7 +1622,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             worker_type = TrackTranscriber
         transcriber = worker_type(candidates, report["page"], clock, timeline, precise,
                                       language=self._caption_language(), translate=translate,
-                                      on_error=self._film_error.emit, video_duration=report["duration"],
+                                      on_error=self._worker_callback("_film_error"), video_duration=report["duration"],
                                       fast_model_provider=fast, ahead_seconds=self._film_ahead_seconds())
         transcriber.precise_opening = bool(getattr(self._film_bridge, "precise_start", False)
             and getattr(self._film_bridge, "wait_mode", "") == "always")
@@ -1882,7 +1901,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             except Exception:
                 translated = None
             if translated:
-                self._cap_partial_translated.emit(text, translated, phrase)
+                self._worker_result("_cap_partial_translated", text, translated, phrase)
 
         self._cap_draft_worker.submit(work)
 
@@ -1964,7 +1983,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                         if stale is None:
                             return
                         if item[3] == self._cap_engine_gen and not self._film_active:
-                            self._cap_translated.emit(item[0], "")
+                            self._worker_result("_cap_translated", item[0], "")
                         item = stale
                     original, language, spoken, gen = item
                     if gen != self._cap_engine_gen or self._film_active:
@@ -1975,7 +1994,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                     except Exception:
                         translated = None
                     if gen == self._cap_engine_gen and not self._film_active:
-                        self._cap_translated.emit(original, translated or "")  # "" = show the original
+                        self._worker_result("_cap_translated", original, translated or "")  # "" = show the original
 
             threading.Thread(target=worker, daemon=True, name="JarvisCaptionTranslate").start()
         self._cap_translate_queue.put((text, target, source, self._cap_engine_gen))
@@ -2187,6 +2206,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self._save_clip_history(wait=True)  # the last copies are not lost on close (audit #14)
         else:
             self._finish_clip_saves_at_exit(None)  # a save that already started finishes first (audit 2 #15)
+        self._stop_streamer()
         self._close_avatar()
         self._close_island()
         self._close_pet()
@@ -2231,6 +2251,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             self._notify(self.toggle_meeting())
         elif plugin_id == "screenshots":
             self.take_screenshot(window=(key == "window_hotkey"))
+        elif plugin_id == "streamer_helper":
+            self._streamer_shortcut(key)
         elif plugin_id == "notification_reader":
             self.repeat_last_notification()
         elif plugin_id == "converter":
@@ -2441,7 +2463,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 result = ("", f"{type(error).__name__}: {error}", test)
             if current():
                 self._dictation_result_gen = generation
-                self.dictation_result.emit(*result)
+                self._worker_result("dictation_result", *result)
 
         threading.Thread(target=work, daemon=True, name="JarvisDictation").start()
 
@@ -2555,16 +2577,28 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     # -- secrets --
     def has_secret(self, plugin_id: str, key: str) -> bool:
-        if (plugin_id, key) != ("pc_control", "token"):
+        provider = {("pc_control", "token"): "telegram", ("streamer_helper", "obs_password"): "obs"}.get((plugin_id, key))
+        if not provider:
             return False
         try:
             from luxai.secure_keys import has_api_key
-            return has_api_key("telegram")
+            return has_api_key(provider)
         except Exception:
             return False
 
     def store_secret(self, plugin_id: str, key: str, value: str):
         """Validate and save a secret in DPAPI; raises ValueError on bad input."""
+        if (plugin_id, key) == ("streamer_helper", "obs_password"):
+            from luxai.secure_keys import store_api_key
+            from luxai.streamer import words
+            try:
+                if not isinstance(value, str) or not value.isprintable() or len(value) > 256:
+                    raise ValueError()
+                store_api_key(value, "obs")
+            except Exception:
+                raise ValueError(words("secret_error", self.language)) from None
+            self.reset_obs()
+            return
         if (plugin_id, key) != ("pc_control", "token"):
             raise ValueError("unknown secret")
         from luxai.telegram_control import valid_token
@@ -2623,8 +2657,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         generation = self._bot_generation
         # Every signal carries the bot generation: a reply of the OLD bot that is still in the Qt queue
         # after a token change never updates the new bot's state (audit 2 #40).
-        self._bot = TelegramBot(token, lambda update, g=generation: self._pc_update.emit(dict(update, _bot_gen=g)),
-                                lambda state, details, g=generation: self._pc_status.emit(state, dict(details or {}, _bot_gen=g)))
+        self._bot = TelegramBot(token, lambda update, g=generation: self._worker_result("_pc_update", dict(update, _bot_gen=g)),
+                                lambda state, details, g=generation: self._worker_result("_pc_status", state, dict(details or {}, _bot_gen=g)))
         self._set_pc_status("connecting", {})
         self._bot.start()
 
@@ -2676,11 +2710,11 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         def work():
             try:
                 me = call(token, "getMe") or {}
-                self._pc_status.emit("connected" if self._bot is not None and self._bot.running else "checked",
+                self._worker_result("_pc_status", "connected" if self._bot is not None and self._bot.running else "checked",
                                      {"name": me.get("first_name", ""), "username": me.get("username", ""),
                                       "_check_gen": check})
             except TelegramError as error:
-                self._pc_status.emit("error", {"message": str(error), "_check_gen": check})
+                self._worker_result("_pc_status", "error", {"message": str(error), "_check_gen": check})
 
         threading.Thread(target=work, daemon=True, name="JarvisTelegramCheck").start()
 
@@ -2813,7 +2847,15 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         title = text if len(text) <= 60 else text[:59] + "…"
         origin = {"telegram_chat": chat, "title": title, "speak": bool(settings.get("voice_replies", True)),
                   "confirmed": False, "free_text": True}
-        accepted = runner(text[:1000], origin=origin)
+        # A truncated filename, quotation or code block can change the write.
+        # Preserve the complete owner request for file operations only.
+        command = text[:1000]
+        if len(text) > 1000:
+            from luxai.file_requests import file_command
+            prefix = getattr(self.host, "cfg", {}).get("wake_prefix", "Jarvis")
+            if file_command(text, prefix) or file_command(command, prefix):
+                command = text
+        accepted = runner(command, origin=origin)
         if accepted is False:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("busy", self.language)})
         elif settings.get("notify", True):
@@ -2964,7 +3006,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 items = watcher.poll()
             except Exception:
                 return
-            self._notif_items.emit(items or [], watcher)  # also empty: pending «missed» are flushed
+            self._worker_result("_notif_items", items or [], watcher)  # also empty: pending «missed» are flushed
 
         self._notif_reader.submit(work)
 
@@ -3013,12 +3055,12 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 translated = translate_offline(body, target)
             except Exception:
                 translated = None
-            self._notif_ready.emit(prefix + translated if translated else value, session)
+            self._worker_result("_notif_ready", prefix + translated if translated else value, session)
 
         if wait:
             work()
         elif not self._translations.submit(work):
-            self._notif_ready.emit(value, session)  # the queue is full: read it untranslated rather than lose it
+            self._worker_result("_notif_ready", value, session)  # the queue is full: read it untranslated rather than lose it
 
     def _on_notification_translated(self, value: str, session: int):
         """Audit 7 #9: a translation that finishes after the reader was turned off is dropped."""
@@ -3145,7 +3187,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
 
     def handle_text_request(self, text: str) -> str | None:
         """Typed or spoken requests handled by extensions (notifications, timers)."""
-        return (self.handle_notification_request(text) or self.handle_timer_request(text)
+        return (self.handle_streamer_request(text) or self.handle_notification_request(text) or self.handle_timer_request(text)
                 or self.handle_clipboard_request(text) or self.handle_captions_request(text)
                 or self.handle_avatar_request(text) or self.handle_documents_request(text)
                 or self.handle_translate_request(text)
@@ -3282,9 +3324,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             except Exception:
                 result = None
             if result:
-                self.chat_reply.emit(result, target if target in ("ru", "en", "ro") else "")
+                self._worker_result("chat_reply", result, target if target in ("ru", "en", "ro") else "")
             else:
-                self.chat_reply.emit(_tr3("Не получилось перевести этот текст.", "Could not translate this text.",
+                self._worker_result("chat_reply", _tr3("Не получилось перевести этот текст.", "Could not translate this text.",
                                           "Textul nu a putut fi tradus.", language), "")
 
         if not self._translations.submit(work):
@@ -3507,7 +3549,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             else:
                 for index, source in enumerate(sources):
                     def progress(value, index=index):
-                        self.convert_progress.emit((index + value) / total)
+                        self._worker_result("convert_progress", (index + value) / total)
                     try:
                         name, _, arg = action.partition(":")
                         if name == "format":
@@ -3534,8 +3576,8 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                         results.append(out)
                     except Exception as error:
                         errors.append(f"{Path(source).name}: {error}")
-                    self.convert_progress.emit((index + 1) / total)
-            self.convert_done.emit([str(path) for path in results], errors)
+                    self._worker_result("convert_progress", (index + 1) / total)
+            self._worker_result("convert_done", [str(path) for path in results], errors)
 
         if wait:
             work()
@@ -3982,7 +4024,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             snapshot = native.read_clipboard()
         except Exception as error:
             self._clip_error(error)
-            self._clip_native_ready.emit({"fallback": True})
+            self._worker_result("_clip_native_ready", {"fallback": True})
             return
         if snapshot is None or store.marked_private(snapshot["formats"]):
             return
@@ -3992,15 +4034,15 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
         if not snapshot["text"]:
             if snapshot["image"] and settings.get("images", True):
                 if not snapshot["dib"]:
-                    self._clip_native_ready.emit({"fallback": True})  # too big or unusual: Qt decides
+                    self._worker_result("_clip_native_ready", {"fallback": True})  # too big or unusual: Qt decides
                     return
                 image = QImage()
                 if not image.loadFromData(native.dib_to_bmp(snapshot["dib"]), "BMP") or image.isNull():
-                    self._clip_native_ready.emit({"fallback": True})
+                    self._worker_result("_clip_native_ready", {"fallback": True})
                     return
                 self._encode_clip_image(image, app, generation)
             return
-        self._clip_native_ready.emit({"text": snapshot["text"], "html": snapshot["html"], "app": app})
+        self._worker_result("_clip_native_ready", {"text": snapshot["text"], "html": snapshot["html"], "app": app})
 
     def _on_clip_native(self, payload):
         if getattr(self, "_stopping", False) or not self.enabled("clipboard_history"):
@@ -4094,7 +4136,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             thumb = image.scaled(96, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
             if generation is None:
                 generation = self._clip_clear_generation
-            self._clip_image_ready.emit(png(image), png(thumb), width, height, app, generation)
+            self._worker_result("_clip_image_ready", png(image), png(thumb), width, height, app, generation)
         except Exception as error:
             self._clip_error(error)
 
@@ -4235,7 +4277,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 self._clip_error(error)
             # Always handed to the UI thread: «loading» ends only once the result is IN MEMORY (audit 8 re-check
             # #19b — it used to end here, and a save in between wrote this session's copies alone).
-            self._clip_history_loaded.emit(loaded, generation)
+            self._worker_result("_clip_history_loaded", loaded, generation)
 
         threading.Thread(target=work, daemon=True, name="JarvisClipboardLoad").start()
 
@@ -4452,7 +4494,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 result = planner.transform_text(value, mode)
             except Exception:
                 result = None
-            self._clip_ai_ready.emit(mode, result or "")
+            self._worker_result("_clip_ai_ready", mode, result or "")
 
         threading.Thread(target=work, daemon=True, name="JarvisClipboardAI").start()
 
@@ -4477,7 +4519,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 result = translate_offline(value, target)
             except Exception:
                 result = None
-            self._clip_ai_ready.emit("translate", result or "")
+            self._worker_result("_clip_ai_ready", "translate", result or "")
 
         threading.Thread(target=work, daemon=True, name="JarvisClipboardTranslate").start()
 
@@ -4700,11 +4742,11 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
             try:
                 result, who = text_helper.run_action(selected, action, planner=planner, agent=agent, source=source,
                                                      target=target, instruction=request, translate=translate)
-                self._text_helper_ready.emit(number, result, who, "")
+                self._worker_result("_text_helper_ready", number, result, who, "")
             except text_helper.TextHelperError as error:
-                self._text_helper_ready.emit(number, "", "", error.code)
+                self._worker_result("_text_helper_ready", number, "", "", error.code)
             except Exception:
-                self._text_helper_ready.emit(number, "", "", "no_answer")
+                self._worker_result("_text_helper_ready", number, "", "", "no_answer")
 
         threading.Thread(target=work, daemon=True, name="JarvisTextHelper").start()
 
@@ -4772,9 +4814,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                     time.sleep(0.2)
                 if generation != self._reading_generation:
                     return
-                self._read_chunk.emit(piece, language, generation)
+                self._worker_result("_read_chunk", piece, language, generation)
             if failed:
-                self._read_notice.emit(_tr3("Перевод недоступен — читаю оригинал.",
+                self._worker_result("_read_notice", _tr3("Перевод недоступен — читаю оригинал.",
                                             "Translation unavailable — reading the original.",
                                             "Traducerea nu e disponibilă — citesc originalul.", self.language))
 
@@ -4899,9 +4941,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                     if not image.save(str(saved), "PNG"):
                         saved.unlink(missing_ok=True)
                         raise OSError("PNG")
-                    self._screenshot_done.emit(str(saved), copied, "")
+                    self._worker_result("_screenshot_done", str(saved), copied, "")
                 except OSError as error:
-                    self._screenshot_done.emit("", copied, str(error))
+                    self._worker_result("_screenshot_done", "", copied, str(error))
 
             threading.Thread(target=work, daemon=True, name="JarvisScreenshotSave").start()
             return None
@@ -4997,7 +5039,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, QObject):
                 result = run_cleanup(steps) if steps else (0, 0, [])
             except Exception as error:
                 result = (0, 0, [f"{type(error).__name__}: {error}"])
-            self._auto_cleanup_done.emit(result, today)
+            self._worker_result("_auto_cleanup_done", result, today)
 
         threading.Thread(target=work, daemon=True, name="JarvisDownloadsCleanup").start()
 
