@@ -273,6 +273,47 @@ API-ключ Fish Audio|||Fish Audio API key|||Cheia API Fish Audio
 Неизвестная команда Telegram.|||Unknown Telegram command.|||Comandă Telegram necunoscută.
 Команда передана Telegram Desktop.|||Shortcut sent to Telegram Desktop.|||Scurtătura a fost trimisă în Telegram Desktop.
 Управление Spotify|||Manage Spotify|||Control Spotify
+Открыть Spotify|||Open Spotify|||Deschide Spotify
+Воспроизведение|||Playback|||Redare
+Разделы|||Sections|||Secțiuni
+Пауза|||Pause|||Pauză
+Продолжи|||Resume|||Continuă
+Следующий трек|||Next track|||Piesa următoare
+Предыдущий трек|||Previous track|||Piesa anterioară
+Громче|||Volume up|||Mai tare
+Тише|||Volume down|||Mai încet
+Без звука|||Mute|||Fără sunet
+Перемешать|||Shuffle|||Redare aleatorie
+Лайк|||Like|||Apreciază
+Поиск|||Search|||Căutare
+Моя медиатека|||Your Library|||Biblioteca mea
+Любимые треки|||Liked Songs|||Piese apreciate
+Очередь|||Queue|||Coada de redare
+Сейчас играет|||Now Playing|||În redare
+Подборки для меня|||Made For You|||Recomandări pentru mine
+Новинки|||New releases|||Noutăți
+Включить звук|||Unmute|||Pornește sunetul
+Трек с начала|||Restart track|||Reia piesa de la început
+Быстрый поиск|||Quick search|||Căutare rapidă
+Фильтр в плейлисте|||Filter playlist|||Filtrează playlistul
+Плейлисты|||Playlists|||Playlisturi
+Подкасты|||Podcasts|||Podcasturi
+Исполнители|||Artists|||Artiști
+Альбомы|||Albums|||Albume
+Аудиокниги|||Audiobooks|||Cărți audio
+Чарты|||Charts|||Clasamente
+Панель трека|||Now Playing sidebar|||Panoul piesei
+Панель медиатеки|||Library sidebar|||Panoul bibliotecii
+Команда Spotify|||Spotify command|||Comandă Spotify
+Управляет воспроизведением, громкостью и разделами Spotify Desktop|||Controls playback, volume and navigation in Spotify Desktop|||Controlează redarea, volumul și navigarea în Spotify Desktop
+Неизвестная команда Spotify.|||Unknown Spotify command.|||Comandă Spotify necunoscută.
+Команда передана Spotify.|||Command sent to Spotify.|||Am trimis comanda către Spotify.
+Отправлена команда Spotify для добавления трека в любимые или удаления из них.|||Sent Spotify the shortcut to add or remove the track from Liked Songs.|||Am trimis către Spotify comanda de adăugare sau eliminare a piesei din favorite.
+Включите музыку в Spotify Desktop, чтобы появилась аудиосессия.|||Start playing music in Spotify Desktop to create an audio session.|||Pornește o piesă în Spotify Desktop pentru a activa sesiunea audio.
+Откройте окно Spotify Desktop и повторите команду.|||Open the Spotify Desktop window and try again.|||Deschide fereastra Spotify Desktop și repetă comanda.
+Spotify не принял команду. Проверьте воспроизведение и доступность функции.|||Spotify did not accept the command. Check playback and feature availability.|||Spotify nu a acceptat comanda. Verifică redarea și disponibilitatea funcției.
+Spotify уже на паузе.|||Spotify is already paused.|||Redarea în Spotify este deja pe pauză.
+Spotify уже играет.|||Spotify is already playing.|||Redarea în Spotify este deja pornită.
 Управление Word|||Manage Word|||Control Word
 Управление Yandex Music|||Manage Yandex Music|||Control Yandex Music
 Другие приложения|||Other applications|||Alte aplicații

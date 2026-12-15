@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6n — ACTUALIZARE 2026-12-14
+LUXAI LOCAL 0.4.6o — ACTUALIZARE 2026-12-15
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6o — 32 de comenzi pentru Spotify Desktop. În „Control Spotify” găsești redarea, secțiunile și opțiunile suplimentare. Spune „Spotify mai încet”, „Spotify coada de redare” sau „Spotify reia piesa de la început”. Pornește o piesă în aplicația pentru Windows pentru a controla redarea și volumul. „Apreciază” adaugă piesa la favorite sau o elimină dacă e deja acolo.
 
 0.4.6n — Prezentări HTML mari. Spune „Modifică index.html, fă 24 de slide-uri despre toate planetele și 3000 de rânduri de cod”. Pentru Sistemul Solar există material integrat. Pentru alte teme, modelul local scrie în etape. Poți naviga cu săgețile sau prin glisare și poți modifica titlul unui singur slide.
 

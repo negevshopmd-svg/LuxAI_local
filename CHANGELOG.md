@@ -1,3 +1,10 @@
+## 0.4.6o — Spotify Desktop controls (2026-12-15)
+
+- Expand the original Spotify launcher into 32 presets in Playback, Sections and Advanced. Preserve the launcher ID and saved overrides. Include Russian, Romanian and English phrases and editable steps. Look for standalone installs in Roaming AppData.
+- Use the Spotify media session for pause, resume, skip and restart, and its audio sessions for volume and mute. Verify the desktop window and foreground before sending [Spotify shortcuts](https://support.spotify.com/tt/article/keyboard-shortcuts/). Like, shuffle, repeat and sidebars are switches.
+- Bundle the green primary mark from the [Spotify media kit](https://newsroom.spotify.com/media-kit/logo-and-brand-assets/) so the library shows it before Spotify is installed.
+- Checked the Windows audio and media session APIs, rendered the library and tested routing with the executor intercepted. Not tested live on Spotify Desktop because it was not detected on the test PC. Microphone input was not tested.
+
 ## 0.4.6n — Large local HTML presentations (2026-12-14)
 
 - Route slide requests through a bounded local builder. Generate text for other topics in small batches and never publish a partial deck. Distinguish model timeouts and worker exits from startup errors.

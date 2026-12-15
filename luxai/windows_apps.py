@@ -40,7 +40,7 @@ ALIASES = {
     "калькулятор": "calculator",
     "проводник": "explorer",
     "стим": "steam",
-    "спотифай": "spotify",
+    "спотифай": "spotify", "спотифи": "spotify",
     "эдж": "edge",
     "visual studio code": "vscode",
     "visual studio код": "vscode",
@@ -181,6 +181,8 @@ def app_path_candidates(name: str):
         os.environ.get("PROGRAMFILES(X86)", ""),
         os.environ.get("LOCALAPPDATA", ""),
     ]
+    if query == "spotify":
+        locations.append(os.environ.get("APPDATA", ""))  # Standalone Spotify Desktop installs in Roaming.
     for base in filter(None, locations):
         for rel in COMMON_DIRS.get(query, ()):
             yield Path(base) / Path(rel)

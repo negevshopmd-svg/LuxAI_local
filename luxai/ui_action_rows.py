@@ -17,6 +17,7 @@ from luxai.action_catalog import CATALOG, HOTKEYS, SINGLE_KEYS, validate_step
 from luxai.command_registry import APP_TARGETS
 from luxai.default_chrome_commands import CHROME_SHORTCUT_LABELS
 from luxai.default_steam_commands import STEAM_PAGE_LABELS
+from luxai.default_spotify_commands import SPOTIFY_LABELS
 from luxai.default_telegram_commands import TELEGRAM_SHORTCUT_LABELS
 from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
 from luxai.default_office_commands import OFFICE_ASSIST_LABELS, OFFICE_SHORTCUT_LABELS
@@ -45,6 +46,7 @@ def default_target(action: str) -> str:
         "windows_shortcut": "switch_window", "hotkey": "ctrl+c", "app_volume": f"{APP_TARGETS[0]}:80", "sleep_timer": "30||pause",
         "ui_wait_text": "||30", "ui_wait_gone": "||30", "office_shortcut": "word:save", "office_assist": "word:create",
         "chrome_shortcut": "new_tab", "telegram_shortcut": "saved_messages", "steam_page": "library",
+        "spotify_control": "pause",
     }
     return defaults.get(action, "")
 
@@ -142,7 +144,7 @@ class StepRow(QFrame):
         target = str(self.step.get("target", ""))
         builders = (
             (("open_app", "launch_game", "press_key", "hotkey", "windows_shortcut", "run_command",
-              "office_shortcut", "office_assist", "chrome_shortcut", "telegram_shortcut", "steam_page"), self._combo_field),
+              "office_shortcut", "office_assist", "chrome_shortcut", "telegram_shortcut", "spotify_control", "steam_page"), self._combo_field),
             (("app_volume",), self._app_volume),
             (("sleep_timer",), self._sleep_timer),
             (("create_file", "create_folder", "open_user_file", "list_files"), self._file_name),
@@ -231,6 +233,8 @@ class StepRow(QFrame):
             items = [(key.upper(), key) for key in HOTKEYS]
         elif action == "windows_shortcut":
             items = [(title, key) for key, title in WINDOWS_SHORTCUT_LABELS.items()]
+        elif action == "spotify_control":
+            items = [(title, key) for key, title in SPOTIFY_LABELS.items()]
         elif action == "steam_page":
             items = [(title, key) for key, title in STEAM_PAGE_LABELS.items()]
         elif action in {"chrome_shortcut", "telegram_shortcut"}:

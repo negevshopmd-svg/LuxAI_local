@@ -37,6 +37,7 @@ _ACTIONS = [
     # Клавиши
     ("type_text", "Клавиши", "Ввести текст", "Печатает текст в активном окне", True),
     ("steam_page", "Программа", "Раздел Steam", "Открывает выбранный раздел в клиенте Steam", True),
+    ("spotify_control", "Программа", "Команда Spotify", "Управляет воспроизведением, громкостью и разделами Spotify Desktop", True),
     ("telegram_shortcut", "Клавиши", "Команда Telegram Desktop", "Отправляет выбранное сочетание в окно Telegram Desktop", True),
     ("chrome_shortcut", "Клавиши", "Команда Google Chrome", "Отправляет выбранное сочетание в окно Google Chrome", True),
     ("office_shortcut", "Клавиши", "Команда Microsoft Office", "Отправляет выбранное сочетание в окно Word, Excel или PowerPoint", True),
@@ -129,6 +130,7 @@ _ACTIONS = [
 
 # Presentation metadata stays separate from the execution and parameter schema.
 ACTION_ICONS = {
+    "spotify_control": "file-music",
     "open_app": "app-window", "steam_page": "app-window", "launch_game": "gamepad-2", "run_file": "file",
     "close_program": "circle-x", "open_program": "app-window",
     "discord_research_dm": "file-search", "discord_screen_review": "monitor-check",
@@ -436,6 +438,13 @@ def _v_steam_page(target, raw):
     return target, None
 
 
+def _v_spotify(target, raw):
+    from luxai.default_spotify_commands import SPOTIFY_LABELS
+    if not isinstance(target, str) or target not in SPOTIFY_LABELS:
+        raise ValueError("Неизвестная команда Spotify.")
+    return target, None
+
+
 def _v_telegram(target, raw):
     from luxai.default_telegram_commands import TELEGRAM_SHORTCUTS
     if not isinstance(target, str) or target not in TELEGRAM_SHORTCUTS:
@@ -604,6 +613,7 @@ _VALIDATORS = {
     "mouse_hold": _v_hold, "mouse_right_hold": _v_hold, "wait_minutes": _v_wait_minutes,
     "wait_seconds": _v_wait_seconds, "mouse_scroll": _v_scroll, "open_first_result": _v_first_result,
     "key_sequence": _v_key_sequence, "press_key": _v_press_key, "hotkey": _v_hotkey,
+    "spotify_control": _v_spotify,
     "chrome_shortcut": _v_chrome, "telegram_shortcut": _v_telegram, "steam_page": _v_steam_page,
     "windows_shortcut": _v_windows_shortcut, "office_shortcut": _v_office, "office_assist": _v_office,
     "discord_research_dm": _v_research_dm, "visual_click": _v_visual_click, "mouse_move": _v_mouse_move,
@@ -637,6 +647,9 @@ def describe_step(step: dict) -> str:
     if step["action"] == "steam_page":
         from luxai.default_steam_commands import STEAM_PAGE_LABELS
         return STEAM_PAGE_LABELS[step["target"]]
+    if step["action"] == "spotify_control":
+        from luxai.default_spotify_commands import SPOTIFY_LABELS
+        return SPOTIFY_LABELS[step["target"]]
     if step["action"] == "telegram_shortcut":
         from luxai.default_telegram_commands import TELEGRAM_SHORTCUT_LABELS
         return TELEGRAM_SHORTCUT_LABELS[step["target"]]

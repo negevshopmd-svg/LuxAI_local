@@ -513,6 +513,9 @@ def execute_desktop_step(raw: dict, *, preferred_hwnd=0, approved_window=None, c
     if action == "steam_page":
         from luxai.steam_games import open_steam_page
         return open_steam_page(target)
+    if action == "spotify_control":
+        from luxai.spotify_controls import perform_spotify_control
+        return perform_spotify_control(target, preferred_hwnd)
     if action == "telegram_shortcut":
         from luxai.telegram_shortcuts import perform_telegram_shortcut
         return perform_telegram_shortcut(target, preferred_hwnd)

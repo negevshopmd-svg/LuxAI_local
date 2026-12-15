@@ -23,8 +23,9 @@ APP_COMMANDS = [
     built_in("Приложения", "Microsoft Edge", "open_app", "edge", (
         "открой edge", "открой эдж", "open edge",
     )),
-    built_in("Приложения", "Spotify", "open_app", "spotify", (
-        "открой spotify", "открой спотифай", "open spotify",
+    built_in("Приложения", "Открыть Spotify", "open_app", "spotify", (
+        "спотифай", "спотифи", "spotify", "открой spotify", "открой спотифай", "open spotify",
+        "deschide spotify", "запусти спотифай", "открой спотифи",
     )),
     built_in("Приложения", "Microsoft Word", "open_app", "word", (
         "открой word", "открой ворд", "открой microsoft word",

@@ -1,7 +1,7 @@
 """Real application icons for the command library (0.4.2o), as in Luxify.
 
 App icons come from the Windows shell when the program is installed. The
-Microsoft Office group uses a bundled mark. Both use the library's themed
+Microsoft Office and Spotify groups use bundled marks. Both use the library's themed
 rounded tiles, with a colored glyph as the fallback.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
 
 # group key -> the program whose icon is shown («windows» is drawn: four panes)
 SOURCES = {
-    "windows": None, "chrome": "chrome", "telegram": "telegram", "spotify": "spotify", "word": "word",
+    "windows": None, "chrome": "chrome", "telegram": "telegram", "spotify": None, "word": "word",
     "excel": "excel", "powerpoint": "powerpoint", "office": None,
     "discord": "discord", "steam": "steam", "firefox": "firefox", "edge": "edge", "youtube": None,
     "yandex_music": None, "other": None, "defaults": None, "folder": None,
@@ -103,8 +103,11 @@ def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0)
     painter.drawPath(tile)
     inner = round(size * 0.62)
     offset = (size - inner) / 2
-    picture = (QPixmap(str(ASSET_DIR / "project" / "microsoft-office.png"))
-               if key == "office" else _program_pixmap(key, inner))
+    # Spotify's original green primary mark from https://newsroom.spotify.com/media-kit/logo-and-brand-assets/
+    bundled = {"office": "microsoft-office.png", "spotify": "spotify.png"}
+    picture = QPixmap(str(ASSET_DIR / "project" / bundled[key])) if key in bundled else _program_pixmap(key, inner)
+    if key == "spotify" and not picture.isNull():
+        picture = picture.scaledToWidth(round(inner * ratio), Qt.TransformationMode.SmoothTransformation)
     if key == "windows":
         _draw_panes(painter, offset, inner)
     elif picture is not None and not picture.isNull():

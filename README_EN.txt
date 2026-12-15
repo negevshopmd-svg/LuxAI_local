@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6n — UPDATE 2026-12-14
+LUXAI LOCAL (JARVIS) 0.4.6o — UPDATE 2026-12-15
+
+0.4.6o — 32 commands for Spotify Desktop. Find playback, sections and extra controls under Manage Spotify. Say “Spotify volume down”, “Spotify queue” or “Spotify restart track”. Start a track in the Windows app to enable playback and volume controls. Like adds the song to Liked Songs or removes it if already saved.
 
 0.4.6n — Large HTML presentations. Say “Change index.html to show all the planets with 24 slides and 3000 lines of code”. Solar System content works offline without a model. For other topics, the local model drafts slides in batches. Navigate with arrow keys or a swipe and edit individual slide headings.
 
