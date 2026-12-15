@@ -66,7 +66,7 @@ def _process_lock():
     OCR_ROOT.mkdir(parents=True, exist_ok=True)
     path = OCR_ROOT / ".install.lock"
     with path.open("a+b") as handle:
-        if sys.platform == "win32":
+        if os.name == "nt":
             import msvcrt
             import time as _time
             if not path.stat().st_size:

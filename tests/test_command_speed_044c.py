@@ -157,7 +157,8 @@ class ListenerTests(unittest.TestCase):
         from luxai import voice
         heard = []
         FakeStream.stop = item._stop_event
-        with mock.patch.object(voice.sd, "InputStream", lambda *a, **k: FakeStream(audio, *a, **k)), \
+        with mock.patch.object(voice.sd, "check_input_settings", return_value=None), \
+                mock.patch.object(voice.sd, "InputStream", lambda *a, **k: FakeStream(audio, *a, **k)), \
                 mock.patch.object(voice.VoiceListener, "_frame_detected",
                                   lambda self, chunk, rms, *_a: rms > 0.05):
             generator = item.listen()

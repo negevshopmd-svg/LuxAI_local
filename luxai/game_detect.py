@@ -18,7 +18,7 @@ import os
 import re
 import sys
 import time
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 GAME_FOLDERS = tuple("\\" + name.replace("/", "\\") + "\\" for name in (
     "steamapps/common", "epic games", "gog galaxy/games", "gog games", "riot games", "ubisoft game launcher/games",
@@ -39,15 +39,15 @@ SUFFIXES = re.compile(r"(?i)[-_ ]?(win64|win32|x64|x86|shipping|dx11|dx12|vulkan
 
 
 def exe_stem(path: str) -> str:
-    return Path(str(path or "")).stem.casefold()
+    return PureWindowsPath(str(path or "")).stem.casefold()
 
 
 def readable_name(path: str) -> str:
     """«RDR2.exe» → «RDR2», «HogwartsLegacy-Win64-Shipping» → «HogwartsLegacy»."""
-    stem = Path(str(path or "")).stem
+    stem = PureWindowsPath(str(path or "")).stem
     for _ in range(3):
         stem = SUFFIXES.sub("", stem)
-    return stem.replace("_", " ").strip() or Path(str(path or "")).stem
+    return stem.replace("_", " ").strip() or PureWindowsPath(str(path or "")).stem
 
 
 def in_game_folder(path: str) -> bool:

@@ -143,8 +143,8 @@ class LayoutTests(unittest.TestCase):
         titles = {101: "First", 102: "Second"}
         with mock.patch("luxai.window_tools.window_title", side_effect=lambda hwnd: titles[hwnd]):
             pairs = window_layout._match([first, second], {self.ENTRY["exe"].casefold(): [101, 102]})
-        self.assertEqual([hwnd for _entry, hwnd in pairs], [102, 101])
-        pairs = window_layout._match([first, second, self.ENTRY], {self.ENTRY["exe"].casefold(): [101]})
+            self.assertEqual([hwnd for _entry, hwnd in pairs], [102, 101])
+            pairs = window_layout._match([first, second, self.ENTRY], {self.ENTRY["exe"].casefold(): [101]})
         self.assertEqual(sum(1 for _entry, hwnd in pairs if hwnd), 1)
 
     def test_missing_programs_are_started_once_and_windows_placed(self):

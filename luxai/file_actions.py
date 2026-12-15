@@ -228,11 +228,23 @@ def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
     command = re.sub(r"(?i)^(создай|создать|сделай|создайте|создавай|create|make|creeaz[ăa])\s+"
                      r"(на рабочем столе|на десктопе|on (?:the )?desktop|pe desktop)\s+",
                      r"\1 ", command)
-    body, place = split_file_location(command)
-    parts = _LITERAL.split(body, maxsplit=1)
-    if len(parts) == 2 and place == "desktop":
-        parts[0], place = split_file_location(parts[0])
-    request = parts[0].strip(" .!?")
+    # A location in dictated text belongs to the file, not to the command.
+    parts = _LITERAL.split(command, maxsplit=1)
+    request, place = split_file_location(parts[0])
+    content = ""
+    if len(parts) == 2:
+        content = parts[1].strip()
+        quotes = {'"': '"', "«": "»", "“": "”", "„": "”", "'": "'"}
+        closing = quotes.get(content[:1])
+        if closing:
+            quoted, suffix = split_file_location(content)
+            if len(quoted) > 1 and quoted.endswith(closing):
+                if quoted != content:
+                    if request != parts[0] and suffix != place:
+                        return None
+                    place = suffix
+                content = quoted[1:-1]
+    request = request.strip(" .!?")
     match = _CREATE.fullmatch(request)
     if not match:
         direct = _named_file(request)
@@ -272,7 +284,6 @@ def parse_create_request(text: str, prefix="Jarvis") -> dict | None:
         return None
     if not folder and ext and Path(name).suffix.casefold() != "." + ext:
         return None
-    content = parts[1].strip().strip('"«»“”') if len(parts) == 2 else ""
     if not folder and Path(name).suffix.casefold() in (".html", ".htm"):
         content = html_scaffold(name, content)
     return {"action": "create_folder" if folder else "create_file", "target": name,

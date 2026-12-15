@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import tempfile
 import time
 import unittest
@@ -146,6 +147,50 @@ class DeckTests(unittest.TestCase):
         self.assertEqual(self.html().count('<section class="slide" '), 32)
         self.assertIn("<h1>Моя галактика</h1>", self.html())
         self.assertIn(">Новое &amp; &lt;слово&gt;</h2>", self.html())
+
+    def test_repeating_subject_appends_after_existing_slides_in_all_languages(self):
+        for request in ("Adaugă în index.html 8 slide-uri despre planete",
+                        "Добавь в index.html 8 слайдов про планеты", "Add to index.html 8 slides about planets"):
+            with self.subTest(request=request):
+                self.page.write_text(EXAMPLE, encoding="utf-8")
+                self.send("Измени index.html сделай 16 слайдов про все планеты")
+                reply = self.send("Измени в нём заголовок слайда 1 на «Тест»")
+                self.assertTrue(self.agent.last_execution_success, reply)
+                before = self.html()
+                self.assertIn(">Тест</h2>", before)
+                headings = re.findall(r'<h2 [^>]*>.*?</h2>', before)
+                self.assertEqual(len(headings), 16)
+                for total in (24, 32):
+                    answer = self.send(request)
+                    self.assertTrue(self.agent.last_execution_success, answer)
+                    page = self.html()
+                    self.assertEqual(re.findall(r'<h2 [^>]*>.*?</h2>', page)[:16], headings)
+                    slides = re.findall(r'<section class="slide".*?</section>', page, re.S)
+                    self.assertEqual(len(slides), total)
+                    for i, slide in enumerate(slides):
+                        self.assertIn(f'data-go="{i}" aria-current="step"', slide)
+                        self.assertTrue(all(int(t) < total for t in re.findall(r'data-go="(\d+)"', slide)))
+                full = self.page.read_bytes()
+                self.send(request)
+                self.assertFalse(self.agent.last_execution_success)
+                self.assertEqual(self.page.read_bytes(), full)
+        self.generate.assert_not_called()
+
+    def test_append_with_explicit_topic_keeps_text_slides_and_custom_styles(self):
+        rows = [f"Section {i} | Original information in section number {i}." for i in range(6)]
+        self.generate.side_effect = [completion("\n".join(rows[:4])), completion("\n".join(rows[4:]))]
+        self.send("Измени index.html сделай 4 слайда про живопись")
+        before = self.html().replace("</style>", "body{color:tomato}</style>")
+        self.page.write_text(before, encoding="utf-8")
+        answer = self.send("Добавь в index.html 2 слайда про живопись")
+        self.assertTrue(self.agent.last_execution_success, answer)
+        page = self.html()
+        self.assertIn("body{color:tomato}", page)
+        self.assertEqual(page.count('<section class="slide" '), 6)
+        self.assertEqual(page.count('class="chapter" '), 6)
+        self.assertEqual(page.count('<g id="art-'), 6)
+        for slide in re.findall(r'<section class="slide".*?</section>', before, re.S):
+            self.assertIn(slide, page)
 
     def test_approval_denied_or_file_changed_while_pending(self):
         self.allow.return_value = False

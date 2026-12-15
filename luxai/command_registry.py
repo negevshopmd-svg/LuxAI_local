@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import uuid
+from functools import lru_cache
 from copy import deepcopy
 from pathlib import Path
 
@@ -43,9 +45,27 @@ def discord_targets() -> frozenset:
 from luxai.default_commands import BUILTINS
 
 
+_RO_LETTERS = str.maketrans("ăâîșşțţ", "aaisstt")
+
+
+def _spelling(text):
+    return re.sub(r"[\s.!?,;:—–\-]+", " ", str(text or "").casefold()).strip()
+
+
+def _trigger_key(spelling):
+    return unicodedata.normalize("NFC", spelling).translate(_RO_LETTERS)
+
+
+@lru_cache(maxsize=4096)
+def _saved_alias(value):
+    # Only cache registry spellings, never the user's full spoken request.
+    spelling = _spelling(value)
+    return spelling, _trigger_key(spelling)
+
+
 def normalize_phrase(text):
-    s = re.sub(r"[\s.!?,;:—–\-]+", " ", str(text or "").casefold()).strip()
-    return s
+    """Compare Romanian keyboard variants without changing saved triggers or action payloads."""
+    return _trigger_key(_spelling(text))
 
 
 def is_agent_command(entry):
@@ -53,9 +73,9 @@ def is_agent_command(entry):
     return bool(entry.get("agent", False) or entry.get("learned", False))
 
 
-def _phrase_candidates(phrase, optional_words):
+def _phrase_candidates(phrase, optional_words, normalize=normalize_phrase):
     """Remove only declared optional edge words, with bounded exploration."""
-    words = sorted({normalize_phrase(value) for value in optional_words
+    words = sorted({normalize(value) for value in optional_words
                     if isinstance(value, str) and value.strip()}, key=len, reverse=True)
     pending, seen = [phrase], set()
     while pending and len(seen) < 200:
@@ -175,17 +195,29 @@ def phrase_matches(item, spoken, prefix="Jarvis", *, source="voice"):
     Optional words never turn a substring into a command or discard an
     unrecognised negation. The same pure matcher is used by the editor tester.
     """
+    return bool(_phrase_quality(item, _spelling(strip_wake_name(spoken, prefix)), source))
+
+
+def _phrase_quality(item, spelling, source):
     if not isinstance(item, dict) or not item.get("enabled", True):
-        return False
+        return 0
     if source == "voice" and not item.get("voice_enabled", True):
-        return False
-    phrase = normalize_phrase(strip_wake_name(spoken, prefix))
-    if not phrase or len(phrase) > 1000:
-        return False
-    required = {normalize_phrase(value) for value in item.get("phrases", []) if isinstance(value, str)} - {""}
-    if phrase in required:
-        return True
-    return any(candidate in required for candidate in _phrase_candidates(phrase, item.get("optional_words", [])))
+        return 0
+    if not spelling or len(spelling) > 1000:
+        return 0
+    phrase = _trigger_key(spelling)
+    optional = item.get("optional_words", [])
+    candidates = set(_phrase_candidates(phrase, optional)) if optional else {phrase}
+    matched = False
+    for value in item.get("phrases", []):
+        if not isinstance(value, str):
+            continue
+        required, key = _saved_alias(value)
+        if required and key in candidates:
+            if required == spelling or (optional and required in _phrase_candidates(spelling, optional, _spelling)):
+                return 2
+            matched = True
+    return int(matched)
 
 
 def checked_command(raw, builtin=False):
@@ -220,7 +252,7 @@ def checked_command(raw, builtin=False):
     for phrase in phrases:
         if not isinstance(phrase, str) or not (1 <= len(phrase.strip()) <= 120):
             raise ValueError("Invalid phrase")
-        normalized = normalize_phrase(phrase)
+        normalized = _spelling(phrase)
         # Audit 2 #49: the normalized forms are kept in a set instead of normalizing every phrase again.
         if normalized and normalized not in seen_phrases:
             seen_phrases.add(normalized)
@@ -241,7 +273,7 @@ def checked_command(raw, builtin=False):
                 or any(ord(char) < 32 for char in value) or not normalize_phrase(value)):
             raise ValueError("Некорректное необязательное слово.")
         value = value.strip()
-        normalized = normalize_phrase(value)
+        normalized = _spelling(value)
         if normalized not in seen_optional:
             seen_optional.add(normalized)
             checked_optional.append(value)
@@ -534,18 +566,31 @@ class CommandRegistry:
                        if original["id"] in self.deleted_builtins or original["id"] in self.builtin_overrides)
         return blocked
 
-    def match(self, spoken, prefix="Jarvis", *, source="voice", sensitivity=100, paraphrases=False):
-        command = normalize_phrase(strip_wake_name(spoken, prefix))
-        if not command or len(command) > 1000:
-            return None
-        # User-created commands override defaults only when exact phrases match.
-        entries = self.entries()
-        for item in [entry for entry in entries if not entry["builtin"]] + [entry for entry in entries if entry["builtin"]]:
-            if phrase_matches(item, spoken, prefix, source=source):
-                return dict(item)
+    def _match_trigger(self, entries, spelling, source):
+        """Return an exact command or a unique keyboard variant, plus any fallback blockers."""
+        variants = {}
+        for item in sorted(entries, key=lambda entry: entry["builtin"]):
+            quality = _phrase_quality(item, spelling, source)
+            if quality == 2:
+                return dict(item), False, []
+            if quality:
+                variants[item["id"]] = item
         blocked = self._blocked_entries(entries) if source == "voice" else []
-        if any(phrase_matches(item, spoken, prefix) for item in blocked):
+        if len(variants) > 1 or any(item["id"] not in variants and _phrase_quality(item, spelling, source)
+                                    for item in blocked):
+            return None, True, blocked
+        if variants:
+            return dict(next(iter(variants.values()))), False, blocked
+        return None, False, blocked
+
+    def match(self, spoken, prefix="Jarvis", *, source="voice", sensitivity=100, paraphrases=False):
+        spelling = _spelling(strip_wake_name(spoken, prefix))
+        if not spelling or len(spelling) > 1000:
             return None
+        entries = self.entries()
+        exact, blocked_match, blocked = self._match_trigger(entries, spelling, source)
+        if exact or blocked_match:
+            return exact
         ranked = []
         for item, disabled in [(entry, False) for entry in entries] + [(entry, True) for entry in blocked]:
             score = _recognition_score(item, spoken, prefix, sensitivity, paraphrases, source=source)
@@ -621,14 +666,13 @@ class CommandRegistry:
         """Do not resurrect disabled, deleted or replaced phrases via native/AI routing."""
         # Both matchers reject a phrase over 1000 characters. Avoid rebuilding
         # the entire library twice for the same long file payload on the UI thread.
-        if len(normalize_phrase(strip_wake_name(spoken, prefix))) > 1000:
+        spelling = _spelling(strip_wake_name(spoken, prefix))
+        if not spelling or len(spelling) > 1000:
             return False
-        entries = self.entries()
-        if any(phrase_matches(item, spoken, prefix) for item in entries):
-            return False
-        return any(phrase_matches(item, spoken, prefix)
-                   or _recognition_score(item, spoken, prefix, sensitivity, paraphrases)
-                   for item in self._blocked_entries(entries))
+        exact, blocked_match, blocked = self._match_trigger(self.entries(), spelling, "voice")
+        if exact or blocked_match:
+            return blocked_match
+        return any(_recognition_score(item, spoken, prefix, sensitivity, paraphrases) for item in blocked)
 
     def save_command(self, raw):
         data = dict(raw)

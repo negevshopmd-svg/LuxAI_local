@@ -21,11 +21,20 @@ jobs:
           # Windows CI continues testing all supported 3.11-3.14 runtimes.
           python-version: '3.12'
       - name: Install dependencies for real UI, audio and screen imports
-        run: python -m pip install --quiet "PySide6>=6.7" numpy sounddevice mss Pillow psutil pypdf
+        run: |
+          python -m pip install --quiet "PySide6>=6.7" numpy sounddevice soundfile mss Pillow psutil \
+            pypdf python-docx openpyxl python-pptx defusedxml av huggingface_hub pycld2==0.42 \
+            webrtcvad-wheels pytesseract Send2Trash
       - name: Install Linux libraries for offscreen Qt and audio
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libegl1 libopengl0 libxkbcommon0 libportaudio2
+          sudo apt-get install -y -qq libegl1 libopengl0 libxkbcommon0 libportaudio2 pulseaudio pulseaudio-utils
+      - name: Prepare the headless desktop and audio service
+        run: |
+          mkdir -p "$HOME/Documents"
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
+          python -c "import sounddevice; print(sounddevice.query_hostapis())"
       - name: Verify Qt Widgets import
         run: python -c "from PySide6.QtWidgets import QApplication; print('Qt Widgets import OK')"
       - name: Compile Python source

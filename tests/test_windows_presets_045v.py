@@ -142,8 +142,10 @@ class WindowsExecutionTests(unittest.TestCase):
                          [("win", "n"), ("win", "w")])
 
     def test_mute_sets_the_requested_state(self):
+        start, finish = Mock(), Mock()
+        com = SimpleNamespace(CoInitialize=start, CoUninitialize=finish)
         with patch("luxai.windows_volume._endpoint_volume") as endpoint, \
-                patch("comtypes.CoInitialize") as start, patch("comtypes.CoUninitialize") as finish:
+                patch.dict("sys.modules", {"comtypes": com}):
             endpoint.return_value.GetMute.return_value = True
             shortcuts.perform("mute")
             start.assert_called_once()

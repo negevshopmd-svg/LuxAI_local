@@ -3423,7 +3423,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
         if not image.isNull():
             folder = self._convert_out_dir(forced=True)
             folder.mkdir(parents=True, exist_ok=True)
-            target = unique_path(folder / _dt.datetime.now().strftime("Картинка %Y-%m-%d %H-%M-%S.png"))
+            target = unique_path(folder / ("Картинка " + _dt.datetime.now().strftime("%Y-%m-%d %H-%M-%S.png")))
             if image.save(str(target), "PNG"):
                 return [target]
         return []
@@ -3438,7 +3438,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
     def _region_selected(self, pixmap):
         folder = self._convert_out_dir(forced=True)
         folder.mkdir(parents=True, exist_ok=True)
-        target = unique_path(folder / _dt.datetime.now().strftime("Снимок %Y-%m-%d %H-%M-%S.png"))
+        target = unique_path(folder / ("Снимок " + _dt.datetime.now().strftime("%Y-%m-%d %H-%M-%S.png")))
         if pixmap.save(str(target), "PNG"):
             self._show_convert_circle([target])
 

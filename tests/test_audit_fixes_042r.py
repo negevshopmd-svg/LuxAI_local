@@ -242,7 +242,8 @@ class UpdateTests(unittest.TestCase):
 
     def test_admin_task_of_another_folder_is_not_ours(self):
         import Update
-        xml = "<Task><Actions><Exec><WorkingDirectory>C:\\Other\\Jarvis</WorkingDirectory></Exec></Actions></Task>"
+        directory = Path("C:/Other/Jarvis")
+        xml = f"<Task><Actions><Exec><WorkingDirectory>{directory}</WorkingDirectory></Exec></Actions></Task>"
         with mock.patch.object(Update.subprocess, "run",
                                return_value=mock.Mock(returncode=0, stdout=xml.encode("utf-8"))):
             with mock.patch.object(Update, "ROOT", Path("C:/Users/me/LuxAI_Local")):

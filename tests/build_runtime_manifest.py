@@ -53,7 +53,9 @@ def main():
         if b"\0" not in content:
             # ZIPs use repository bytes. Also recognize untouched source copied
             # with Windows text line endings; any other edit remains different.
-            windows = content.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            unix = content.replace(b"\r\n", b"\n")
+            hashes[name].add(hashlib.sha256(unix).hexdigest())
+            windows = unix.replace(b"\n", b"\r\n")
             hashes[name].add(hashlib.sha256(windows).hexdigest())
 
     for name, versions in blobs.items():

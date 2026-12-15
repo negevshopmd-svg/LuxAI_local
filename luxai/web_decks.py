@@ -228,6 +228,38 @@ def _solar(task, current, language, amount, solar, existing_solar, previous):
     return title, chapters
 
 
+def _extend(task, current, language, agent, amount, cancelled, solar, existing_solar, previous, goal):
+    """An append always adds to the saved deck, even when the subject is repeated."""
+    if match := re.search(r'<html lang="(ru|ro|en)"', current):
+        language = match[1]
+    topic = _topic(task)
+    total = previous + (amount or (8 if existing_solar else 3))
+    if total > (32 if existing_solar else 24):
+        raise FileProblem("deck_limit")
+    if existing_solar:
+        if topic and not solar:
+            raise FileProblem("deck_topic_mismatch")
+        _, chapters = deck_render.solar_chapters(language, total)
+    else:
+        pairs = _existing(current)
+        if not pairs or len(pairs) != previous:
+            raise FileProblem("format")
+        heading = _TITLE.search(current)
+        topic = topic or (unescape(heading[1]).strip()[:140] if heading else pairs[0][0])
+        while len(pairs) < total:
+            _batch(agent, topic, language, total, pairs, cancelled)
+        chapters = deck_render.text_chapters(pairs)
+    if cancelled and cancelled():
+        raise FileProblem("cancelled")
+    try:
+        result = deck_render.extend(current, chapters, "solar" if existing_solar else "text", previous, total)
+    except ValueError as exc:
+        raise FileProblem("format") from exc
+    if goal and len(result.splitlines()) != goal:
+        raise FileProblem("deck_limit")
+    return result
+
+
 def build_if_requested(task, current, language, agent, cancelled, *, append=False):
     """Return None for ordinary edits, including literal appends and simple title changes."""
     if _SKIP.search(task):
@@ -247,8 +279,10 @@ def build_if_requested(task, current, language, agent, cancelled, *, append=Fals
     goal = _number(_LINES, task, 7000)
     amount = _number(_COUNT, task, 32)
     previous = current.count('<section class="slide" ') if existing else 0
-    if append and previous and not _topic(task):
-        amount = previous + (amount or (8 if existing_solar else 3))
+    if existing and (append or re.match(r"^(?:добав\w*|add|append|adaug[ăa])\b", task, re.I)):
+        if not previous:
+            raise FileProblem("format")
+        return _extend(task, current, language, agent, amount, cancelled, solar, existing_solar, previous, goal)
     if existing and not solar and not _topic(task) and not (amount or goal or _MORE.search(task)):
         raise FileProblem("format")
     if solar or (existing_solar and not _topic(task)):

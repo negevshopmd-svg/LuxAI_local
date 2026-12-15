@@ -4061,6 +4061,13 @@ class MainWindow(QMainWindow):
         if speech and self.cfg.get("tts_enabled", True):
             self._queue_speech(speech, language)
 
+    def _mark_command_failed(self):
+        """Carry explicit action failures past localized messages and earlier successful steps."""
+        queue = getattr(self, "_command_queue", None)
+        if queue:
+            queue[0]["outcome_status"] = "failed"
+            queue[0].get("parts", []).clear()
+
     def _execute_registered(self, text, saved, *, confirmed=False):
         if saved.get("ask_before_run") and not confirmed and not self.confirm_action(
                 tr("Запустить команду:") + " " + saved["title"], force=True):
@@ -4079,6 +4086,8 @@ class MainWindow(QMainWindow):
             text, plan, confirm_callback=self.confirm_action,
         )
         self._current_route = "сохранённая команда"
+        if not answer or getattr(self.agent, "last_execution_success", None) is False:
+            MainWindow._mark_command_failed(self)
         self._resolved_command(text, answer or "Команда не выполнена.")
 
     def _safe_local_fallback(self, text, reason="", saved=None):
@@ -4125,6 +4134,7 @@ class MainWindow(QMainWindow):
                 raise ValueError("Недопустимое количество действий")
         except (TypeError, ValueError) as exc:
             self._current_route = "ошибка команды"
+            MainWindow._mark_command_failed(self)
             self._resolved_command(text, f"Недопустимая команда: {exc}")
             return
         self._macro_context = {
@@ -4194,9 +4204,7 @@ class MainWindow(QMainWindow):
         if step["action"] == "tray_minimize":
             if not self.tray_icon or not QSystemTrayIcon.isSystemTrayAvailable():
                 ctx["messages"].append("Системный трей недоступен.")
-                result = " ".join(ctx["messages"])
-                self._macro_context = None
-                self._resolved_command(ctx["text"], result)
+                MainWindow._finish_visual_macro(self)
                 return
             self.tray_icon.show()
             self.hide()
@@ -4226,9 +4234,7 @@ class MainWindow(QMainWindow):
             if (step["action"] in ("run_cmd", "run_powershell", "sleep_pc") or confirmation_text(step)) \
                     and not self.confirm_action(question):
                 ctx["messages"].append("Действие отменено.")
-                result = " ".join(ctx["messages"])
-                self._macro_context = None
-                self._resolved_command(ctx["text"], result)
+                MainWindow._finish_visual_macro(self)
                 return
             self.mic_status.setText(f"Выполняется шаг {ctx['index']}: {title}")
             threading.Thread(
@@ -4256,15 +4262,11 @@ class MainWindow(QMainWindow):
                 ctx["messages"].append(
                     f"Последующие действия не выполнены (шаг {ctx['index']})."
                 )
-                output = " ".join(ctx["messages"])
-                self._macro_context = None
-                self._resolved_command(ctx["text"], output)
+                MainWindow._finish_visual_macro(self)
                 return
         except Exception as exc:
             ctx["messages"].append(f"Шаг {ctx['index']}: {exc}")
-            output = " ".join(ctx["messages"])
-            self._macro_context = None
-            self._resolved_command(ctx["text"], output)
+            MainWindow._finish_visual_macro(self)
             return
         # Schedule instead of recursion so UI remains responsive.
         self._schedule_macro_step(0, ctx)
@@ -4510,6 +4512,7 @@ class MainWindow(QMainWindow):
         ctx = getattr(self, "_macro_context", None)
         if ctx is None:
             return
+        MainWindow._mark_command_failed(self)
         output = " ".join(ctx["messages"]) or "Действие не выполнено."
         self._macro_context = None
         self._resolved_command(ctx["text"], output)
@@ -4895,9 +4898,7 @@ class MainWindow(QMainWindow):
             ctx["messages"].append(message if ok else f"Шаг {index}: {message}")
         if not ok:
             ctx["messages"].append("Оставшиеся действия не выполнены.")
-            result = " ".join(ctx["messages"])
-            self._macro_context = None
-            self._resolved_command(ctx["text"], result)
+            MainWindow._finish_visual_macro(self)
         else:
             self._schedule_macro_step(0, ctx)
 
@@ -5639,7 +5640,7 @@ class MainWindow(QMainWindow):
         group["answers"].append(str(answer or ""))
         try:
             from luxai.avatar import looks_failed
-            failed = looks_failed(answer)
+            failed = group.get("outcome_status") == "failed" or looks_failed(answer)
             if failed and hasattr(self, "extensions_runtime"):
                 self.extensions_runtime.avatar_event("error")
             if hasattr(self, "extensions_runtime") and str(answer or "").strip():
@@ -5661,12 +5662,17 @@ class MainWindow(QMainWindow):
         group = self._command_queue.pop(0)
         result = "\n".join(answer for answer in group["answers"] if answer).strip()
         routes = list(dict.fromkeys(route for route in group["routes"] if route))
+        from luxai.command_outcome import is_failed
+        status = group.get("outcome_status")
+        failed = status == "failed" or any(is_failed(answer) for answer in group["answers"] if answer)
         if result:
             self.append_message("Jarvis", result, "#a5b9dc")
             if getattr(self, "extensions_runtime", None) is not None:
                 self.extensions_runtime.island_reply(result)
-            status = group.get("outcome_status")
-            if status and status != "completed":
+            if failed and status != "waiting":
+                self.mic_status.setText({"ru": "Команда не выполнена.", "en": "Command failed.",
+                                         "ro": "Comanda a eșuat."}[reply_language(self.cfg)])
+            elif status and status != "completed":
                 self.mic_status.setText({"ru": "Ожидаю ответ." if status == "waiting" else "Выполнение не подтверждено.",
                                         "en": "Waiting for your answer." if status == "waiting" else "Completion is unverified.",
                                         "ro": "Aștept răspunsul tău." if status == "waiting" else "Finalizarea nu este verificată."}[reply_language(self.cfg)])
@@ -5678,10 +5684,6 @@ class MainWindow(QMainWindow):
         else:
             self.mic_status.setText("")
         if group.get("origin") and getattr(self, "extensions_runtime", None) is not None:
-            status = group.get("outcome_status")
-            from luxai.command_outcome import is_failed
-            # audit 7 #5: «No errors found» is a success; only answers that START with an error count
-            failed = any(is_failed(answer) for answer in group["answers"] if answer)
             self.extensions_runtime.remote_command_finished(
                 group["origin"], result, ok=not failed and status in (None, "completed"))
         QTimer.singleShot(0, self._dispatch_command)

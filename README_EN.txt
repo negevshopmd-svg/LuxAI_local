@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6o — UPDATE 2026-12-15
+LUXAI LOCAL (JARVIS) 0.4.6p — UPDATE 2026-12-15
+
+0.4.6p — Adding slides keeps the existing presentation intact. Romanian commands also work without diacritics. When creating a file, “Look in Downloads” stays in the text. Jarvis reports a failed step in the app and in Telegram.
 
 0.4.6o — 32 commands for Spotify Desktop. Find playback, sections and extra controls under Manage Spotify. Say “Spotify volume down”, “Spotify queue” or “Spotify restart track”. Start a track in the Windows app to enable playback and volume controls. Like adds the song to Liked Songs or removes it if already saved.
 

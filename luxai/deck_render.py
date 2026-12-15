@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from html import escape
 from pathlib import Path
+import re
 from random import Random
 
 from luxai import deck_art, planet_guide as planets
@@ -88,9 +89,18 @@ def _details(page, chapter):
         yield f'        <a class="source" href="{url}" target="_blank" rel="noopener noreferrer">{escape(name)} ↗</a>'
 
 
-def _section(index, label, hue, pages, tab, offset):
+def _tabs(label, pages, tab, positions):
+    if len(pages) > 1:
+        yield f'        <nav class="tabs" aria-label="{escape(label)}">'
+        for k, item in enumerate(pages):
+            current = ' aria-current="step"' if k == tab else ""
+            yield f'          <button type="button" data-go="{positions[k]}"{current}>{escape(item.label)}</button>'
+        yield '        </nav>'
+
+
+def _section(index, label, hue, pages, tab, positions):
     page = pages[tab]
-    ident = offset + tab
+    ident = positions[tab]
     secondary = ' class="copy secondary"' if tab or len(page.title) > 13 else ' class="copy"'
     hidden = " hidden" if ident else ""
     yield (f'    <section class="slide" data-chapter="{index}" data-hue="{hue}" '
@@ -98,12 +108,7 @@ def _section(index, label, hue, pages, tab, offset):
     yield f'      <div{secondary}>'
     yield f'        <h2 id="heading-{ident}" tabindex="-1">{escape(page.title)}</h2>'
     yield from _details(page, index)
-    if len(pages) > 1:
-        yield f'        <nav class="tabs" aria-label="{escape(label)}">'
-        for k, item in enumerate(pages):
-            current = ' aria-current="step"' if k == tab else ""
-            yield f'          <button type="button" data-go="{offset+k}"{current}>{escape(item.label)}</button>'
-        yield '        </nav>'
+    yield from _tabs(label, pages, tab, positions)
     yield '      </div>'
     yield '      <figure class="figure" aria-hidden="true">'
     yield '        <svg viewBox="0 0 600 600">'
@@ -161,7 +166,7 @@ def _body(title, chapters, language, kind):
     links = []
     for i, (name, hue, pages) in enumerate(chapters):
         for tab in range(len(pages)):
-            yield from _section(i, name, hue, pages, tab, offset)
+            yield from _section(i, name, hue, pages, tab, range(offset, offset + len(pages)))
         links.append(f'      <button type="button" class="chapter" data-go="{offset}" data-chapter="{i}" title="{escape(name)}">')
         if kind == "solar":
             links.append(f'        <svg viewBox="0 0 600 600" aria-hidden="true"><use href="#art-{i}"/></svg>')
@@ -207,3 +212,54 @@ def render(title, chapters, language, kind, goal=0):
     if goal and len(html.splitlines()) != goal:
         raise ValueError("deck_limit")
     return html
+
+
+def extend(current, chapters, kind, previous, total):
+    """Keep existing slides and their order. Only update navigation and insert new content."""
+    blocks = list(re.finditer(r'<section class="slide" data-chapter="(\d+)"[^>]*>.*?</section>', current, re.S))
+    if len(blocks) != previous or current.count('<nav class="chapters"') != 1:
+        raise ValueError("format")
+    positions = [[] for _ in chapters]
+    for number, block in enumerate(blocks):
+        index = int(block[1])
+        if index >= len(chapters) or f'<h2 id="heading-{number}"' not in block[0]:
+            raise ValueError("format")
+        positions[index].append(number)
+    sections, art, links = [], [], []
+    for i, (name, hue, pages) in enumerate(chapters):
+        old = len(positions[i])
+        if old > len(pages) or (kind == "solar" and not old):
+            raise ValueError("format")
+        start = previous + len(sections)
+        positions[i].extend(range(start, start + len(pages) - old))
+        for tab in range(old, len(pages)):
+            sections.append("\n".join(_section(i, name, hue, pages, tab, positions[i])))
+        if not old:
+            art.extend(deck_art.waves(i, 48))
+            links.extend([f'      <button type="button" class="chapter" data-go="{start}" data-chapter="{i}" title="{escape(name)}">',
+                          f'        <i>{i+1:02d}</i>', f'        <span>{escape(name)}</span>', '      </button>'])
+    if previous + len(sections) != total:
+        raise ValueError("format")
+    if kind == "solar":
+        # A planet's new pages may be far from its original ones. Keep the old slide numbers.
+        for number, block in reversed(list(enumerate(blocks))):
+            i = int(block[1])
+            name, _, pages = chapters[i]
+            tabs = "\n".join(_tabs(name, pages, positions[i].index(number), positions[i]))
+            body = re.sub(r'        <nav class="tabs"[^>]*>.*?</nav>\s*', '', block[0], flags=re.S)
+            anchor = body.rfind("</div>", 0, body.index('<figure class="figure"'))
+            if anchor < 0:
+                raise ValueError("format")
+            body = body[:anchor].rstrip() + "\n" + (tabs + "\n" if tabs else "") + "      " + body[anchor:]
+            current = current[:block.start()] + body + current[block.end():]
+    if links:
+        if current.count("</defs>") != 1 or current.count("    </nav>\n</main>") != 1:
+            raise ValueError("format")
+        current = current.replace("</defs>", "\n".join(art) + "\n</defs>")
+        current = current.replace("    </nav>\n</main>", "\n".join(links) + "\n    </nav>\n</main>")
+    pos = current.index('<nav class="chapters"')
+    result = current[:pos].rstrip() + "\n" + "\n".join(sections) + "\n    " + current[pos:]
+    counter = f"<span> / {previous:02d}</span>"
+    if result.count(counter) != 1:
+        raise ValueError("format")
+    return result.replace(counter, f"<span> / {total:02d}</span>")

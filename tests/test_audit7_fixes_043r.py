@@ -537,7 +537,8 @@ class AttachmentCopyTests(unittest.TestCase):
         proposal = SimpleNamespace(attachment=SimpleNamespace(kind="text"), export_only=True,
                                    new_text="hello", new_content=b"hello")
         target = folder / "copy.txt"
-        with mock.patch("luxai.chat_attachments.os.rename", side_effect=OSError("disk gone")):
+        publish = "rename" if os.name == "nt" else "link"
+        with mock.patch.object(ca.os, publish, side_effect=OSError("disk gone")):
             with self.assertRaises(ca.AttachmentError):
                 ca.save_text_copy(proposal, target)
         self.assertEqual(list(folder.iterdir()), [])

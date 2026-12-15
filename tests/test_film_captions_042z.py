@@ -136,25 +136,26 @@ class BridgeTests(unittest.TestCase):
 
     def test_only_a_browser_extension_may_talk_to_jarvis(self):
         reports = []
-        bridge = fc.BridgeServer(reports.append, port=47399, token="t" * 48)
+        bridge = fc.BridgeServer(reports.append, port=0, token="t" * 48)
         self.assertTrue(bridge.start())
         self.addCleanup(bridge.stop)
+        port = bridge._server.server_port
         body = json.dumps({"tab": 1, "time": 5, "paused": False, "media": ["https://c/a.m3u8"]}).encode()
-        self.assertEqual(self.post(47399, body, origin="https://evil.example"), 403)  # a web page
-        self.assertEqual(self.post(47399, body, origin=""), 403)
-        self.assertEqual(self.post(47399, body, path="/other"), 403)
-        self.assertEqual(self.post(47399, body, token="x" * 48), 401)  # another extension: no pairing secret
-        self.assertEqual(self.post(47399, body, token=""), 401)
-        self.assertEqual(self.post(47399, b"{", ), 400)
+        self.assertEqual(self.post(port, body, origin="https://evil.example"), 403)  # a web page
+        self.assertEqual(self.post(port, body, origin=""), 403)
+        self.assertEqual(self.post(port, body, path="/other"), 403)
+        self.assertEqual(self.post(port, body, token="x" * 48), 401)  # another extension: no pairing secret
+        self.assertEqual(self.post(port, body, token=""), 401)
+        self.assertEqual(self.post(port, b"{", ), 400)
         self.assertEqual(reports, [])
-        self.assertEqual(self.post(47399, body), 200)
+        self.assertEqual(self.post(port, body), 200)
         self.assertEqual(reports[0]["media"], [{"url": "https://c/a.m3u8", "type": ""}])
 
     def test_a_taken_port_does_not_crash(self):
-        first = fc.BridgeServer(lambda _r: None, port=47398)
+        first = fc.BridgeServer(lambda _r: None, port=0)
         self.assertTrue(first.start())
         self.addCleanup(first.stop)
-        self.assertFalse(fc.BridgeServer(lambda _r: None, port=47398).start())
+        self.assertFalse(fc.BridgeServer(lambda _r: None, port=first._server.server_port).start())
 
 
 class FakeModel:

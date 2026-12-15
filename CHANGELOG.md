@@ -1,3 +1,11 @@
+## 0.4.6p — Preserve slides and file contents, report failed commands (2026-12-15)
+
+- Append slides after the existing ones even when the request repeats the topic. Keep the original text, slide order, language, custom styles and navigation. Reject incompatible targets without replacing the file.
+- Propagate failed steps to the command group, desktop status, avatar and Telegram result. Stop dependent steps after an explicit failure.
+- Match Romanian keyboard variants while retaining original trigger spellings, exact-match priority and disabled-command checks. Reject ambiguous variants.
+- Separate dictated file contents from the destination before parsing folder names. Unwrap matching quotation marks only.
+- Provide a headless audio service and the missing Linux test dependencies. Separate simulated devices from real hardware, isolate local bridge ports and handle platform-specific paths, line endings and screenshot names.
+
 ## 0.4.6o — Spotify Desktop controls (2026-12-15)
 
 - Expand the original Spotify launcher into 32 presets in Playback, Sections and Advanced. Preserve the launcher ID and saved overrides. Include Russian, Romanian and English phrases and editable steps. Look for standalone installs in Roaming AppData.

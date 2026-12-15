@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6o — ACTUALIZARE 2026-12-15
+LUXAI LOCAL 0.4.6p — ACTUALIZARE 2026-12-15
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6p — Slide-urile adăugate păstrează prezentarea existentă. Poți rosti sau scrie comenzile românești și fără diacritice. Când creezi un fișier, „Caută în Documente” rămâne în text. Dacă un pas eșuează, Jarvis semnalează eroarea și în Telegram.
 
 0.4.6o — 32 de comenzi pentru Spotify Desktop. În „Control Spotify” găsești redarea, secțiunile și opțiunile suplimentare. Spune „Spotify mai încet”, „Spotify coada de redare” sau „Spotify reia piesa de la început”. Pornește o piesă în aplicația pentru Windows pentru a controla redarea și volumul. „Apreciază” adaugă piesa la favorite sau o elimină dacă e deja acolo.
 
