@@ -137,8 +137,10 @@ class SettingsPanel(QWidget):
         self._section_sync_timer = QTimer(self)
         self._section_sync_timer.setSingleShot(True)
         self._section_sync_timer.timeout.connect(self._sync_current_section)
-        self.scroll.verticalScrollBar().valueChanged.connect(self._sync_current_section)
-        self.scroll.verticalScrollBar().rangeChanged.connect(self._queue_section_sync)
+        scrollbar = self.scroll.verticalScrollBar()
+        self._section_scroll_max = scrollbar.maximum()
+        scrollbar.valueChanged.connect(self._sync_current_section)
+        scrollbar.rangeChanged.connect(self._section_range_changed)
         self.scroll.viewport().installEventFilter(self)
         body.installEventFilter(self)
         self._queue_section_sync()
@@ -1415,6 +1417,15 @@ class SettingsPanel(QWidget):
             button.style().unpolish(button)
             button.style().polish(button)
 
+    def _section_range_changed(self, minimum, maximum):
+        # Word wrapping can grow the page again after the user has reached
+        # the bottom. Keep that position across successive Qt layout passes.
+        previous, self._section_scroll_max = self._section_scroll_max, maximum
+        bar = self.scroll.verticalScrollBar()
+        if minimum < previous < maximum and bar.value() == previous:
+            bar.setValue(maximum)
+        self._queue_section_sync()
+
     def _queue_section_sync(self, *_):
         if hasattr(self, "_section_sync_timer"):
             self._section_sync_timer.start(0)
@@ -1447,6 +1458,8 @@ class SettingsPanel(QWidget):
         return super().eventFilter(watched, event)
 
     def _filter(self, text):
+        # A different set of sections is a new view, not a resize of the old one.
+        self._section_scroll_max = 0
         query = text.strip().casefold()
         for (_name, _), section, button in zip(self.SECTIONS, self.sections, self.section_buttons):
             labels = " ".join(label.text() for label in section.findChildren(QLabel))
@@ -1456,10 +1469,9 @@ class SettingsPanel(QWidget):
         if query and any(query in label.text().casefold()
                          for label in self.commands_advanced.findChildren(QLabel)):
             self.commands_advanced_toggle.setChecked(True)
-        # Hidden sections are already known before Qt lays out the remaining
-        # ones. Clear/select immediately, then resync their new geometry.
-        # On Windows, layout events can restart the zero-delay timer after
-        # an event-loop pass, leaving a stale hidden selection meanwhile.
+        # Apply visibility immediately, then follow any deferred word wrapping.
+        self.body_layout.activate()
+        self._section_scroll_max = self.scroll.verticalScrollBar().maximum()
         self._sync_current_section()
         self._queue_section_sync()
 

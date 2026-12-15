@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6p — ACTUALIZARE 2026-12-15
+LUXAI LOCAL 0.4.6q — ACTUALIZARE 2026-12-15
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6q — În Setări, ultima secțiune rămâne selectată când ești la capătul paginii. Redimensionarea ferestrei și reașezarea textului după o căutare păstrează poziția de la final.
 
 0.4.6p — Slide-urile adăugate păstrează prezentarea existentă. Poți rosti sau scrie comenzile românești și fără diacritice. Când creezi un fișier, „Caută în Documente” rămâne în text. Dacă un pas eșuează, Jarvis semnalează eroarea și în Telegram.
 

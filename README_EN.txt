@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6p — UPDATE 2026-12-15
+LUXAI LOCAL (JARVIS) 0.4.6q — UPDATE 2026-12-15
+
+0.4.6q — Settings keeps the last section selected at the bottom of the page. Resizing the window or rewrapping the text after a search keeps the end of the page in view.
 
 0.4.6p — Adding slides keeps the existing presentation intact. Romanian commands also work without diacritics. When creating a file, “Look in Downloads” stays in the text. Jarvis reports a failed step in the app and in Telegram.
 

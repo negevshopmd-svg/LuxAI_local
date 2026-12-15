@@ -111,6 +111,25 @@ class SettingsUsability038Tests(unittest.TestCase):
         panel.flush_auto_save()
         self.assertEqual(calls, [])
 
+    def test_resize_follows_the_bottom_only_when_already_at_the_bottom(self):
+        panel, calls = self.panel()
+        bar = panel.scroll.verticalScrollBar()
+        bar.setValue(bar.maximum())
+        previous = bar.maximum()
+        panel.resize(905, 440)
+        for _ in range(3):
+            self.app.processEvents()
+        self.assertGreater(bar.maximum(), previous)
+        self.assertEqual(bar.value(), bar.maximum())
+        self.assertEqual(self.selected(panel), [len(panel.sections) - 1])
+        middle = bar.maximum() // 2
+        bar.setValue(middle)
+        panel.resize(850, 410)
+        for _ in range(3):
+            self.app.processEvents()
+        self.assertEqual(bar.value(), middle)
+        self.assertEqual(calls, [])
+
     def test_sidebar_click_filter_resize_and_bottom_keep_current_section_in_sync(self):
         panel, calls = self.panel()
         panel.section_buttons[3].click()

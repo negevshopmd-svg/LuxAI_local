@@ -1,3 +1,8 @@
+## 0.4.6q — Keep the settings sidebar in sync after reflow (2026-12-15)
+
+- Keep the final section selected when Qt increases the scroll range after clearing a search or resizing a window at the bottom of Settings. Preserve intermediate scroll positions.
+- Test both positions after a resize, alongside the original filter and navigation regression from Linux CI.
+
 ## 0.4.6p — Preserve slides and file contents, report failed commands (2026-12-15)
 
 - Append slides after the existing ones even when the request repeats the topic. Keep the original text, slide order, language, custom styles and navigation. Reject incompatible targets without replacing the file.
