@@ -1,3 +1,9 @@
+## 0.4.6r — Windows compatibility checks for newer Python versions (2026-12-18)
+
+- Check PyPI for Windows wheels compatible with each Python 3.15 and 3.16 interpreter. List unavailable dependencies in the GitHub job summary and run installation, pip check and imports when wheels are available.
+- Fail on setup, network, index, installation and import errors. Verify that the existing Python 3.14 fallback imports the native speech libraries.
+- Keep full regression testing on Python 3.11–3.14. This CI change does not add runtime support for new Python versions.
+
 ## 0.4.6q — Keep the settings sidebar in sync after reflow (2026-12-15)
 
 - Keep the final section selected when Qt increases the scroll range after clearing a search or resizing a window at the bottom of Settings. Preserve intermediate scroll positions.

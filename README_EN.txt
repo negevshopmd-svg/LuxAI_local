@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6q — UPDATE 2026-12-15
+LUXAI LOCAL (JARVIS) 0.4.6r — UPDATE 2026-12-18
+
+0.4.6r — Python compatibility checks on GitHub. For Python 3.15 and 3.16 the summary lists missing Windows packages before installation. Full regression testing continues on Python 3.11–3.14.
 
 0.4.6q — Settings keeps the last section selected at the bottom of the page. Resizing the window or rewrapping the text after a search keeps the end of the page in view.
 

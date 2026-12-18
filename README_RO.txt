@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6q — ACTUALIZARE 2026-12-15
+LUXAI LOCAL 0.4.6r — ACTUALIZARE 2026-12-18
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6r — Verificări de compatibilitate Python pe GitHub. Pentru Python 3.15 și 3.16, raportul arată ce pachete lipsesc pentru Windows înainte de instalare. Versiunile testate integral rămân 3.11–3.14.
 
 0.4.6q — În Setări, ultima secțiune rămâne selectată când ești la capătul paginii. Redimensionarea ferestrei și reașezarea textului după o căutare păstrează poziția de la final.
 
