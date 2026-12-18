@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6r — UPDATE 2026-12-18
+LUXAI LOCAL (JARVIS) 0.4.6s — UPDATE 2026-12-18
+
+0.4.6s — The island now has a control centre and a seekable player. Click the grid for CPU, RAM, Windows volume and up to six favourite apps. The gear opens settings and the pin keeps the panel open. The compact player can show a clock instead of the title. Drag the timeline to seek in supported players.
 
 0.4.6r — Python compatibility checks on GitHub. For Python 3.15 and 3.16 the summary lists missing Windows packages before installation. Full regression testing continues on Python 3.11–3.14.
 

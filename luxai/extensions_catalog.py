@@ -77,6 +77,29 @@ def _hotkey(default, label=None):
                           "De exemplu Ctrl+Alt+V sau F8. Gol — fără combinație."))
 
 
+ISLAND_DEFAULT_APPS = ("explorer", "chrome", "spotify", "telegram", "discord", "steam")
+ISLAND_APPS = {
+    "explorer": L("Проводник", "File Explorer", "Explorator"),
+    **{key: L(name, name, name) for key, name in (
+        ("chrome", "Chrome"), ("spotify", "Spotify"), ("telegram", "Telegram"), ("discord", "Discord"),
+        ("steam", "Steam"), ("edge", "Edge"), ("firefox", "Firefox"), ("vscode", "VS Code"),
+        ("word", "Word"), ("excel", "Excel"), ("powerpoint", "PowerPoint"))},
+    "calculator": L("Калькулятор", "Calculator", "Calculator"),
+    "notepad": L("Блокнот", "Notepad", "Notepad"),
+}
+_ISLAND_SLOTS = tuple(
+    Setting(f"app_{i}", "choice", L(f"Место {i}", f"Slot {i}", f"Poziția {i}"), key,
+            options=(("none", L("Пусто", "Empty", "Liber")), *ISLAND_APPS.items()))
+    for i, key in enumerate(ISLAND_DEFAULT_APPS, 1)
+)
+
+
+def island_apps(settings: dict) -> tuple[str, ...]:
+    """Only built-in application ids can become launch targets, once each, in slot order."""
+    keys = (settings.get(slot.key, slot.default) for slot in _ISLAND_SLOTS)
+    return tuple(dict.fromkeys(key for key in keys if isinstance(key, str) and key in ISLAND_APPS))
+
+
 _SPEECH_LANG = Setting(
     "language", "choice", L("Язык", "Language", "Limba"), "auto",
     options=(("auto", L("Как у ассистента", "Same as assistant", "Ca la asistent")),
@@ -814,6 +837,10 @@ PLUGINS: tuple[Plugin, ...] = (
                           ("top", L("Всегда первым", "Always first", "Mereu primul")))),
          Setting("show_hearing", "bool", L("Слышит речь", "Hears speech", "Aude vorbire"), False),
          Setting("show_reply", "bool", L("Ответы Jarvis", "Jarvis' answers", "Răspunsurile lui Jarvis"), True),
+         Setting("media_clock", "bool", L("Часы вместо названия в мини-плеере", "Clock instead of title in mini player",
+                                           "Ceas în locul titlului în miniplayer"), False),
+         Setting("panel_stats", "bool", L("Загрузка процессора и памяти", "CPU and memory use", "Utilizare CPU și RAM"), True),
+         *_ISLAND_SLOTS,
          Setting("paused_media", "bool", L("Музыка на паузе", "Paused music", "Muzica pe pauză"), True),
          Setting("game_peek", "bool", L("Открывать карточку при запуске игры", "Open the card when a game starts",
                                         "Deschide cardul când pornește un joc"), True,
@@ -1353,7 +1380,7 @@ SECTIONS = {
                   "then the rest.",
                   "Oprește ce nu-ți trebuie — de exemplu lasă doar Discord. La același nivel: alarma, apoi Jarvis, "
                   "apoi restul."),
-                ("p_jarvis", "p_discord", "p_games", "p_steam", "p_media", "p_timers", "p_notifications", "p_twitch", "p_volume", "p_tools", "p_breaks", "p_battery", "show_hearing", "show_reply", "paused_media")),
+                ("p_jarvis", "p_discord", "p_games", "p_steam", "p_media", "p_timers", "p_notifications", "p_twitch", "p_volume", "p_tools", "p_breaks", "p_battery", "show_hearing", "show_reply", "paused_media", "media_clock")),
         Section("games", "gamepad-2", L("Игры", "Games", "Jocuri"),
                 L("Иконка и название игры, сколько вы в ней — даже поверх игры в окне без рамки.",
                   "The game's icon and name, how long you have played — even over a borderless game.",
@@ -1364,6 +1391,11 @@ SECTIONS = {
                   "Notifications and volume appear for a few seconds.",
                   "Notificările și volumul apar pentru câteva secunde."),
                 ("notification_text", "notification_seconds", "flash_seconds")),
+        Section("panel", "layout-grid", L("Панель управления", "Control centre", "Panou de control"),
+                L("Откройте панель кнопкой с квадратами. Выберите до шести приложений. Повторы скрыты.",
+                  "Use the grid button to open the panel. Choose up to six apps. Duplicates are hidden.",
+                  "Deschide panoul cu butonul cu pătrățele. Alege până la șase aplicații. Dublurile sunt ascunse."),
+                ("panel_stats", *(slot.key for slot in _ISLAND_SLOTS))),
         Section("quick", "zap", L("Быстрые действия", "Quick actions", "Acțiuni rapide"),
                 L("Круглые кнопки внизу открытой карточки.", "Round buttons at the bottom of the open card.",
                   "Butoane rotunde jos în cardul deschis."),
@@ -1424,6 +1456,7 @@ ENABLED_IF = {
     "status_island": {"notification_text": ("p_notifications", _ON_LEVELS),
                       "notification_seconds": ("p_notifications", _ON_LEVELS),
                       "flash_seconds": ("p_volume", _ON_LEVELS), "paused_media": ("p_media", _ON_LEVELS),
+                      "media_clock": ("p_media", _ON_LEVELS),
                       "hover_delay": ("expand", ("hover",)),
                       **{key: ("p_games", _ON_LEVELS) for key in ("game_peek", "game_summary", "game_fullscreen",
                                                                    "my_games", "not_games")}},

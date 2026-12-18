@@ -17,10 +17,11 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
+from luxai.ui_island_panel import DAYS, HEADER, IslandPanel
 from luxai.status_island import BACKGROUNDS, COLORS, SIZES, Activity, format_left
 
 # Unscaled geometry (multiplied by the «size» setting).
-CANVAS_W, CANVAS_H = 470, 250
+CANVAS_W, CANVAS_H = 470, 282
 MARGIN = 14                    # room for the glow around the pill
 COMPACT_H = 36
 EXPANDED_W = 392
@@ -32,8 +33,6 @@ KIND_ICONS = {"twitch": "message-square", "listening": "mic", "speaking": "audio
               "notification": "bell", "captions": "captions", "demo": "sparkles", "timer": "clock", "ring": "bell",
               "game": "gamepad-2", "played": "gamepad-2", "discord": "headphones", "steam": "download", "meeting": "clipboard-list",
               "steam_done": "check"}
-DAYS = {"ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"), "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
-        "ro": ("Lu", "Ma", "Mi", "Jo", "Vi", "Sâ", "Du")}
 
 
 def compact_text(activity: Activity) -> str:
@@ -58,7 +57,7 @@ def lerp_rect(a: QRectF, b: QRectF, t: float) -> QRectF:
                   max(0.0, a.width() + (b.width() - a.width()) * t), max(0.0, a.height() + (b.height() - a.height()) * t))
 
 
-class IslandWindow(QWidget):
+class IslandWindow(IslandPanel, QWidget):
     """Frameless, always on top, never takes the focus."""
     action = Signal(str)
 
@@ -71,6 +70,7 @@ class IslandWindow(QWidget):
         self.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
                             | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
         self.setMouseTracking(True)
+        self._init_panel()
         self.settings: dict = {}
         self.language = "ru"
         self.scale = 1.0
@@ -117,6 +117,7 @@ class IslandWindow(QWidget):
     # -- configuration --------------------------------------------------------------------------
     def apply(self, settings: dict, language: str, accent: str):
         self.settings = dict(settings)
+        self._configure_panel()
         self.language = language if language in ("ru", "en", "ro") else "ru"
         self.accent = accent or "#3978f6"
         self.scale = SIZES.get(str(settings.get("size", "100")), 1.0)
@@ -186,10 +187,13 @@ class IslandWindow(QWidget):
         self.main, self.second, self.flags = main, second, dict(flags)
         if changed_kind:
             self._content_since = time.monotonic()
-        if main is not None and main.kind == "media":
-            self._set_thumb(main.data.get("thumb") or b"")
-        elif second is not None and second.kind == "media":
-            self._set_thumb(second.data.get("thumb") or b"")
+        player = self.player()
+        if player is not None:
+            self._set_thumb(player.data.get("thumb") or b"")
+        if (main is not None and main.kind == "ring" and changed_kind) or (self._page == "music" and player is None):
+            self._page = "auto"
+        if changed_kind and self._page == "auto":
+            self._buttons.clear()
         game = next((a for a in (main, second) if a is not None and a.kind == "game"), None)
         if game is not None:
             self._set_game_pictures(game)
@@ -217,7 +221,7 @@ class IslandWindow(QWidget):
         self._peek_timer.start(int(seconds * 1000))
 
     def _end_peek(self):
-        if not self._hover and not self.pinned:
+        if not self._hover and not self.pinned and not self._drag:
             self.expanded = False
             self._retarget()
 
@@ -248,6 +252,8 @@ class IslandWindow(QWidget):
     def toggle_pinned(self):
         self.pinned = not self.pinned
         self.expanded = self.pinned
+        if self.pinned and self.main is None:
+            self._page = "panel"
         self._retarget()
 
     def _set_thumb(self, data: bytes):
@@ -268,7 +274,7 @@ class IslandWindow(QWidget):
     def _target_size(self) -> tuple[float, float]:
         if self.suppressed:
             return 0.0, 0.0
-        if self.expanded and (self.main is not None or self.quick or self._idle_mode() != "hide"):
+        if self.expanded:
             return self.s(EXPANDED_W), self._expanded_height()
         if self.main is None:
             idle = self._idle_mode()
@@ -281,6 +287,8 @@ class IslandWindow(QWidget):
     def _compact_width(self) -> float:
         metrics = QFontMetricsF(self._font(12.5, True))
         main = self.main
+        if main.kind == "media" and self.settings.get("media_clock"):
+            return self.s(148)
         if main.kind == "volume":
             return self.s(240)
         text = compact_text(main)
@@ -294,14 +302,13 @@ class IslandWindow(QWidget):
         return max(self.s(150), min(self.s(340), width))
 
     def _expanded_height(self) -> float:
-        height = 18 + 50
-        main = self.main
-        if main is not None and (main.progress is not None or main.kind in ("media", "discord")):
+        main = self._displayed()
+        height = HEADER + 54 if main is not None else HEADER + self._panel_height()
+        if main is not None and (main.progress is not None or main.kind == "discord"
+                                 or (main.kind == "media" and main.data.get("duration", 0) > 1)):
             height += 26
         if main is not None and self._controls(main):
             height += 50
-        if main is None:
-            height = 18 + 34
         if self.quick:
             height += 46
         return self.s(height + 4)
@@ -317,12 +324,16 @@ class IslandWindow(QWidget):
         return QRectF(x, y, width, height)
 
     def _retarget(self):
+        if not self.expanded or self.suppressed:
+            self._drag = None
+            self._page = "auto"
         width, height = self._target_size()
         target = self._pill_rect(width, height)
         key = (round(target.x()), round(target.y()), round(target.width()), round(target.height()))
         if key == self._last_shape_key:
             return
         self._last_shape_key = key
+        self._buttons.clear()
         if width > 0 and not self.isVisible():
             self.place()
             self.show()
@@ -355,6 +366,10 @@ class IslandWindow(QWidget):
             self.update()
 
     def _has_motion(self) -> bool:
+        if self.showing_panel():
+            return False
+        if self.expanded and self._page == "music" and self.player():
+            return bool(self.player().data.get("playing"))
         kinds = {getattr(self.main, "kind", ""), getattr(self.second, "kind", "")}
         if self.main is not None and self.main.kind == "media" and not self.main.data.get("playing"):
             kinds.discard("media")
@@ -385,12 +400,40 @@ class IslandWindow(QWidget):
             self._retarget()
 
     def _collapse_after_leave(self):
-        if not self._hover and not self.pinned:
+        if not self._hover and not self.pinned and not self._drag:
             self.expanded = False
             self._retarget()
 
+    def _click_target(self, name):
+        if name.startswith("media:") or name == "slider:seek":
+            player = self.player()
+            return player.data.get("target") if player else None
+        current = self._displayed()
+        return (current.kind, current.key, current.title) if current else None
+
+    def _move_slider(self, point):
+        name, rect, _ = self._drag
+        value = max(0.0, min(1.0, (point.x() - rect.left()) / rect.width()))
+        self._drag = (name, rect, value)
+        self.update()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            point = event.position()
+            box, name = next(((r, n) for r, n in self._buttons if r.contains(point)), (None, ""))
+            self._pressed = (name, self._click_target(name))
+            if name.startswith("slider:"):
+                self._drag = (name, box, 0.0)
+                self._move_slider(point)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
     def mouseMoveEvent(self, event):
         point = event.position()
+        if self._drag:
+            self._move_slider(point)
+            return
         hovered = next((name for rect, name in self._buttons if rect.contains(point)), "")
         if hovered != self._hover_button:
             self._hover_button = hovered
@@ -401,6 +444,7 @@ class IslandWindow(QWidget):
     def mouseReleaseEvent(self, event):
         point = event.position()
         if event.button() == Qt.MouseButton.RightButton:
+            self._drag = self._pressed = None
             if self.expanded:
                 self.pinned = False
                 self.expanded = False
@@ -410,23 +454,44 @@ class IslandWindow(QWidget):
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
-        for rect, name in self._buttons:
-            if rect.contains(point):
+        pressed, self._pressed = self._pressed, None
+        if self._drag:
+            self._move_slider(point)
+            name, _, value = self._drag
+            self._drag = None
+            if not self._hover and not self.pinned:
+                self._leave_timer.start(450)
+            if (pressed == (name, self._click_target(name)) and self.expanded and not self.suppressed
+                    and any(n == name for _, n in self._buttons)):
+                self.action.emit(f"media:seek:{round(value * 10000)}" if name == "slider:seek"
+                                 else f"sound:{round(value * 100)}")
+            self.update()
+            return
+        name = next((n for r, n in self._buttons if r.contains(point)), "")
+        if pressed and pressed != (name, self._click_target(name)):
+            return  # The card changed under the pointer.
+        if name.startswith("view:"):
+            self._select_panel(name[5:])
+            return
+        if name:
+            if not name.startswith("slider:"):
                 self.action.emit(name)
-                return
+            return
         if not self._rect.contains(point) and not self._second_rect().contains(point):
             return
         if self._second_rect().contains(point) and self.second is not None:
             self.action.emit(f"tap:{self.second.kind}")
             return
         if not self.expanded and str(self.settings.get("expand", "hover")) == "click":
-            self.expanded = True
-            self.pinned = True
-            self._retarget()
+            self.toggle_pinned()
             return
-        if self.expanded and str(self.settings.get("expand", "hover")) == "click" and self.main is None:
-            self.expanded = self.pinned = False
-            self._retarget()
+        if self.expanded:
+            # Only the activity title/cover is a shortcut. Empty space around a
+            # control or a read-only timeline must not toggle playback or stop an alarm.
+            y = point.y() - self._rect.top()
+            current = self._displayed()
+            if current is not None and self.s(HEADER) <= y <= self.s(HEADER + 46):
+                self.action.emit(f"tap:{current.kind}")
             return
         self.action.emit(f"tap:{self.main.kind}" if self.main is not None else "open")
 
@@ -505,7 +570,7 @@ class IslandWindow(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         rect = QRectF(self._rect)
-        self._paint_body(painter, rect, self.main)
+        self._paint_body(painter, rect, self._displayed() if self.expanded else self.main)
         second = self._second_rect()
         if not second.isEmpty():
             self._paint_body(painter, second, self.second, glow=False)
@@ -551,6 +616,16 @@ class IslandWindow(QWidget):
         side = min(self.s(46), rect.height() - 2 * pad)
         icon_rect = QRectF(rect.left() + pad + self.s(2), rect.center().y() - side / 2, side, side)
         self._paint_icon(painter, icon_rect, activity)
+        if activity.kind == "media" and self.settings.get("media_clock"):
+            painter.setFont(self._font(14, True))
+            painter.setPen(QColor("#ffffff"))
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, _dt.datetime.now().strftime("%H:%M"))
+            waves = QRectF(rect.right() - self.s(36), rect.center().y() - self.s(15), self.s(24), self.s(30))
+            if activity.data.get("playing"):
+                self._paint_waves(painter, waves, QColor(self.accent))
+            else:
+                self._paint_play(painter, waves.adjusted(self.s(6), self.s(8), -self.s(5), -self.s(8)), QColor(self.accent))
+            return
         right = rect.right() - self.s(12)
         width = self._paint_indicator(painter, QRectF(right - self.s(58), rect.top(), self.s(58), rect.height()), activity)
         text_left = icon_rect.right() + self.s(9)
@@ -833,11 +908,12 @@ class IslandWindow(QWidget):
 
     def _paint_expanded(self, painter: QPainter, rect: QRectF):
         pad = self.s(16)
-        y = rect.top() + self.s(14)
-        main = self.main
+        y = rect.top() + self.s(HEADER)
+        main = self._displayed()
+        if main is not None and main.kind == "game" and self._game_banner is not None:
+            self._paint_banner(painter, QRectF(rect.left(), rect.top(), rect.width(), self.s(HEADER + 60)))
+        self._paint_header(painter, rect, main)
         if main is not None:
-            if main.kind == "game" and self._game_banner is not None:
-                self._paint_banner(painter, QRectF(rect.left(), rect.top(), rect.width(), self.s(76)))
             icon_rect = QRectF(rect.left() + pad, y, self.s(46), self.s(46))
             self._paint_icon(painter, icon_rect, main)
             right = rect.right() - pad
@@ -847,22 +923,22 @@ class IslandWindow(QWidget):
             text_width = max(0.0, right - indicator - self.s(10) - text_left)
             self._paint_texts(painter, QRectF(text_left, y, text_width, self.s(46)), main)
             y += self.s(54)
-            if main.progress is not None or main.kind in ("media", "discord"):
+            if (main.progress is not None or main.kind == "discord"
+                    or (main.kind == "media" and main.data.get("duration", 0) > 1)):
                 self._paint_progress_row(painter, QRectF(rect.left() + pad, y, rect.width() - 2 * pad, self.s(20)), main)
                 y += self.s(26)
             controls = self._controls(main)
             if controls:
-                self._paint_controls(painter, QRectF(rect.left() + pad, y, rect.width() - 2 * pad, self.s(40)), controls, main)
+                row = QRectF(rect.left() + pad, y, rect.width() - 2 * pad, self.s(40))
+                if main.kind == "media" and self.flags.get("volume"):
+                    self._paint_volume(painter, row.adjusted(self.s(176), 0, 0, 0))
+                    row.setWidth(self.s(148))
+                self._paint_controls(painter, row, controls, main)
                 y += self.s(50)
         else:
-            painter.setFont(self._font(13, True))
-            painter.setPen(QColor(255, 255, 255, 220))
-            now = _dt.datetime.now()
-            day = DAYS.get(self.language, DAYS["en"])[now.weekday()]
-            painter.drawText(QRectF(rect.left() + pad, y, rect.width() - 2 * pad, self.s(26)),
-                             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
-                             f"{day} {now.day:02d}.{now.month:02d}  ·  {now.strftime('%H:%M')}")
-            y += self.s(34)
+            height = self.s(self._panel_height())
+            self._paint_panel(painter, QRectF(rect.left() + pad, y, rect.width() - 2 * pad, height))
+            y += height
         if self.quick:
             self._paint_quick(painter, QRectF(rect.left() + pad, y, rect.width() - 2 * pad, self.s(38)))
 
@@ -887,6 +963,8 @@ class IslandWindow(QWidget):
 
     def _paint_texts(self, painter: QPainter, rect: QRectF, activity: Activity):
         title, subtitle = activity.title, activity.subtitle
+        if activity.kind == "media" and activity.data.get("app") and subtitle != activity.data["app"]:
+            subtitle = f'{activity.data["app"]}  ·  {subtitle}'
         if activity.kind == "timer" and activity.data.get("ends"):
             subtitle = (activity.subtitle + " · " if activity.subtitle else "") + activity.data["ends"]
         painter.setFont(self._font(14, True))
@@ -911,15 +989,22 @@ class IslandWindow(QWidget):
         painter.setFont(self._font(10.5, False))
         painter.setPen(QColor(255, 255, 255, 140))
         if activity.kind == "media" and activity.data.get("duration", 0) > 1:
-            left = format_left(activity.data.get("position", 0))
-            total = "-" + format_left(activity.data["duration"] - activity.data.get("position", 0))
-            label_w = self.s(42)
+            duration = activity.data["duration"]
+            fraction = self._slider_value("slider:seek", activity.data.get("position", 0) / duration)
+            position = duration * fraction
+            left = format_left(position)
+            total = "-" + format_left(duration - position)
+            label_w = max(self.s(42), QFontMetricsF(painter.font()).horizontalAdvance("-" + format_left(duration)) + self.s(7))
             painter.drawText(QRectF(rect.left(), rect.top(), label_w, rect.height()),
                              Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, left)
             painter.drawText(QRectF(rect.right() - label_w, rect.top(), label_w, rect.height()),
                              Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, total)
-            bar = QRectF(rect.left() + label_w, rect.center().y() - self.s(2.5), rect.width() - 2 * label_w, self.s(5))
-            self._paint_bar(painter, bar, activity.progress or 0.0, QColor(255, 255, 255, 230))
+            track = rect.adjusted(label_w, 0, -label_w, 0)
+            if activity.data.get("can_seek"):
+                self._paint_slider(painter, track, "slider:seek", fraction, QColor("#eeeeee"))
+            else:
+                bar = QRectF(track.left(), rect.center().y() - self.s(2.5), track.width(), self.s(5))
+                self._paint_bar(painter, bar, fraction, QColor(255, 255, 255, 230))
             return
         if activity.kind == "discord":
             volume = activity.data.get("volume")
@@ -945,12 +1030,13 @@ class IslandWindow(QWidget):
         glyphs = [c for c in controls if c[1].startswith("@")]
         if glyphs and len(glyphs) == len(controls):
             side = self.s(40)
-            gap = self.s(26)
+            gap = self.s(14 if rect.width() < self.s(200) else 26)
             total = len(controls) * side + (len(controls) - 1) * gap
             x = rect.center().x() - total / 2
             for name, glyph in controls:
                 button = QRectF(x, rect.top(), side, side)
-                self._button_back(painter, button, name, round_=True)
+                self._button_back(painter, button, name, round_=True, primary=name == "media:play_pause",
+                                  color=QColor(self.accent))
                 inner = button.adjusted(side * 0.3, side * 0.3, -side * 0.3, -side * 0.3)
                 white = QColor(255, 255, 255, 235)
                 if glyph.startswith("@icon:"):

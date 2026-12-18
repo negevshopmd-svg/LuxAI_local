@@ -43,6 +43,8 @@ class IslandMixin:
         self._island_play_day = ""
         self._island_steam_done_at = 0.0
         self._island_discord_busy = False
+        self._island_launching = set()
+        self._island_app_done.connect(self._on_island_app_done)
         self._island_timer = QTimer(self)
         self._island_timer.setInterval(200)
         self._island_timer.timeout.connect(self._tick_island)
@@ -137,7 +139,9 @@ class IslandMixin:
         seconds = float(si.clamp_int(settings.get("flash_seconds", 3), 1, 10, 3))
         flash = si.volume_activity(volume, self._island_prev_volume, now, seconds, self.language)
         if volume is not None:
-            if flash is not None and "volume" in old:
+            # Do not replace a slider under the pointer with the volume notification.
+            adjusting = self._island is not None and self._island.shows_volume()
+            if flash is not None and "volume" in old and not adjusting:
                 self._island_flashes["volume"] = flash
             self._island_prev_volume = volume
         battery = snapshot.get("battery")
@@ -314,7 +318,15 @@ class IslandMixin:
         main, second = si.choose(activities, settings)
         if main is not None and main.kind not in si.TRANSIENT:
             self._island_dismissed.discard(main.kind)
-        window.set_content(main, second, self._island_flags())
+        flags = self._island_flags()
+        flags["system"] = self._island_snapshot.get("system") or {}
+        if si.source_on("volume", settings):
+            flags["volume"] = self._island_snapshot.get("volume")
+        if si.source_on("media", settings):
+            flags["player"] = next((a for a in activities if a.kind == "media"), None)
+        window.set_content(main, second, flags)
+        if self._island_probe is not None:
+            self._island_probe.monitor_system(window.showing_panel() and settings.get("panel_stats", True))
 
     # -- buttons ----------------------------------------------------------------------------------
     def _on_island_action(self, name: str):
@@ -325,6 +337,8 @@ class IslandMixin:
                    "captions": lambda _w: self.hide_captions(), "dismiss": lambda _w: self._island_dismiss(),
                    "open": lambda _w: self._island_open(), "game": self._island_game_button,
                    "discord": self._island_discord, "steam": self._island_steam,
+                   "app": self._island_app, "sound": self._island_sound,
+                   "settings": lambda _w: self._island_settings(),
                    "meeting": lambda what: self.pause_meeting() if what == "pause" else self._notify(self.stop_meeting())
                    }.get(group)
         if handler is not None:
@@ -373,9 +387,79 @@ class IslandMixin:
             if self._island is not None:
                 self._island.expanded = self._island.pinned = False
 
+    def _island_settings(self):
+        """Go straight to favourites, retaining any invalid draft in another plugin."""
+        if self._island is not None:
+            self._island.expanded = self._island.pinned = False
+        self._island_open()
+        page = getattr(self.host, "extensions_page", None)
+        if page is None:
+            return
+        self.host.show_page(self.host.pages.indexOf(page))
+        view = page.settings_view
+        if view is None or view.plugin.id != "status_island":
+            if view is not None and not view.flush():
+                return
+            view = page.open_settings("status_island")
+        QTimer.singleShot(0, view, lambda: view.scroll_to("panel"))
+
+    def _island_app(self, key: str):
+        from luxai.extensions_catalog import island_apps
+        if self._island is None or key in self._island_launching or key not in island_apps(self.settings("status_island")):
+            return
+        self._island_launching.add(key)
+
+        def work():
+            ok = False
+            try:
+                from luxai.windows_apps import activate_app_window, launch_installed_app
+                if key == "explorer":
+                    import os
+                    os.startfile(os.path.expanduser("~"))
+                    ok = True
+                else:
+                    ok = bool(activate_app_window(key)) or launch_installed_app(key)[0]
+            except Exception:
+                pass
+            try:
+                self._island_app_done.emit(key, ok)
+            except RuntimeError:
+                pass  # Runtime closed while Windows was opening the app.
+
+        import threading
+        threading.Thread(target=work, daemon=True, name="JarvisIslandApp").start()
+
+    def _on_island_app_done(self, key: str, ok: bool):
+        self._island_launching.discard(key)
+        if not ok and self._island is not None:
+            from luxai.extensions_catalog import ISLAND_APPS, text
+            message = _tr3("Не удалось подтвердить запуск {app}.", "Could not confirm that {app} opened.",
+                           "Nu am putut confirma deschiderea aplicației {app}.", self.language)
+            self._notify(message.format(app=text(ISLAND_APPS[key], self.language)))
+
+    def _island_sound(self, what: str):
+        if self._island_probe is None or not si.source_on("volume", self.settings("status_island")):
+            return
+        if what == "mute":
+            self._island_probe.command("mute")
+        elif what.isdecimal() and len(what) <= 3 and int(what) <= 100:
+            self._island_probe.command("volume", int(what))
+
     def _island_media(self, what: str):
-        if self._island_probe is not None:
-            self._island_probe.command(what)
+        if self._island_probe is None or not si.source_on("media", self.settings("status_island")):
+            return
+        player = self._island.player() if self._island is not None else None
+        target = player.data.get("target") if player else None
+        if what.startswith("seek:"):
+            value = what[5:]
+            if (target and player.data.get("can_seek") and value.isdecimal()
+                    and len(value) <= 5 and int(value) <= 10_000):
+                self._island_probe.command("seek", int(value), target)
+        elif what in ("play_pause", "previous", "next"):
+            if target:
+                self._island_probe.command(what, target=target)
+            else:
+                self._island_probe.command(what)
 
     def _island_timer_button(self, what: str):
         main = self._island.main if self._island is not None else None

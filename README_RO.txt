@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6r — ACTUALIZARE 2026-12-18
+LUXAI LOCAL 0.4.6s — ACTUALIZARE 2026-12-18
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6s — Insula are un panou de control și un player cu derulare. Apasă pe pătrățele pentru CPU, RAM, volumul Windows și până la șase aplicații favorite. Roata dințată deschide setările, iar acul fixează panoul. Poți afișa ceasul în locul titlului. Trage de bara de progres dacă playerul permite derularea.
 
 0.4.6r — Verificări de compatibilitate Python pe GitHub. Pentru Python 3.15 și 3.16, raportul arată ce pachete lipsesc pentru Windows înainte de instalare. Versiunile testate integral rămân 3.11–3.14.
 

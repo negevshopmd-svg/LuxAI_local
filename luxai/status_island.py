@@ -162,7 +162,8 @@ class IslandProbe:
         self.game_options = dict(game_options or {})
         self._game_options_seen = None
         self._stop = threading.Event()
-        self._commands: list[str] = []
+        self._commands: list[tuple[str, int | None, tuple | None]] = []
+        self._monitor = threading.Event()
         self._lock = threading.Lock()
         self._thread = None
         self.available = {"media": None, "volume": None, "battery": None}
@@ -182,11 +183,25 @@ class IslandProbe:
                      "discord": discord, "steam": steam}
         self.game_options = dict(game_options or {})
 
-    def command(self, name: str):
-        if name in ("play_pause", "next", "previous", "discord_up", "discord_down", "discord_refresh"):
-            with self._lock:
-                if len(self._commands) < 8:
-                    self._commands.append(name)
+    def monitor_system(self, visible: bool):
+        """Only sample CPU and RAM while the control centre is on screen."""
+        if visible:
+            self._monitor.set()
+        else:
+            self._monitor.clear()
+
+    def command(self, name: str, value: int | None = None, target: tuple | None = None):
+        if name in ("seek", "volume"):
+            limit = 10_000 if name == "seek" else 100
+            if type(value) is not int or not 0 <= value <= limit or (name == "seek" and not target):
+                return
+        elif name not in ("play_pause", "next", "previous", "mute", "discord_up", "discord_down", "discord_refresh"):
+            return
+        with self._lock:
+            if name in ("seek", "volume"):
+                self._commands = [item for item in self._commands if item[0] != name]
+            if len(self._commands) < 8:
+                self._commands.append((name, value, target))
 
     # The loop: volume 4×/s (a change must show at once), media 1×/s, battery every 20 s.
     def _run(self):
@@ -209,14 +224,22 @@ class IslandProbe:
             snapshot = dict(last)
             with self._lock:
                 commands, self._commands = self._commands, []
-            for name in commands:
+            if self._monitor.is_set():
+                if "system" not in snapshot or ticks % 4 == 0:
+                    snapshot["system"] = read_system(first="system" not in snapshot)
+            else:
+                snapshot.pop("system", None)
+            for name, value, target in commands:
                 if name.startswith("discord_"):
                     from luxai.discord_island import change_discord_volume
                     if name != "discord_refresh":
                         change_discord_volume(0.1 if name == "discord_up" else -0.1)
                     discord_tracker = self._poll_discord(discord_tracker, snapshot, force=True)
-                elif media_reader is not None:
-                    media_reader.command(name)
+                elif name in ("volume", "mute"):
+                    if self.want["volume"]:
+                        volume_reader.command(name, value)
+                elif self.want["media"] and media_reader is not None:
+                    media_reader.command(name, value, target)
             if self.want["volume"]:
                 snapshot["volume"] = volume_reader.read()
                 self.available["volume"] = snapshot["volume"] is not None
@@ -406,18 +429,21 @@ class MediaReader:
             if not title:
                 return None
             artist = str(props.artist or props.album_artist or "")
-            key = (title, artist)
+            app = str(session.source_app_user_model_id or "")
+            key = (app, title, artist)
             if key != self._thumb_key:
                 self._thumb_key = key
                 self._thumb = self._read_thumbnail(props.thumbnail)
-            duration = _seconds(timeline.end_time) - _seconds(timeline.start_time)
+            start = _seconds(timeline.start_time)
+            duration = _seconds(timeline.end_time) - start
             reported = timeline.last_updated_time.timestamp() if timeline.last_updated_time else 0.0
             controls = playback.controls
             self._failures = 0
             return {
-                "app": str(session.source_app_user_model_id or ""), "title": title, "artist": artist,
+                "app": app, "title": title, "artist": artist, "target": (*key, start, duration),
+                "can_seek": duration > 1 and bool(getattr(controls, "is_playback_position_enabled", False)),
                 "playing": int(playback.playback_status) == 4,
-                "position": _seconds(timeline.position), "duration": max(0.0, duration),
+                "position": max(0.0, _seconds(timeline.position) - start), "duration": max(0.0, duration),
                 "reported": reported if 0 < reported <= time.time() + 5 else 0.0,
                 "can_next": bool(controls.is_next_enabled), "can_previous": bool(controls.is_previous_enabled),
                 "can_toggle": bool(controls.is_play_pause_toggle_enabled), "thumb": self._thumb,
@@ -443,14 +469,35 @@ class MediaReader:
         except Exception:
             return b""
 
-    def command(self, name: str):
+    def command(self, name: str, value: int | None = None, target: tuple | None = None):
+        """Recheck the displayed track on the same session that will receive the action."""
         try:
             session = self._session()
             if session is None:
                 return
-            call = {"play_pause": session.try_toggle_play_pause_async, "next": session.try_skip_next_async,
-                    "previous": session.try_skip_previous_async}[name]
-            self._wait(call())
+            if target:
+                props = self._wait(session.try_get_media_properties_async())
+                timeline = session.get_timeline_properties()
+                start = _seconds(timeline.start_time)
+                duration = _seconds(timeline.end_time) - start
+                current = (str(session.source_app_user_model_id or ""), str(props.title or ""),
+                           str(props.artist or props.album_artist or ""), start, duration)
+                if current != target:
+                    return
+            if name == "seek":
+                if not target or type(value) is not int or not 0 <= value <= 10_000 or duration <= 1:
+                    return
+                if not session.get_playback_info().controls.is_playback_position_enabled:
+                    return
+                # GSMTC uses absolute 100 ns ticks, including any non-zero timeline origin.
+                ticks = round((start + duration * value / 10_000) * 10_000_000)
+                self._wait(session.try_change_playback_position_async(ticks))
+            elif name == "play_pause":
+                self._wait(session.try_toggle_play_pause_async())
+            elif name == "next":
+                self._wait(session.try_skip_next_async())
+            elif name == "previous":
+                self._wait(session.try_skip_previous_async())
         except Exception:
             pass
 
@@ -471,6 +518,17 @@ class VolumeReader:
     def __init__(self):
         self.endpoint = None
         self.failed_at = 0.0
+
+    def command(self, name: str, value: int | None = None):
+        if self.read() is None:
+            return
+        try:
+            if name == "volume" and type(value) is int and 0 <= value <= 100:
+                self.endpoint.SetMasterVolumeLevelScalar(value / 100, None)
+            elif name == "mute":
+                self.endpoint.SetMute(int(not self.endpoint.GetMute()), None)
+        except Exception:
+            self.endpoint = None
 
     def read(self) -> dict | None:
         if self.endpoint is None:
@@ -497,6 +555,16 @@ class VolumeReader:
             self.endpoint = None  # the default device changed (headphones plugged in)
             self.failed_at = 0.0
             return None
+
+
+def read_system(*, first: bool = False) -> dict:
+    try:
+        import psutil
+        # The first non-blocking sample would be 0 or an average over the closed period.
+        cpu = psutil.cpu_percent(interval=0.08 if first else None)
+        return {"cpu": round(cpu), "ram": round(psutil.virtual_memory().percent)}
+    except Exception:
+        return {}
 
 
 def read_battery() -> dict | None:
@@ -687,6 +755,7 @@ def media_activity(media: dict | None, language: str) -> Activity | None:
     return Activity("media", short(media["title"], 70), short(sub, 60), progress=progress,
                     data={"playing": bool(media.get("playing")), "position": position, "duration": duration,
                           "thumb": media.get("thumb") or b"", "app": app_label(media.get("app", "")),
+                          "target": media.get("target"), "can_seek": bool(media.get("can_seek") and media.get("target")),
                           "can_next": media.get("can_next", True), "can_previous": media.get("can_previous", True)})
 
 

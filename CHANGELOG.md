@@ -1,3 +1,9 @@
+## 0.4.6s — Island control centre and media controls (2026-12-18)
+
+- Open the grid for on-demand CPU and memory readings, master volume and six configurable Windows app shortcuts. The gear opens the favourites section. Pin and collapse controls work at either screen edge.
+- Switch between current activity and music, preview a seek by dragging, and optionally show the clock with cover art and animated bars. Check player capabilities and the current track before seeking. Keep alarms accessible and avoid volume notifications displacing the controls.
+- Test layouts across three languages and four sizes, gestures, settings, app selection and probe behaviour. Exercise audio writes, app launches and player commands with test doubles.
+
 ## 0.4.6r — Windows compatibility checks for newer Python versions (2026-12-18)
 
 - Check PyPI for Windows wheels compatible with each Python 3.15 and 3.16 interpreter. List unavailable dependencies in the GitHub job summary and run installation, pip check and imports when wheels are available.

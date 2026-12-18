@@ -771,6 +771,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
     _meeting_recovery_done = Signal(object)
     _meeting_done = Signal(str, str)  # notes file ("" = none), status ok | plain | partial | empty | not_heard | error:…
     _meeting_problem = Signal(str)    # a recording source failed (from the capture thread)
+    _island_app_done = Signal(str, bool)
     _island_discord_done = Signal(str)  # what Discord's mic / headphones button did (from a worker thread)
 
     def __init__(self, host, parent=None):

@@ -13,12 +13,15 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPixmap
 
 # group key -> the program whose icon is shown («windows» is drawn: four panes)
 SOURCES = {
+    "explorer": "explorer", "calculator": "calculator", "notepad": "notepad", "vscode": "vscode",
     "windows": None, "chrome": "chrome", "telegram": "telegram", "spotify": None, "word": "word",
     "excel": "excel", "powerpoint": "powerpoint", "office": None,
     "discord": "discord", "steam": "steam", "firefox": "firefox", "edge": "edge", "youtube": None,
     "yandex_music": None, "other": None, "defaults": None, "folder": None,
 }
 FALLBACK = {  # glyph, colour — only when the program is not installed
+    "explorer": ("folder-open", "#fbbf24"), "vscode": ("panels-top-left", "#35a4ff"),
+    "calculator": ("layout-grid", "#98bfff"), "notepad": ("file-text", "#7dd3fc"),
     "windows": ("monitor", "#3b82f6"), "chrome": ("globe", "#4285f4"), "telegram": ("send", "#2aa3e0"),
     "spotify": ("audio-lines", "#1db954"), "word": ("file-text", "#2b5eb4"), "discord": ("message-square", "#5865f2"),
     "excel": ("layout-grid", "#178553"), "powerpoint": ("panels-top-left", "#c45434"),
@@ -67,6 +70,24 @@ def _program_pixmap(key: str, size: int) -> QPixmap | None:
     path = program_path(key)
     if path is None:
         return None
+    # The offscreen Qt backend returns the same generic sheet for every EXE.
+    # Read the application's actual icon and release both owned Win32 handles.
+    if path.suffix.casefold() == ".exe" and size <= 32:
+        try:
+            import win32gui
+            from PySide6.QtGui import QImage
+            large, small = win32gui.ExtractIconEx(str(path), 0, 1)
+            try:
+                if large:
+                    pixmap = QPixmap.fromImage(QImage.fromHICON(large[0]))
+                    if not pixmap.isNull():
+                        return pixmap
+            finally:
+                for handle in large + small:
+                    if handle:
+                        win32gui.DestroyIcon(handle)
+        except Exception:
+            pass
     from PySide6.QtWidgets import QFileIconProvider
     icon = QFileIconProvider().icon(QFileInfo(str(path)))
     if icon.isNull():
