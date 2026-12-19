@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6u — ACTUALIZARE 2026-12-19
+LUXAI LOCAL 0.4.6v — ACTUALIZARE 2026-12-19
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6v — Memoria și copiile de siguranță se deschid în fereastra Jarvis AI. Săgeata de sus și tasta Esc te întorc la conversație cu mesajul netrimis păstrat. Dacă verifici o copie sau confirmi o ștergere, prima apăsare te întoarce la listă fără să schimbe nimic.
 
 0.4.6u — 39 de comenzi YouTube, memorie AI și istoricul editărilor. Selectează playerul și spune „YouTube subtitrări” sau „YouTube mai repede”. În chat, deschide „Memorie AI” sau spune „Ține minte preferința: răspunde pe scurt”. Notițele sunt locale implicit. În „Sarcinile agentului” verifici pașii și poți relua o sarcină întreruptă. Înainte de salvare poți compara textele. Din „Fișiere și copii” poți anula o editare nouă dacă fișierul nu s-a schimbat între timp.
 

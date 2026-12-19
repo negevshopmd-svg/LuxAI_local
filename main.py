@@ -883,6 +883,10 @@ class MainWindow(QMainWindow):
         current = self.pages.currentWidget()
         if current is self.commands_page:
             self.commands_page.editor_back()
+        elif current is self.chat_pages:
+            view = self.chat_pages.currentWidget()
+            if view is not self.chat_main and not view.go_back():
+                self._return_to_chat()
         elif current is getattr(self, "extensions_page", None):
             self.extensions_page.go_back()
         elif current is getattr(self, "settings_panel", None):
@@ -1206,7 +1210,12 @@ class MainWindow(QMainWindow):
         # The composer is a separate surface beneath the chat history, not a
         # second nested card inside the history container.
         layout.addWidget(composer, 0)
-        self.pages.addWidget(page)
+        # Keep the transcript, draft and attachments alive beneath the AI tools.
+        self.chat_pages = QStackedWidget()
+        self.chat_pages.setObjectName("AIViews")
+        self.chat_main = page
+        self.chat_pages.addWidget(page)
+        self.pages.addWidget(self.chat_pages)
         self._refresh_attachment_route()
 
     def _paste_chat_attachments(self, paths):
@@ -1238,11 +1247,32 @@ class MainWindow(QMainWindow):
         self._attach_menu = menu
         menu.show_above(self.attachment_tray.add_button)
 
+    def _open_chat_view(self, view, title):
+        from PySide6.QtGui import QKeySequence, QShortcut
+        self._return_to_chat()
+        self.chat_pages.addWidget(view)
+        self.chat_pages.setCurrentWidget(view)
+        self.header_title.setText("Jarvis   |   " + tr("Jarvis AI") + "   |   " + tr(title))
+        self.window_header.set_back_visible(True)
+        back = QShortcut(QKeySequence(Qt.Key.Key_Escape), view)
+        back.activated.connect(self._header_back)
+
+    def _return_to_chat(self):
+        view = self.chat_pages.currentWidget()
+        if view is self.chat_main:
+            return
+        self.chat_pages.setCurrentWidget(self.chat_main)
+        self.chat_pages.removeWidget(view)
+        view.deleteLater()
+        self.header_title.setText("Jarvis   |   " + tr("Jarvis AI"))
+        self.window_header.set_back_visible(False)
+        self.command.setFocus()
+
     def _show_memory(self):
         from luxai.ui_memory import MemoryCenter
-        dialog = MemoryCenter(self.notebook, self._task_memory(), self)
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.open()
+        view = MemoryCenter(self.notebook, self._task_memory(), self)
+        view.resumed.connect(self._return_to_chat)
+        self._open_chat_view(view, "Память")
 
     def resume_saved_task(self, task_id):
         from luxai.desktop_agent import DesktopRuntime
@@ -1280,9 +1310,7 @@ class MainWindow(QMainWindow):
 
     def _show_file_center(self):
         from luxai.ui_file_center import FileCenter
-        dialog = FileCenter(self.agent, self)
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.open()
+        self._open_chat_view(FileCenter(self.agent, self), "Файлы и копии")
 
     def _attach_menu_chosen(self, key):
         if key == "folder":
@@ -1496,6 +1524,8 @@ class MainWindow(QMainWindow):
         if (index != 4 and hasattr(self, "settings_panel")
                 and self.pages.currentWidget() is self.settings_panel):
             self.settings_panel.flush_auto_save()
+        if self.pages.currentWidget() is getattr(self, "chat_pages", None):
+            self._return_to_chat()
         self.pages.setCurrentIndex(index)
         # The header microphone switch belongs to Home only. Its checked
         # state and the background listener are not changed by navigation.

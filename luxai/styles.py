@@ -86,7 +86,8 @@ QWidget {
 QMainWindow, QWidget#MainContent {
     background: $bg;
 }
-QStackedWidget#MainPages, QWidget#WindowHeader {
+QStackedWidget#MainPages, QStackedWidget#AIViews, QWidget#AIPane, QWidget#WindowHeader,
+QTabWidget#WorkspaceTabs, QTabWidget#WorkspaceTabs QStackedWidget, QTabWidget#WorkspaceTabs QTabBar {
     background: transparent;
     border: none;
 }
@@ -935,8 +936,8 @@ QTabWidget#WorkspaceTabs QTabBar::tab:selected {
     border: 1px solid $accent;
     font-weight: 600;
 }
-QListWidget#MemoryList { padding: 5px; }
-QListWidget#MemoryList::item { border-radius: 6px; padding: 9px 8px; }
+QListWidget#WorkspaceList { padding: 5px; }
+QListWidget#WorkspaceList::item { border-radius: 6px; padding: 9px 8px; }
 QMenu, QListView#JarvisChoices {
     background: $surface;
     color: $text;

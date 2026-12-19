@@ -4,25 +4,41 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QSyntaxHighlighter
-from PySide6.QtWidgets import QDialog, QPlainTextEdit, QTabWidget, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QPlainTextEdit, QPushButton, QStackedLayout,
+                               QTabWidget, QVBoxLayout, QWidget)
 
 from luxai import file_context, file_history
 from luxai.icons import set_button_icon
 from luxai.ui_i18n import get_ui_language, tr
 
 
-class FileCenter(QDialog):
+class FileCenter(QWidget):
     def __init__(self, agent, parent=None):
         super().__init__(parent)
         self.agent = agent
         self.setProperty("i18n_skip", True)
-        self.setWindowTitle(tr("Файлы и копии"))
-        self.resize(600, 460)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 18)
-        layout.setSpacing(12)
+        self.setObjectName("AIPane")
+        self.views = QStackedLayout(self)
+        self.overview = QWidget()
+        self.overview.setObjectName("AIPane")
+        self.views.addWidget(self.overview)
+        self.preview = None
+        self._proposal = None
+        outer = QVBoxLayout(self.overview)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(14)
 
-        def label(value, style="Muted"):
+        def card(stretch=0):
+            frame = QFrame()
+            frame.setObjectName("Card")
+            outer.addWidget(frame, stretch)
+            box = QVBoxLayout(frame)
+            box.setContentsMargins(20, 18, 20, 18)
+            box.setSpacing(12)
+            return box
+
+        def label(layout, value, style="Muted"):
             widget = QLabel(value)
             widget.setObjectName(style)
             widget.setTextFormat(Qt.TextFormat.PlainText)
@@ -31,8 +47,9 @@ class FileCenter(QDialog):
             return widget
 
         t = self._t
-        label(t("Файл для команд", "File for commands", "Fișier pentru comenzi"), "ExtTitle")
-        self.current = label("")
+        layout = card()
+        label(layout, t("Файл для команд", "File for commands", "Fișier pentru comenzi"), "ExtTitle")
+        self.current = label(layout, "")
         row = QHBoxLayout()
         layout.addLayout(row)
         choose = QPushButton(t("Выбрать файл", "Choose file", "Alege fișierul"))
@@ -42,17 +59,18 @@ class FileCenter(QDialog):
         self.forget = QPushButton(t("Забыть файл", "Forget file", "Uită fișierul"))
         self.forget.clicked.connect(lambda: self.select(None))
         row.addWidget(self.forget)
-        label(t("В команде можно сказать «в нём». Jarvis запомнит файл после перезапуска.",
-                "Say “in it” in your next command. Jarvis remembers the file after restarting.",
-                "Poți spune „în el” în următoarea comandă. Jarvis reține fișierul după repornire."))
-        label(t("Резервные копии", "Backups", "Copii de siguranță"), "ExtTitle")
+        label(layout, t("В команде можно сказать «в нём». Jarvis запомнит файл после перезапуска.",
+                        "Say “in it” in your next command. Jarvis remembers the file after restarting.",
+                        "Poți spune „în el” în următoarea comandă. Jarvis reține fișierul după repornire."))
+        layout = card(1)
+        label(layout, t("Резервные копии", "Backups", "Copii de siguranță"), "ExtTitle")
         self.list = QListWidget()
+        self.list.setObjectName("WorkspaceList")
         layout.addWidget(self.list, 1)
-        self.status = label("")
+        self.status = label(layout, "")
         self.restore = QPushButton(t("Восстановить в новый файл", "Restore to a new file", "Restaurează într-un fișier nou"))
         self.restore.clicked.connect(self.recover)
         self.restore.setEnabled(False)
-        self.list.currentRowChanged.connect(lambda i: self.restore.setEnabled(i >= 0))
         buttons = QHBoxLayout()
         self.undo = QPushButton(t("Проверить и отменить", "Review and undo", "Verifică și anulează"))
         self.undo.setEnabled(False)
@@ -98,13 +116,14 @@ class FileCenter(QDialog):
                                        "Alege fișierul text original."))
 
     def choose(self):
-        path, _ = QFileDialog.getOpenFileName(self, self.windowTitle(), "", "Text (*.txt *.md *.csv *.json *.html *.htm *.log)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Файлы и копии"), "", "Text (*.txt *.md *.csv *.json *.html *.htm *.log)")
         if path:
             self.select(path)
 
     def _selection_changed(self, row):
         item = self.list.item(row) if row >= 0 else None
         has_history = item is not None and file_history.metadata(Path(item.data(Qt.ItemDataRole.UserRole))).is_file()
+        self.restore.setEnabled(item is not None)
         self.undo.setEnabled(has_history)
         self.status.clear()
         if item and not has_history:
@@ -113,17 +132,41 @@ class FileCenter(QDialog):
                                         "Copie veche. Restaureaz-o într-un fișier nou."))
 
     def review_undo(self):
-        from luxai import chat_attachments
         item = self.list.currentItem()
-        if not item:
+        if not item or self.preview is not None:
             return
         try:
             proposal = file_history.prepare_undo(Path(item.data(Qt.ItemDataRole.UserRole)))
             label = self._t("Отменить изменение", "Undo edit", "Anulează modificarea")
-            path = proposal.attachment.path
-            dialog = ChangePreview(label, str(path), proposal.attachment.text, proposal.new_text, self)
-            if dialog.exec() != QDialog.DialogCode.Accepted:
-                return
+            self.preview = ChangePreview(label, str(proposal.attachment.path), proposal.attachment.text,
+                                         proposal.new_text, self)
+        except (ValueError, OSError, RecursionError):
+            self._undo_error()
+            return
+        self._proposal = proposal
+        self.preview.cancel.clicked.connect(self.go_back)
+        self.preview.apply.clicked.connect(self._apply_undo)
+        self.views.addWidget(self.preview)
+        self.views.setCurrentWidget(self.preview)
+        self.preview.cancel.setFocus()
+
+    def go_back(self):
+        if self.preview is None:
+            return False
+        self.views.setCurrentWidget(self.overview)
+        self.views.removeWidget(self.preview)
+        self.preview.deleteLater()
+        self.preview = self._proposal = None
+        self.undo.setFocus()
+        return True
+
+    def _apply_undo(self):
+        from luxai import chat_attachments
+        proposal = self._proposal
+        if not self.go_back():
+            return
+        path = proposal.attachment.path
+        try:
             chat_attachments.apply_text_edit(proposal, confirmed=True)
             last = self.agent.last_file
             if last and last.get("name") == path.name:
@@ -137,9 +180,12 @@ class FileCenter(QDialog):
                                         "Edit undone. A new backup was saved.",
                                         "Modificare anulată. Am păstrat o copie nouă."))
         except (ValueError, OSError, RecursionError):
-            self.status.setText(self._t("Файл изменён или недоступен. Восстановите копию под другим именем.",
-                                       "File changed or unavailable. Restore the copy under a new name.",
-                                       "Fișier modificat sau indisponibil. Restaurează copia sub alt nume."))
+            self._undo_error()
+
+    def _undo_error(self):
+        self.status.setText(self._t("Файл изменён или недоступен. Восстановите копию под другим именем.",
+                                   "File changed or unavailable. Restore the copy under a new name.",
+                                   "Fișier modificat sau indisponibil. Restaurează copia sub alt nume."))
 
     def recover(self):
         item = self.list.currentItem()
@@ -172,15 +218,14 @@ class _DiffHighlight(QSyntaxHighlighter):
             self.setFormat(0, len(text), fmt)
 
 
-class ChangePreview(QDialog):
+class ChangePreview(QFrame):
     """Only display plain data. HTML and links in the proposed edit never execute."""
     def __init__(self, action, description, before, after, parent=None):
         super().__init__(parent)
         from luxai.file_history import change_summary
         t = FileCenter._t
-        self.setWindowTitle(t("Проверка изменений", "Review changes", "Verifică modificările"))
+        self.setObjectName("Card")
         self.setProperty("i18n_skip", True)
-        self.resize(800, 560)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 18, 18, 18)
         layout.setSpacing(12)
@@ -212,19 +257,25 @@ class ChangePreview(QDialog):
         footer.addWidget(QLabel(f"{len(before or ''):,}  →  {len(after):,}  " +
                                 t("симв.", "characters", "caractere")))
         footer.addStretch()
-        cancel = QPushButton(t("Отмена", "Cancel", "Renunță"))
-        cancel.clicked.connect(self.reject)
+        self.cancel = QPushButton(t("Отмена", "Cancel", "Renunță"))
         self.apply = QPushButton(action)
         self.apply.setObjectName("Primary")
-        self.apply.clicked.connect(self.accept)
-        for button in (cancel, self.apply):
+        for button in (self.cancel, self.apply):
             button.setAutoDefault(False)
             footer.addWidget(button)
         layout.addLayout(footer)
-        cancel.setFocus()
 
 
 def review_edit(parent, edit):
     original = edit.proposal.attachment.text if edit.proposal else None
-    dialog = ChangePreview(FileCenter._t("Сохранить", "Save", "Salvează"), edit.question, original, edit.text, parent)
+    # A request from the active agent still needs an explicit decision, even outside chat.
+    dialog = QDialog(parent)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    dialog.setWindowTitle(FileCenter._t("Проверка изменений", "Review changes", "Verifică modificările"))
+    dialog.resize(800, 560)
+    preview = ChangePreview(FileCenter._t("Сохранить", "Save", "Salvează"), edit.question, original, edit.text, dialog)
+    QVBoxLayout(dialog).addWidget(preview)
+    preview.apply.clicked.connect(dialog.accept)
+    preview.cancel.clicked.connect(dialog.reject)
+    preview.cancel.setFocus()
     return dialog.exec() == QDialog.DialogCode.Accepted

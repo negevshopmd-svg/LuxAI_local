@@ -448,6 +448,7 @@ cloud: файлы|||cloud: files|||cloud: fișiere
 файлы|||files|||fișiere
 Сохранено в «Память AI».|||Saved in AI memory.|||Am salvat în „Memorie AI”.
 Не удалось сохранить запись. Проверьте длину и удалите секретные данные.|||Could not save. Check length and remove sensitive information.|||Nu am putut salva. Verifică lungimea și elimină informațiile sensibile.
+Память|||Memory|||Memorie
 Память AI|||AI memory|||Memorie AI
 Команда YouTube|||YouTube command|||Comandă YouTube
 Управляет проигрывателем YouTube и открывает разделы сайта|||Control the YouTube player and open sections|||Controlează playerul YouTube și deschide secțiunile site-ului

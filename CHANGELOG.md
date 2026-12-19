@@ -1,3 +1,8 @@
+## 0.4.6v — AI tools in the main window (2026-12-19)
+
+- Open Memory and Files and backups inside Jarvis AI with a localized header. The back arrow and Esc return to the same conversation and draft.
+- Confirm memory deletions and review backup changes in place. Back cancels the review first. Resuming an agent task returns to chat.
+
 ## 0.4.6u — YouTube controls, personal memory, task recovery and edit history (2026-12-19)
 
 - Add 39 configurable YouTube actions in four folders with Russian, Romanian and English voice triggers. Use fixed site sections and guarded player shortcuts in the active desktop browser. Play/pause, sound, full screen and captions are toggles.

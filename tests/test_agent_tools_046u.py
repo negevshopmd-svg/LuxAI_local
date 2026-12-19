@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from PySide6.QtWidgets import QApplication, QDialog, QTabWidget
+from PySide6.QtWidgets import QApplication, QTabWidget
 
 from luxai import chat_attachments as files, file_context, file_history
 from luxai import youtube_controls as youtube
@@ -139,9 +139,15 @@ class AgentTools(TestCase):
         dialog.body.setPlainText("Use examples")
         dialog.save.click()
         self.assertEqual(len(self.notes.entries()["notes"]), 1)
-        with patch.object(dialog, "confirm", return_value=True):
-            dialog.remove.click()
-            dialog.forget.click()
+        dialog.remove.click()
+        dialog.cancel_delete.click()
+        self.assertEqual(len(self.notes.entries()["notes"]), 1)
+        dialog.remove.click()
+        dialog.confirm_delete.click()
+        dialog.tabs.setCurrentIndex(1)
+        dialog.forget.click()
+        self.assertTrue(self.tasks.list_tasks())
+        dialog.confirm_delete.click()
         self.assertFalse(self.notes.entries()["notes"])
         self.assertFalse(self.tasks.list_tasks())
         self.assertEqual(self.tasks.lookup("Open calculator")["status"], "none")
@@ -222,11 +228,14 @@ class AgentTools(TestCase):
         self.addCleanup(dialog.close)
         dialog.list.setCurrentRow(0)
         self.assertTrue(dialog.undo.isEnabled())
-        with patch("luxai.ui_file_center.ChangePreview.exec", return_value=QDialog.DialogCode.Rejected):
-            dialog.undo.click()
+        dialog.undo.click()
+        self.assertFalse(dialog.preview.isWindow())
+        self.assertIs(dialog.views.currentWidget(), dialog.preview)
+        dialog.preview.cancel.click()
+        self.assertIs(dialog.views.currentWidget(), dialog.overview)
         self.assertEqual(result.path.read_bytes(), b"New\r\ntext")
-        with patch("luxai.ui_file_center.ChangePreview.exec", return_value=QDialog.DialogCode.Accepted):
-            dialog.undo.click()
+        dialog.undo.click()
+        dialog.preview.apply.click()
         self.assertEqual(result.path.read_bytes(), b"Old\r\ntext")
         self.assertEqual(len(file_context.backups()), 2)
         preview = ChangePreview("Save", "Test", "Old", "<b>New</b>")

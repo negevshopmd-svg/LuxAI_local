@@ -1,11 +1,11 @@
 """Manage explicit memories and review the agent's verified task history."""
 from datetime import datetime
 from html import escape
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QCheckBox, QDialog, QHBoxLayout, QLabel, QListWidget,
-                               QMessageBox, QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QListWidget,
+                               QPlainTextEdit, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 from luxai.ui_choices import ChoiceBox
-from luxai.ui_i18n import get_ui_language, tr
+from luxai.ui_i18n import get_ui_language
 
 
 def t(ru, en, ro):
@@ -92,13 +92,14 @@ def hint(text):
 
 
 def _columns(tabs, name):
-    page = QWidget()
+    page = QFrame()
+    page.setObjectName("Card")
     tabs.addTab(page, name)
     box = QHBoxLayout(page)
     box.setSpacing(14)
-    box.setContentsMargins(12, 16, 12, 12)
+    box.setContentsMargins(18, 18, 18, 18)
     items = QListWidget()
-    items.setObjectName("MemoryList")
+    items.setObjectName("WorkspaceList")
     items.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     items.setMinimumWidth(235)
     items.setTextElideMode(Qt.TextElideMode.ElideRight)
@@ -109,19 +110,23 @@ def _columns(tabs, name):
     return items, controls
 
 
-class MemoryCenter(QDialog):
+class MemoryCenter(QWidget):
+    resumed = Signal()
+
     def __init__(self, notebook, tasks, parent=None):
         super().__init__(parent)
         self.setProperty("i18n_skip", True)
-        self.setWindowTitle(tr("Память AI"))
+        self.setObjectName("AIPane")
+        # Adding this view to the chat stack changes its Qt parent.
+        self.owner = parent
+        self._pending_delete = None
         self.notebook, self.tasks = notebook, tasks
-        self.resize(800, 520)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(18, 16, 18, 16)
+        outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(10)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("WorkspaceTabs")
-        outer.addWidget(self.tabs)
+        outer.addWidget(self.tabs, 1)
         self.notes, form = _columns(self.tabs, t("Проекты и предпочтения", "Projects and preferences", "Proiecte și preferințe"))
         self.kind = ChoiceBox()
         self.kind.addItem(t("Предпочтение", "Preference", "Preferință"), "preference")
@@ -166,7 +171,14 @@ class MemoryCenter(QDialog):
             row.addWidget(control)
         self.rows.currentRowChanged.connect(self.show_task)
         self.status = hint("")
-        outer.addWidget(self.status)
+        footer = QHBoxLayout()
+        outer.addLayout(footer)
+        footer.addWidget(self.status, 1)
+        self.cancel_delete = button(t("Отмена", "Cancel", "Renunță"), self.go_back)
+        self.confirm_delete = button(t("Удалить", "Delete", "Șterge"), self._apply_delete)
+        for control in (self.cancel_delete, self.confirm_delete):
+            footer.addWidget(control)
+            control.hide()
         self.refresh_notes()
         self.refresh_tasks()
         self.timer = QTimer(self)
@@ -175,7 +187,7 @@ class MemoryCenter(QDialog):
             self.timer.start(1800)
 
     def busy(self):
-        return bool(getattr(self.parentWidget(), "_processing", False))
+        return bool(getattr(self.owner, "_processing", False))
 
     def error(self):
         self.status.setText(t("Не удалось обновить память. Проверьте данные и доступ к файлу.",
@@ -183,7 +195,7 @@ class MemoryCenter(QDialog):
                               "Nu am putut actualiza memoria. Verifică datele și accesul la fișier."))
 
     def invalidate(self):
-        owner = self.parentWidget()
+        owner = self.owner
         if owner is not None:
             owner.agent.history.clear()
             owner.online_planner._cache.clear()
@@ -238,21 +250,47 @@ class MemoryCenter(QDialog):
             self.cloud.setChecked(not enabled)
             self.error()
 
-    def confirm(self, message):
-        return QMessageBox.question(self, self.windowTitle(), message,
-                                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                                    QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+    def _ask_delete(self, message, action):
+        self._pending_delete = action
+        self.tabs.setEnabled(False)
+        self.status.setText(message)
+        self.confirm_delete.show()
+        self.cancel_delete.show()
+        self.cancel_delete.setFocus()
+
+    def go_back(self):
+        """Cancel the pending deletion before navigating away."""
+        if self._pending_delete is None:
+            return False
+        self._pending_delete = None
+        self.confirm_delete.hide()
+        self.cancel_delete.hide()
+        self.status.clear()
+        self.tabs.setEnabled(True)
+        return True
+
+    def _apply_delete(self):
+        action = self._pending_delete
+        if action is not None:
+            self.go_back()
+            action()
 
     def delete_note(self):
         row = self.notes.currentRow()
-        if row >= 0 and self.confirm(t("Удалить эту запись?", "Delete this note?", "Ștergi această notiță?")):
-            try:
-                self.notebook.forget(self.entries[row]["id"])
-                self.invalidate()
-                self.status.clear()
-                self.refresh_notes()
-            except (OSError, ValueError):
-                self.error()
+        if row < 0:
+            return
+        key = self.entries[row]["id"]
+        self._ask_delete(t("Удалить эту запись?", "Delete this note?", "Ștergi această notiță?"),
+                         lambda: self._forget_note(key))
+
+    def _forget_note(self, key):
+        try:
+            self.notebook.forget(key)
+            self.invalidate()
+            self.status.clear()
+            self.refresh_notes()
+        except (OSError, ValueError):
+            self.error()
 
     def refresh_tasks(self):
         previous = self.rows.currentRow()
@@ -279,7 +317,7 @@ class MemoryCenter(QDialog):
         task = self.history[index] if index >= 0 else None
         self.report.setPlainText(task_report(task) if task else "")
         self.forget.setEnabled(bool(task) and not self.busy())
-        self.clear.setEnabled(not self.busy())
+        self.clear.setEnabled(bool(self.history) and not self.busy())
         can_resume = (task and task.get("checkpoint") and task["state"] in
                       {"waiting", "running", "failed", "unverified"})
         self.resume.setEnabled(bool(can_resume) and not self.busy())
@@ -292,11 +330,16 @@ class MemoryCenter(QDialog):
         message = (t("Удалить все задачи и связанные подсказки?", "Delete all tasks and their saved hints?",
                      "Ștergi toate sarcinile și sugestiile asociate?") if all_tasks else
                    t("Удалить задачу и её подсказки?", "Delete this task and its hints?", "Ștergi sarcina și sugestiile ei?"))
-        if not self.confirm(message) or self.busy():
+        self._ask_delete(message, lambda: self._forget_task(key))
+
+    def _forget_task(self, key):
+        if self.busy():
+            self.refresh_tasks()
+            self.timer.start(1800)
             return
         try:
             self.tasks.forget(key)
-            owner = self.parentWidget()
+            owner = self.owner
             pending = getattr(owner, "_pending_agent_task", None)
             if pending and (not key or key == pending["task_id"]):
                 owner._pending_agent_task = owner._adaptive_runtime = None
@@ -309,12 +352,12 @@ class MemoryCenter(QDialog):
 
     def resume_task(self):
         index = self.rows.currentRow()
-        owner = self.parentWidget()
+        owner = self.owner
         if self.busy() or index < 0 or owner is None:
             return
         try:
             if owner.resume_saved_task(self.history[index]["id"]):
-                self.accept()
+                self.resumed.emit()
             else:
                 self.status.setText(t("Сначала завершите текущую задачу.", "Complete the current task first.",
                                       "Încheie mai întâi sarcina curentă."))
