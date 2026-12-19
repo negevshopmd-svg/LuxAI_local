@@ -67,6 +67,7 @@ from luxai.default_chrome_commands import CHROME_FOLDERS, CHROME_GROUP, CHROME_P
 from luxai.default_commands import HIDDEN_DEFAULT_IDS
 from luxai.default_steam_commands import STEAM_FOLDERS, STEAM_GROUP, STEAM_PRESET_GROUPS
 from luxai.default_office_commands import OFFICE_APPS, OFFICE_GROUP, OFFICE_PRESET_GROUPS, office_section
+from luxai.default_youtube_commands import YOUTUBE_FOLDERS, YOUTUBE_GROUP, YOUTUBE_PRESET_GROUPS
 from luxai.default_spotify_commands import SPOTIFY_FOLDERS, SPOTIFY_GROUP, SPOTIFY_PRESET_GROUPS
 from luxai.default_telegram_commands import TELEGRAM_FOLDERS, TELEGRAM_GROUP, TELEGRAM_PRESET_GROUPS
 from luxai.default_windows_commands import (
@@ -81,6 +82,7 @@ _DEFAULT_FOLDERS = {
     DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
     OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
     CHROME_GROUP: (CHROME_PRESET_GROUPS, CHROME_FOLDERS),
+    YOUTUBE_GROUP: (YOUTUBE_PRESET_GROUPS, YOUTUBE_FOLDERS),
     SPOTIFY_GROUP: (SPOTIFY_PRESET_GROUPS, SPOTIFY_FOLDERS),
     TELEGRAM_GROUP: (TELEGRAM_PRESET_GROUPS, TELEGRAM_FOLDERS),
     STEAM_GROUP: (STEAM_PRESET_GROUPS, STEAM_FOLDERS),
@@ -418,7 +420,7 @@ class CommandsPage(QWidget):
         for entry in default_entries:
             groups[self._default_group(entry)].append(entry)
         order = [WINDOWS_GROUP, DISCORD_GROUP, OFFICE_GROUP, CHROME_GROUP,
-                 "Управление YouTube", TELEGRAM_GROUP,
+                 YOUTUBE_GROUP, TELEGRAM_GROUP,
                  SPOTIFY_GROUP,
                  "Управление Yandex Music", STEAM_GROUP]
         for name in order + sorted(set(groups) - set(order)):
@@ -575,6 +577,8 @@ class CommandsPage(QWidget):
             return CHROME_GROUP
         if entry.get("id") in TELEGRAM_PRESET_GROUPS or category == TELEGRAM_GROUP:
             return TELEGRAM_GROUP
+        if entry.get("id") in YOUTUBE_PRESET_GROUPS or category == YOUTUBE_GROUP:
+            return YOUTUBE_GROUP
         if entry.get("id") in SPOTIFY_PRESET_GROUPS or category == SPOTIFY_GROUP:
             return SPOTIFY_GROUP
         if entry.get("id") in STEAM_PRESET_GROUPS or category == STEAM_GROUP:

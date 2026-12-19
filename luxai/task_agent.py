@@ -97,16 +97,31 @@ def _facts(execute):
     return deepcopy(value) if isinstance(value, dict) else {}
 
 
+def goal_parts(goal):
+    """An outline of user subgoals. A step label can never authorize an action."""
+    from luxai.task_memory import redact_text
+    text = redact_text(goal, MAX_GOAL)
+    parts = re.split(r"(?i)\s*(?:[;\n]+|\b(?:(?:и\s+)?(?:затем|потом)|(?:and\s+)?then|(?:(?:și|si)\s+)?apoi)\b"
+                     r"|\b(?:и|and|și|si)\s+(?=нажми|открой|найди|сохрани|проверь|click|open|save|check|"
+                     r"write|find|deschide|verifică|salvează|scrie|caută))\s*", text)
+    return [part.strip(" ,.")[:150] for part in parts if part.strip(" ,.")][:8]
+
+
 def _decision(value):
     if not isinstance(value, dict):
         raise ValueError("The next step must be a JSON object.")
+    if "plan" in value:
+        plan = value["plan"]
+        if (not isinstance(plan, list) or not 1 <= len(plan) <= 8
+                or any(not isinstance(item, str) or not item.strip() or len(item) > 150 for item in plan)):
+            raise ValueError("Invalid plan")
     action = value.get("action")
     allowed = {
         "tool": {"action", "tool", "arguments"},
         "ask": {"action", "question"},
         "finish": {"action", "summary"},
     }
-    if action not in allowed or set(value) - allowed[action]:
+    if action not in allowed or set(value) - allowed[action] - {"plan"}:
         raise ValueError("Unsupported next-step action or fields.")
     if action == "tool":
         if value.get("tool") not in TOOLS or not isinstance(value.get("arguments"), dict):
@@ -163,6 +178,7 @@ def _checkpoint(state):
         "status": state["status"], "actions": list(state["actions"]),
         "attempts": state["attempts"], "elapsed_seconds": state["elapsed_seconds"],
         "pending_tool": deepcopy(state.get("pending_tool")),
+        "plan": state["plan"], "recovery": state["recovery"],
     }
 
 
@@ -204,12 +220,12 @@ def _finish_is_verified(steps, live_results, facts, visual, multiple) -> bool:
             and not (last.get("tool") == "open_app" and (visual or multiple) and not explicit_complete))
 
 
-def _policy_error(tool, fingerprint, state, *, opening, visual, resumed_actions) -> str:
+def _policy_error(tool, fingerprint, state, *, opening, visual, resumed_actions, observation=False) -> str:
     """Why the runtime refuses this proposed step, or "" (audit #44: own function)."""
     prior_tools = [item for item in state["steps"] if item.get("tool") in TOOLS and item.get("executed", True)]
     latest_native = next((item for item in reversed(prior_tools) if item["tool"] == "open_app"), None)
     native_failed = bool(latest_native and not (latest_native.get("ok") and latest_native.get("verified")))
-    if opening and not any(item["tool"] == "open_app" for item in prior_tools) and tool != "open_app":
+    if opening and not any(item["tool"] == "open_app" for item in prior_tools) and tool != "open_app" and not (state.get("recovery") and observation):
         return "Open the application natively with open_app before using another tool."
     if tool in {"screenshot", "visual_task"} and not (visual or native_failed):
         return "The user has not requested visual work and native opening has not failed."
@@ -218,7 +234,12 @@ def _policy_error(tool, fingerprint, state, *, opening, visual, resumed_actions)
         # Resumed checkpoints deliberately omit arguments/action_hash; a
         # persisted fingerprint is conservatively treated as already done.
         was_resumed = fingerprint in resumed_actions
-        if previous_ok or was_resumed or state["actions"].count(fingerprint) >= 2:
+        if observation and was_resumed and state.get("recovery") and tool == "desktop_action":
+            # A new read is necessary after an interruption, never replay a side effect.
+            attempts = sum(item.get("action_hash") == fingerprint for item in state["steps"])
+            if not attempts:
+                return ""
+        if previous_ok or was_resumed or not observation or state["actions"].count(fingerprint) >= 2:
             return "This action was already attempted; inspect its result and choose a different next step."
     return ""
 
@@ -282,6 +303,7 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
             "attempts": int(old.get("attempts", 0)), "elapsed_seconds": float(old.get("elapsed_seconds", 0)),
             "summary": saved.get("summary", "") if saved else "",
             "pending_tool": deepcopy(old.get("pending_tool")),
+            "plan": old.get("plan") or goal_parts(goal), "recovery": old.get("recovery") is True,
         }
         facts = _facts(execute)
         hints = memory.lookup(goal) if memory is not None and hasattr(memory, "lookup") else {}
@@ -344,8 +366,9 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
         return finish("unverified", "The task checkpoint could not be saved.", reason="memory_error")
     emit("started", resumed=bool(saved), goal=goal)
 
+    emit("plan", plan=list(state["plan"]))
     failures = 0
-    for step in reversed(state["steps"]):
+    for step in reversed(state["steps"] if not state["recovery"] else []):
         if step.get("ok") and step.get("verified"):
             break
         failures += 1
@@ -358,7 +381,10 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
         context = {
             "task_id": task_id, "goal": goal,
             "tools": deepcopy(TOOL_MANIFEST), "runtime_facts": deepcopy(facts),
-            "history": deepcopy(state["steps"]), "tool_results": deepcopy(live_results or state["steps"]),
+            "history": deepcopy(state["steps"]),
+            "tool_results": deepcopy(live_results if state["recovery"] else live_results or state["steps"]),
+            "plan": list(state["plan"]), "recovering": state["recovery"],
+            "replan_after_failure": bool(failures),
             "user_answers": deepcopy(state["user_answers"]),
             "pending_tool": deepcopy(state["pending_tool"]),
             "memory": deepcopy(hints),
@@ -371,7 +397,17 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
         }
         state["attempts"] += 1
         try:
-            decision = _decision(decide(deepcopy(context)))
+            try:
+                decision = _decision(decide(deepcopy(context)))
+            except (TimeoutError, ConnectionError, ValueError):
+                # Retry the decision only. A timeout is never permission to repeat an external action.
+                if cancelled and cancelled():
+                    return finish("cancelled", "The task was cancelled.", reason="cancelled")
+                if elapsed() >= MAX_SECONDS:
+                    return finish("unverified", "The task reached its time limit.", reason="deadline")
+                emit("replanning")
+                context["planner_retry"] = "Return one valid decision using the latest observations."
+                decision = _decision(decide(deepcopy(context)))
         except Exception as exc:
             return finish("unverified" if state["steps"] else "failed",
                           "The planner did not return a valid next step.", reason="invalid_decision:" + type(exc).__name__)
@@ -379,19 +415,26 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
             return finish("cancelled", "The task was cancelled.", reason="cancelled")
         if elapsed() >= MAX_SECONDS:
             return finish("unverified" if state["steps"] else "failed", "The task reached its time limit.", reason="deadline")
+        if "plan" in decision:
+            from luxai.task_memory import redact_text
+            state["plan"] = [redact_text(item, 150) for item in decision.pop("plan")]
+            emit("plan", plan=list(state["plan"]))
         emit("decision", decision=deepcopy(decision))
         action = decision["action"]
         if action == "ask":
             question = decision["question"].strip()
             return finish("waiting", "The task needs clarification.", question=question, reason="clarification_required")
         if action == "finish":
-            if _finish_is_verified(state["steps"], live_results, facts, visual, multiple):
+            if ((not state["recovery"] or live_results)
+                    and _finish_is_verified(state["steps"], live_results, facts, visual, multiple)):
                 return finish("completed", decision["summary"].strip())
             return finish("unverified", "The requested result has not been verified; completion was not confirmed.", reason="unverified_finish")
 
         tool, arguments = decision["tool"], decision["arguments"]
         fingerprint = _fingerprint(tool, arguments)
-        error = _policy_error(tool, fingerprint, state, opening=opening, visual=visual,
+        observation = tool == "research" or (tool == "desktop_action" and arguments.get("action") in
+                                              ("get_theme", "check_open_app", "verify_task"))
+        error = _policy_error(tool, fingerprint, state, opening=opening, visual=visual, observation=observation,
                               resumed_actions=old.get("actions", []) if saved else [])
         if error:
             result = ToolResult(False, False, error)
@@ -402,7 +445,7 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
                 _persist(memory, state)
             except Exception:
                 return finish("unverified", "The action checkpoint could not be saved; the tool was not run.", reason="memory_error")
-            emit("tool_started", tool=tool)
+            emit("tool_started", tool=tool, step=state["attempts"])
             try:
                 result = _tool_result(execute(tool, deepcopy(arguments), deepcopy(context)))
             except Exception as exc:
@@ -414,7 +457,8 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
             # (e.g. it asked for authorization before starting). A later answer
             # may retry this proposal through the runtime's policy afresh.
             state["actions"].remove(fingerprint)
-        record = {"step": state["attempts"], "tool": tool, "ok": result.ok,
+        record = {"step": max(state["attempts"], (state["steps"][-1]["step"] + 1) if state["steps"] else 1),
+                  "tool": tool, "ok": result.ok,
                   "verified": result.verified, "summary": result.summary,
                   "evidence": deepcopy(result.evidence), "action_hash": fingerprint, "executed": executed,
                   "goal_satisfied": bool(executed and result.ok and result.verified and result.data.get("goal_satisfied") is True)}

@@ -4,6 +4,7 @@ from luxai.default_app_commands import APP_COMMANDS
 from luxai.default_chrome_commands import CHROME_COMMANDS
 from luxai.default_discord_commands import DISCORD_COMMANDS
 from luxai.default_office_commands import OFFICE_COMMANDS
+from luxai.default_youtube_commands import YOUTUBE_COMMANDS
 from luxai.default_spotify_commands import SPOTIFY_COMMANDS
 from luxai.default_steam_commands import LEGACY_STEAM_GAME_COMMANDS, STEAM_COMMANDS
 from luxai.default_telegram_commands import TELEGRAM_COMMANDS
@@ -21,6 +22,7 @@ BUILTINS = [
     *DISCORD_COMMANDS,
     *OFFICE_COMMANDS,
     *CHROME_COMMANDS,
+    *YOUTUBE_COMMANDS,
     *TELEGRAM_COMMANDS,
     *SPOTIFY_COMMANDS,
     *STEAM_COMMANDS,

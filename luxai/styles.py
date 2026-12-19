@@ -917,6 +917,26 @@ QCalendarWidget QAbstractItemView {
 QCalendarWidget QAbstractItemView:disabled {
     color: $muted;
 }
+QTabWidget#WorkspaceTabs::pane {
+    border: none;
+    padding: 10px 0px 0px 0px;
+}
+QTabWidget#WorkspaceTabs QTabBar::tab {
+    padding: 9px 16px;
+    margin-right: 6px;
+    background: $control;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 9px;
+}
+QTabWidget#WorkspaceTabs QTabBar::tab:hover { background: $hover; }
+QTabWidget#WorkspaceTabs QTabBar::tab:selected {
+    background: $selection;
+    border: 1px solid $accent;
+    font-weight: 600;
+}
+QListWidget#MemoryList { padding: 5px; }
+QListWidget#MemoryList::item { border-radius: 6px; padding: 9px 8px; }
 QMenu, QListView#JarvisChoices {
     background: $surface;
     color: $text;

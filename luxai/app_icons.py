@@ -129,7 +129,17 @@ def tile_icon(key: str, theme: str = "dark", size: int = 26, ratio: float = 2.0)
     picture = QPixmap(str(ASSET_DIR / "project" / bundled[key])) if key in bundled else _program_pixmap(key, inner)
     if key == "spotify" and not picture.isNull():
         picture = picture.scaledToWidth(round(inner * ratio), Qt.TransformationMode.SmoothTransformation)
-    if key == "windows":
+    if key == "youtube":
+        mark = QPainterPath()
+        mark.addRoundedRect(QRectF(offset, offset + inner * .15, inner, inner * .70), inner * .18, inner * .18)
+        painter.fillPath(mark, QColor("#ff0033"))
+        play = QPainterPath()
+        play.moveTo(offset + inner * .41, offset + inner * .34)
+        play.lineTo(offset + inner * .68, offset + inner * .50)
+        play.lineTo(offset + inner * .41, offset + inner * .66)
+        play.closeSubpath()
+        painter.fillPath(play, QColor("#ffffff"))
+    elif key == "windows":
         _draw_panes(painter, offset, inner)
     elif picture is not None and not picture.isNull():
         painter.drawPixmap(QRectF(offset, offset, inner, inner), picture, QRectF(picture.rect()))

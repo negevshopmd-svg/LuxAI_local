@@ -334,6 +334,9 @@ class MainWindow(QMainWindow):
             self.command_registry, self.cfg.get("wake_prefix", "Jarvis"),
         )
         self.online_planner = OnlinePlanner(self.cfg)
+        from luxai.personal_memory import PersonalMemory
+        self.notebook = PersonalMemory(CONFIG.parent / ".luxai_data" / "personal_memory.json")
+        self.agent.notebook = self.online_planner.notebook = self.notebook
         self.online_plan_ready.connect(self._on_online_plan)
         self.direct_task_ready.connect(self._on_direct_task_ready)
         self.file_edit_ready.connect(self._on_file_edit_ready)
@@ -1094,6 +1097,10 @@ class MainWindow(QMainWindow):
         title.setObjectName("PageTitle")
         heading = QHBoxLayout()
         heading.addWidget(title, 1)
+        self.memory_center = QPushButton("Память AI")
+        set_button_icon(self.memory_center, "brain-circuit")
+        self.memory_center.clicked.connect(lambda: self._show_memory())
+        heading.addWidget(self.memory_center)
         self.file_center = QPushButton("Файлы и копии")
         set_button_icon(self.file_center, "folder-open")
         self.file_center.clicked.connect(lambda: self._show_file_center())
@@ -1230,6 +1237,46 @@ class MainWindow(QMainWindow):
         menu.chosen.connect(lambda key: QTimer.singleShot(0, lambda: self._attach_menu_chosen(key)))
         self._attach_menu = menu
         menu.show_above(self.attachment_tray.add_button)
+
+    def _show_memory(self):
+        from luxai.ui_memory import MemoryCenter
+        dialog = MemoryCenter(self.notebook, self._task_memory(), self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
+
+    def resume_saved_task(self, task_id):
+        from luxai.desktop_agent import DesktopRuntime
+        if self._closed or self._processing or getattr(self, "_pending_discord_message", None):
+            return False
+        pending = getattr(self, "_pending_agent_task", None)
+        if pending and pending["task_id"] != task_id:
+            return False
+        memory = self._task_memory()
+        task = memory.get_task(task_id)
+        if not task:
+            raise ValueError("Unknown task")
+        runtime = DesktopRuntime(task["goal"], self.online_planner, self.cfg,
+                                 preferred_hwnd=getattr(self, "_last_external_hwnd", 0))
+        if task["state"] == "waiting":
+            question = task.get("checkpoint", {}).get("pending_question")
+            if not question:
+                raise ValueError("Missing question")
+            if not pending:
+                runtime.restore_checkpoint(task["checkpoint"])
+                self._pending_agent_task = {"task_id": task_id, "runtime": runtime}
+                self._adaptive_runtime = runtime
+            self.append_message("Jarvis", question, "#a5b9dc")
+            self.mic_status.setText(question)
+            return True
+        if pending or self._command_queue:
+            return False
+        memory.reopen(task_id)
+        self._command_queue.append({
+            "parts": [task["goal"]], "answers": [], "routes": [], "original_text": task["goal"],
+            "adaptive_resume": {"runtime": runtime, "task_id": task_id, "clarification": None},
+        })
+        self._dispatch_command()
+        return True
 
     def _show_file_center(self):
         from luxai.ui_file_center import FileCenter
@@ -2884,6 +2931,23 @@ class MainWindow(QMainWindow):
             self._cancel_adaptive_task()
             return True
         if (not self.dictation_active and not self.command_wizard.active
+                and not getattr(self, "_pending_agent_task", None)
+                and not isinstance(getattr(self, "_remote_text_replies", None), list)
+                and getattr(self, "notebook", None) is not None):
+            from luxai.personal_memory import parse_note
+            from luxai.command_registry import strip_wake_name
+            note = parse_note(strip_wake_name(text, self.cfg.get("wake_prefix", "Jarvis")))
+            if note:
+                try:
+                    self.notebook.save(*note)
+                    self.online_planner._cache.clear()
+                    answer = tr("Сохранено в «Память AI».")
+                except (ValueError, OSError):
+                    answer = tr("Не удалось сохранить запись. Проверьте длину и удалите секретные данные.")
+                self.mic_status.setText(answer)
+                self.append_message("Jarvis", answer, "#a5b9dc")
+                return True
+        if (not self.dictation_active and not self.command_wizard.active
                 and getattr(self, "_pending_agent_task", None) is None
                 and MainWindow._queue_file_request(self, text)):
             return True
@@ -3235,7 +3299,12 @@ class MainWindow(QMainWindow):
                 or self._active_text != text or not self._command_queue):
             return
         if isinstance(result, PreparedEdit):
-            approved = self.confirm_action(result.question)
+            # GUI file edits have their own before/after review, including in full-access mode.
+            if isinstance(self, QMainWindow):
+                from luxai.ui_file_center import review_edit
+                approved = review_edit(self, result)
+            else:
+                approved = self.confirm_action(result.question)
             # The dialog runs a nested event loop. A stop or new request invalidates this approval.
             if self._closed or generation != self._command_generation:
                 return
@@ -3728,11 +3797,12 @@ class MainWindow(QMainWindow):
             from luxai.default_chrome_commands import CHROME_PRESET_GROUPS
             from luxai.default_commands import WINDOWS_PRESET_GROUPS
             from luxai.default_office_commands import OFFICE_PRESET_GROUPS
+            from luxai.default_youtube_commands import YOUTUBE_PRESET_GROUPS
             from luxai.default_spotify_commands import SPOTIFY_PRESET_GROUPS
             from luxai.default_steam_commands import STEAM_PRESET_GROUPS
             from luxai.default_telegram_commands import TELEGRAM_PRESET_GROUPS
             preset_groups = (WINDOWS_PRESET_GROUPS, OFFICE_PRESET_GROUPS, CHROME_PRESET_GROUPS,
-                             TELEGRAM_PRESET_GROUPS, SPOTIFY_PRESET_GROUPS, STEAM_PRESET_GROUPS)
+                             YOUTUBE_PRESET_GROUPS, TELEGRAM_PRESET_GROUPS, SPOTIFY_PRESET_GROUPS, STEAM_PRESET_GROUPS)
             preset_id = saved.get("id")
             if saved.get("steps") and any(preset_id in group for group in preset_groups):
                 self._execute_registered(text, saved)
@@ -4445,7 +4515,7 @@ class MainWindow(QMainWindow):
     def _macro_flow_step(self, step, ctx):
         """Handle steps before the standard macro executor. True when dispatched."""
         if step["action"] in {"windows_shortcut", "office_shortcut", "chrome_shortcut", "telegram_shortcut",
-                              "spotify_control"}:
+                              "spotify_control", "youtube_control"}:
             MainWindow._run_windows_shortcut(self, step, ctx)
             return True
         if step["action"] == "office_assist":
@@ -5007,10 +5077,17 @@ class MainWindow(QMainWindow):
                         })
                     return
             memory = self._task_memory()
+            from luxai.ui_memory import progress_label
+
+            def progress(event):
+                stage = progress_label(event)
+                if stage:
+                    self.adaptive_task_progress.emit(token, stage)
+
             result = run_task(text, CloudTaskDecider(runtime), runtime, memory=memory,
                               task_id=task_id, clarification=clarification,
                               cancelled=lambda: self._closed or self._adaptive_token != token or runtime.cancel_event.is_set(),
-                              progress=lambda event: self.adaptive_task_progress.emit(token, event.get("tool", event.get("event", ""))))
+                              progress=progress)
             if feedback and result.task_id:
                 memory.record_feedback(result.task_id, feedback)
             if result.verified and runtime.executed_steps:

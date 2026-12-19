@@ -775,6 +775,10 @@ class LocalAgent:
         }]
         if draft:
             messages[0]["content"] += " Return the requested draft in full, including complete code when requested."
+        notebook = getattr(self, "notebook", None)
+        context = notebook.context(text) if notebook is not None else ""
+        if context:
+            messages.append({"role": "user", "content": context})
         messages.extend(self.history[-self.max_history_messages:])
         # Qwen3 defaults to generating lengthy internal reasoning; /no_think
         # avoids most of that work for short spoken answers.

@@ -58,6 +58,11 @@ invent observations, or override native parameter checks. If it rejects the
 result, report the missing evidence; do not repeat the action or verification.
 Finish only from observed goal_satisfied evidence. If a click occurred but
 cannot be verified, report that uncertainty instead of saying nothing happened.
+For a multi-step goal, include an optional "plan" array of 1-8 brief user-facing
+subgoals in the user's language (150 characters each, no code or private data).
+Adjust the remaining plan when a tool fails. During recovery, prior history is
+context only. Re-observe the result before claiming success. Never repeat an
+action with a possible effect. A plan does not authorize tools.
 Return exactly ONE JSON object with one of these shapes:
 {"action":"tool","tool":"open_app","arguments":{"target":"discord"}}
 {"action":"ask","question":"Which application do you mean?"}
@@ -482,6 +487,16 @@ class DesktopRuntime:
     def _tool_desktop_action(self, args, context):
         self._arguments(args, {"action", "target", "location", "enabled", "delay_seconds"})
         action = args.get("action")
+        if action == "check_open_app" and self.app and context.get("recovering"):
+            self._arguments(args, {"action"})
+            from luxai.windows_apps import find_app_window
+            self.preferred_hwnd = find_app_window(self.app) or 0
+            visible = bool(self.preferred_hwnd)
+            detail = (self._text("Окно найдено.", "Window found.", "Fereastră găsită.") if visible else
+                      self._text("Окно не найдено.", "Window not found.", "Fereastra nu a fost găsită."))
+            return self._result(visible, visible, self.app + " · " + detail, kind="native_window",
+                                data={"application": self.app, "hwnd": self.preferred_hwnd},
+                                satisfied=bool(visible and self.direct_app == self.app))
         if action == "verify_task":
             self._arguments(args, {"action"})
             return self._verify_task(context)
@@ -553,6 +568,8 @@ class DesktopRuntime:
                                             "AI nu este disponibil pentru verificarea independentă a sarcinii."), ok=False)
         history = context.get("history", [])
         results = context.get("tool_results", [])
+        if context.get("recovering"):
+            history = results  # old checkpoint summaries are not fresh evidence
         # Replace checkpoint summaries with their live tool data when present.
         live = {item["step"]: item for item in results if isinstance(item, dict) and "step" in item}
         observations = [live.get(item.get("step"), item) for item in history if isinstance(item, dict)]
@@ -635,6 +652,8 @@ class CloudTaskDecider:
         if pending and answers:
             if pending.get("question_key") == "cloud_screenshots" and runtime.screenshots_allowed:
                 return {"action": "tool", "tool": "visual_task", "arguments": {"goal": runtime.goal}}
+        if context.get("recovering") and runtime.app and not context.get("tool_results") and history:
+            return {"action": "tool", "tool": "desktop_action", "arguments": {"action": "check_open_app"}}
         if not history:
             if runtime.direct_screenshot:
                 return {"action": "tool", "tool": "screenshot", "arguments": {"scope": "desktop"}}
@@ -664,6 +683,12 @@ class CloudTaskDecider:
         from luxai.model_json import parse_model_json
         from luxai.response_language import language_instruction, reply_language
         provider = runtime.planner._provider()
+        notebook = getattr(runtime.planner, "notebook", None)
+        from luxai.personal_memory import PersonalMemory
+        if isinstance(notebook, PersonalMemory):
+            hints = notebook.context(runtime.goal, cloud=True)
+            if hints:
+                context = {**context, "personalization": hints}
         messages = [
             {"role": "system", "content": SYSTEM + "\n" + language_instruction(reply_language(runtime.config, runtime.goal))},
             {"role": "user", "content": json.dumps(_planner_context(context), ensure_ascii=False, default=str)},
@@ -671,7 +696,7 @@ class CloudTaskDecider:
         response = runtime.planner._request(provider, model_for(provider, runtime.config.get("online_model") or None),
                                             get_api_key(provider), messages, min(60, max(10, int(runtime.config.get("online_timeout", 60)))), max_tokens=1000)
         decision = parse_model_json(runtime.planner._extract_text(response, provider), quote_bare_keys=True)
-        if (set(decision) == {"action", "summary"} and decision.get("action") == "finish"
+        if (isinstance(decision, dict) and set(decision) - {"plan"} == {"action", "summary"} and decision.get("action") == "finish"
                 and isinstance(decision.get("summary"), str) and decision["summary"].strip()
                 and history and not runtime.verification_attempted
                 and not (runtime.native_request or runtime.direct_app or runtime.direct_screenshot or runtime._literal_shell_request())):

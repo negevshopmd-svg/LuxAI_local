@@ -23,6 +23,7 @@ from luxai.action_catalog import CATALOG, CATEGORIES, HOTKEYS, SINGLE_KEYS, vali
 from luxai.command_registry import APP_TARGETS
 from luxai.default_chrome_commands import CHROME_SHORTCUT_LABELS
 from luxai.default_steam_commands import STEAM_PAGE_LABELS
+from luxai.default_youtube_commands import YOUTUBE_LABELS
 from luxai.default_spotify_commands import SPOTIFY_LABELS
 from luxai.default_telegram_commands import TELEGRAM_SHORTCUT_LABELS
 from luxai.default_windows_commands import WINDOWS_SHORTCUT_LABELS
@@ -236,7 +237,7 @@ class ActionOptionsDialog(ScrimDialog):
             (("launch_game",), self._game_list),
             (("press_key", "hotkey"), self._key_list),
             (("windows_shortcut",), self._windows_shortcut_list),
-            (("chrome_shortcut", "telegram_shortcut", "spotify_control", "steam_page"), self._app_shortcut_list),
+            (("chrome_shortcut", "telegram_shortcut", "spotify_control", "youtube_control", "steam_page"), self._app_shortcut_list),
             (("office_shortcut", "office_assist"), self._office_action_list),
             (("app_volume",), self._app_volume),
             (("create_file", "create_folder", "list_files", "open_user_file"), self._file_fields),
@@ -289,6 +290,8 @@ class ActionOptionsDialog(ScrimDialog):
     def _app_shortcut_list(self, action):
         if action == "steam_page":
             labels, caption = STEAM_PAGE_LABELS, "Раздел Steam"
+        elif action == "youtube_control":
+            labels, caption = YOUTUBE_LABELS, "Команда YouTube"
         elif action == "spotify_control":
             labels, caption = SPOTIFY_LABELS, "Команда Spotify"
         elif action == "chrome_shortcut":

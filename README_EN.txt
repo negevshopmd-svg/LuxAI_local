@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6t — UPDATE 2026-12-19
+LUXAI LOCAL (JARVIS) 0.4.6u — UPDATE 2026-12-19
+
+0.4.6u — 39 YouTube commands, AI memory and edit history. Click the player and say “YouTube captions” or “YouTube speed up”. In chat, open AI memory or say “Remember preference: keep replies brief”. Notes are local by default. Open Agent tasks to check progress or resume an interrupted task. Review changes before saving. Under Files and backups you can undo a new edit if the file is still unchanged.
 
 0.4.6t — Consistent menus, file recovery and live caption warnings. In chat, use Files and backups to select a text file from another folder, forget the selection or restore a backup under a new name. Jarvis remembers unchanged files after restart. Request targeted edits on large HTML pages and in PowerPoint tables. For Excel, name the sheet and cells, for example B1100:B1110. Live captions buffer short spikes and report skipped audio. Short phrase detection, interface translations and command speed have also improved.
 

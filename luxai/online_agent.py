@@ -613,7 +613,9 @@ class OnlinePlanner:
             return None
         self.last_error = ""
         key = text.strip().casefold()
-        cache_key = (provider, key, reply_language(self.config, text))
+        notebook = getattr(self, "notebook", None)
+        context = notebook.context(text, cloud=True) if notebook is not None else ""
+        cache_key = (provider, key, reply_language(self.config, text), context)
         if cache_key in self._cache:
             self._cache.move_to_end(cache_key)
             return dict(self._cache[cache_key])
@@ -626,6 +628,8 @@ class OnlinePlanner:
         timeout = request_timeout(self.config)
         language = reply_language(self.config, text)
         messages = [{"role": "system", "content": _SYSTEM + "\n" + language_instruction(language)}]
+        if context:
+            messages.append({"role": "user", "content": context})
         for m in list(history)[-4:]:
             if isinstance(m, dict) and m.get("role") in ("user", "assistant"):
                 messages.append({

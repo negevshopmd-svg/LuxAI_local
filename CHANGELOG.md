@@ -1,3 +1,10 @@
+## 0.4.6u — YouTube controls, personal memory, task recovery and edit history (2026-12-19)
+
+- Add 39 configurable YouTube actions in four folders with Russian, Romanian and English voice triggers. Use fixed site sections and guarded player shortcuts in the active desktop browser. Play/pause, sound, full screen and captions are toggles.
+- Manage local project notes and preferences from chat. Use relevant notes for local replies. Cloud personalization requires explicit opt-in. Review and delete past tasks and associated procedure hints.
+- Show task plans and verified steps. Retry a failed planning request once. Resume interrupted tasks on request with fresh observations and action replay protection. Keep desktop input payloads out of procedure hints.
+- Compare original and proposed file text before saving. Pair new backups with version checks so edits can be undone without overwriting intervening changes. Undo preserves its own backup. Legacy backups remain restorable to a separate file.
+
 ## 0.4.6t — Consistent menus, file recovery and runtime fixes (2026-12-19)
 
 - Use the command menu styling in settings, extensions, editors, suggestions and popup menus. Mark the current choice, show app icons in island slots and avoid accidental changes while scrolling.

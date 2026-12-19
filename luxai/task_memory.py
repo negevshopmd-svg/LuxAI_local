@@ -23,7 +23,7 @@ import uuid
 
 MEMORY_FILE = Path(__file__).resolve().parents[1] / ".luxai_data" / "agent_memory.json"
 STATES = frozenset({"planned", "waiting", "running", "succeeded", "failed", "cancelled", "unverified"})
-TOOLS = frozenset({"open_app", "screenshot", "visual_task", "research", "shell", "desktop_action"})
+TOOLS = frozenset({"open_app", "screenshot", "visual_task", "research", "shell", "desktop_action", "desktop_input"})
 TERMINAL = frozenset({"succeeded", "failed", "cancelled"})
 MAX_FILE_BYTES = 4 * 1024 * 1024
 MAX_TEXT = 800
@@ -57,6 +57,7 @@ _TOOL_ARGUMENTS = {
     "research": frozenset({"query", "topic", "language", "limit", "max_results"}),
     # Never retain command lines, environment values, stdout or stderr.
     "shell": frozenset({"purpose", "executable_class"}),
+    "desktop_input": frozenset(),  # Never persist input contents as a reusable instruction.
     "desktop_action": frozenset({"action", "target", "location", "count", "button", "key", "duration", "x", "y", "enabled", "delay_seconds"}),
 }
 _FORBIDDEN_ACTIONS = frozenset({"run_cmd", "run_powershell", "shell", "exec", "execute", "eval"})
@@ -260,7 +261,7 @@ class TaskMemory:
                 key: raw["checkpoint"].get(key, default) for key, default in {
                     "steps": [], "user_answers": [], "pending_question": "", "status": "running",
                     "actions": [], "attempts": 0, "elapsed_seconds": 0,
-                    "pending_tool": None,
+                    "pending_tool": None, "plan": [], "recovery": False,
                 }.items()
             })
         return task
@@ -358,6 +359,35 @@ class TaskMemory:
         matches = [item for item in tasks if status is None or item["state"] == status]
         return deepcopy(sorted(matches, key=lambda item: item["updated_at"], reverse=True)[:limit])
 
+    def forget(self, task_id=None):
+        """Delete a task together with its hints, or clear all history including orphaned hints."""
+        with self._lock:
+            data = self._read()
+            if task_id is not None:
+                self._find(data, task_id)
+            data["tasks"] = [t for t in data["tasks"] if task_id is not None and t["id"] != task_id]
+            data["procedures"] = [p for p in data["procedures"]
+                                  if task_id is not None and p["source_task_id"] != task_id]
+            self._write(data)
+
+    def reopen(self, task_id):
+        """Only an explicit local request may reopen a failed or interrupted task."""
+        with self._lock:
+            data = self._read()
+            task = self._find(data, task_id)
+            checkpoint = task.get("checkpoint")
+            if (task["state"] not in {"failed", "running", "unverified"} or not checkpoint
+                    or checkpoint.get("status") in {"succeeded", "cancelled", "waiting"}
+                    or checkpoint["pending_question"] or not task["goal"]
+                    or len(checkpoint["actions"]) > MAX_STEPS - 12
+                    or any(marker in task["goal"] for marker in (REDACTED, "[media omitted]"))):
+                raise ValueError("Cannot resume this task")
+            # Keep previous steps and action fingerprints. No stale approval or observation is reusable.
+            checkpoint.update(status="running", attempts=0, elapsed_seconds=0, user_answers=[], pending_tool=None, recovery=True)
+            task.update(state="running", verified=False, updated_at=_now())
+            self._write(data)
+            return deepcopy(task)
+
     def latest_waiting_task(self):
         tasks = self.list_tasks(status="waiting", limit=1)
         return tasks[0] if tasks else None
@@ -403,7 +433,7 @@ class TaskMemory:
 
     @staticmethod
     def _clean_checkpoint(task_id, *, steps, user_answers, pending_question="", status="running",
-                          actions=None, attempts=0, elapsed_seconds=0.0, pending_tool=None):
+                          actions=None, attempts=0, elapsed_seconds=0.0, pending_tool=None, plan=None, recovery=False):
         if status not in STATES or not isinstance(steps, list) or not isinstance(user_answers, list):
             raise ValueError("Invalid task checkpoint")
         clean_steps = []
@@ -441,17 +471,18 @@ class TaskMemory:
         question = _text(pending_question, MAX_GOAL)
         if question and pending and pending["tool"] == "shell":
             question = SHELL_RECONFIRM_QUESTION
-        return {"steps": clean_steps, "user_answers": clean_answers, "scope_task_id": task_id,
+        goals = [_text(item, 150) for item in plan[:8] if isinstance(item, str) and item.strip()] if isinstance(plan, list) else []
+        return {"plan": goals, "recovery": recovery is True, "steps": clean_steps, "user_answers": clean_answers, "scope_task_id": task_id,
                 "pending_question": question, "status": status,
                 "actions": fingerprints[-MAX_STEPS:], "attempts": max(0, min(1000, int(attempts))),
                 "elapsed_seconds": min(3600.0, elapsed), "pending_tool": pending}
 
     def save_checkpoint(self, task_id, *, steps, user_answers, pending_question="", status="running",
-                        actions=None, attempts=0, elapsed_seconds=0.0, pending_tool=None):
+                        actions=None, attempts=0, elapsed_seconds=0.0, pending_tool=None, plan=None, recovery=False):
         checkpoint = self._clean_checkpoint(task_id, steps=steps, user_answers=user_answers,
                                            pending_question=pending_question, status=status,
                                            actions=actions, attempts=attempts, elapsed_seconds=elapsed_seconds,
-                                           pending_tool=pending_tool)
+                                           pending_tool=pending_tool, plan=plan, recovery=recovery)
         with self._lock:
             data = self._read()
             task = self._find(data, task_id)

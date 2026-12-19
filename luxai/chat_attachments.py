@@ -506,7 +506,7 @@ def propose_text_edit(attachments, attachment_id: str, new_text: str, *, local_p
         notes = ("PDF editing is a plain-text export only; the original PDF is unchanged.",)
     if len(content) > MAX_FILE_BYTES:
         raise AttachmentError("The edited file would exceed 10 MB.")
-    # The local command dialog uses a filename and backup confirmation, not a line diff.
+    # The local command dialog builds its own bounded preview for large pages.
     # Avoid a quadratic comparison on long, similar generated documents.
     diff = "" if local_page else "\n".join(difflib.unified_diff(
         attachment.text.splitlines(), normalized.splitlines(), fromfile=attachment.name,
@@ -569,6 +569,9 @@ def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
             output.write(attachment.content)
             output.flush()
             os.fsync(output.fileno())
+        if backup_directory == BACKUP_ROOT:
+            from luxai.file_history import record
+            record(backup, proposal)
         descriptor, name = tempfile.mkstemp(prefix=".luxai-edit-", dir=attachment.path.parent)
         temporary = Path(name)
         try:

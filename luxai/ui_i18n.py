@@ -446,6 +446,54 @@ cloud: файлы|||cloud: files|||cloud: fișiere
 сложные голосовые команды|||complex voice commands|||comenzi vocale complexe
 сохранённая команда|||saved command|||comandă salvată
 файлы|||files|||fișiere
+Сохранено в «Память AI».|||Saved in AI memory.|||Am salvat în „Memorie AI”.
+Не удалось сохранить запись. Проверьте длину и удалите секретные данные.|||Could not save. Check length and remove sensitive information.|||Nu am putut salva. Verifică lungimea și elimină informațiile sensibile.
+Память AI|||AI memory|||Memorie AI
+Команда YouTube|||YouTube command|||Comandă YouTube
+Управляет проигрывателем YouTube и открывает разделы сайта|||Control the YouTube player and open sections|||Controlează playerul YouTube și deschide secțiunile site-ului
+Неизвестная команда YouTube.|||Unknown YouTube command.|||Comandă YouTube necunoscută.
+Команда передана проигрывателю YouTube.|||Shortcut sent to the YouTube player.|||Am trimis comanda către playerul YouTube.
+Не удалось открыть YouTube.|||Could not open YouTube.|||Nu am putut deschide YouTube.
+Запрошено открытие раздела YouTube.|||Asked the browser to open YouTube.|||Am cerut browserului să deschidă YouTube.
+Выберите вкладку YouTube и нажмите на проигрыватель.|||Select the YouTube tab and click the player.|||Selectează fila YouTube și apasă pe player.
+Перемотка и главы|||Seeking and chapters|||Derulare și capitole
+Экран и субтитры|||Display and captions|||Ecran și subtitrări
+Разделы YouTube|||YouTube sections|||Secțiuni YouTube
+Открыть YouTube|||Open YouTube|||Deschide YouTube
+Пауза / продолжить|||Pause / resume|||Pauză / continuă
+Следующее видео|||Next video|||Videoclipul următor
+Предыдущее видео|||Previous video|||Videoclipul anterior
+Включить или выключить звук|||Mute / unmute|||Oprește sau pornește sunetul
+Ускорить видео|||Speed up|||Accelerează
+Замедлить видео|||Slow down|||Încetinește
+С начала|||From the start|||De la început
+Вперёд на 10 секунд|||Forward 10 seconds|||Înainte 10 secunde
+Назад на 10 секунд|||Back 10 seconds|||Înapoi 10 secunde
+Следующая глава|||Next chapter|||Capitolul următor
+Предыдущая глава|||Previous chapter|||Capitolul anterior
+Следующий кадр|||Next frame|||Cadrul următor
+Предыдущий кадр|||Previous frame|||Cadrul anterior
+Перейти к 10 %|||Jump to 10%|||Sari la 10%
+Перейти к 20 %|||Jump to 20%|||Sari la 20%
+Перейти к 30 %|||Jump to 30%|||Sari la 30%
+Перейти к 40 %|||Jump to 40%|||Sari la 40%
+Перейти к 50 %|||Jump to 50%|||Sari la 50%
+Перейти к 60 %|||Jump to 60%|||Sari la 60%
+Перейти к 70 %|||Jump to 70%|||Sari la 70%
+Перейти к 80 %|||Jump to 80%|||Sari la 80%
+Перейти к 90 %|||Jump to 90%|||Sari la 90%
+Полный экран|||Full screen|||Ecran complet
+Мини-плеер|||Miniplayer|||Miniplayer
+Субтитры|||Subtitles|||Subtitrări
+Сочетания клавиш|||Keyboard shortcuts|||Scurtături
+Подписки|||Subscriptions|||Abonamente
+История просмотров|||Watch history|||Istoricul vizionărilor
+Смотреть позже|||Watch later|||Vezi mai târziu
+Понравившиеся|||Liked videos|||Videoclipuri apreciate
+Библиотека|||Library|||Bibliotecă
+Короткие видео|||Shorts|||Clipuri scurte
+Прямые эфиры|||Live streams|||Transmisiuni live
+Настройки YouTube|||YouTube settings|||Setări YouTube
 Файлы и копии|||Files and backups|||Fișiere și copii
 Добавить папку|||Add a folder|||Adaugă un dosar
 Настройки|||Settings|||Setări

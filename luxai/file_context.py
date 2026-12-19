@@ -69,7 +69,7 @@ def backup_name(path):
     if not match or path.parent != attachments.BACKUP_ROOT:
         raise ValueError("Invalid backup")
     name = match[1]
-    if (Path(name).suffix.lower() not in files.ALLOWED_EXTENSIONS | {".docx", ".pptx", ".xlsx"}
+    if (Path(name).suffix.lower() not in attachments.TEXT_SUFFIXES | {".docx", ".pptx", ".xlsx"}
             or attachments._is_secret_name(name) or Path(name).name != name):
         raise ValueError("Unsupported backup")
     attachments._check_path(path)

@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6t — ACTUALIZARE 2026-12-19
+LUXAI LOCAL 0.4.6u — ACTUALIZARE 2026-12-19
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6u — 39 de comenzi YouTube, memorie AI și istoricul editărilor. Selectează playerul și spune „YouTube subtitrări” sau „YouTube mai repede”. În chat, deschide „Memorie AI” sau spune „Ține minte preferința: răspunde pe scurt”. Notițele sunt locale implicit. În „Sarcinile agentului” verifici pașii și poți relua o sarcină întreruptă. Înainte de salvare poți compara textele. Din „Fișiere și copii” poți anula o editare nouă dacă fișierul nu s-a schimbat între timp.
 
 0.4.6t — Meniuri uniforme, fișiere recuperabile și subtitrări cu avertizare. În chat, deschide „Fișiere și copii” pentru a alege un fișier text din alt dosar, a uita ultima selecție sau a restaura o copie sub un nume nou. Jarvis reține fișierul neschimbat după repornire. Poate propune editări punctuale în pagini HTML mari și în tabele PowerPoint. În Excel indică foaia și celulele, de exemplu B1100:B1110. Subtitrările preiau mai mult audio în perioadele aglomerate și anunță pierderile. Am îmbunătățit recunoașterea limbii mesajelor scurte, traducerea interfeței și viteza comenzilor.
 
