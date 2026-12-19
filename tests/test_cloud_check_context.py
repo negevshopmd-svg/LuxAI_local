@@ -26,6 +26,7 @@ class CloudCheckContextTests(unittest.TestCase):
         for patcher in (
             mock.patch.object(main, "CONFIG", filename),
             mock.patch.object(main, "get_api_key", return_value="fake-stored-key"),
+            mock.patch("luxai.window_checks.get_api_key", return_value="fake-stored-key"),
             mock.patch("sounddevice.query_devices", return_value=[]),
         ):
             patcher.start()
@@ -93,7 +94,7 @@ class CloudCheckContextTests(unittest.TestCase):
         window, _ = self.window()
         window.online_planner._blocked_until = float("inf")
         window.online_planner._cache["previous-account"] = {"action": "reply", "reply": "old"}
-        with mock.patch("main.get_api_key", return_value="fake-environment-key"):
+        with mock.patch("luxai.window_checks.get_api_key", return_value="fake-environment-key"):
             window.save_settings()
         self.assertEqual(window.online_planner._blocked_until, 0)
         self.assertFalse(window.online_planner._cache)
@@ -176,7 +177,7 @@ class CloudCheckContextTests(unittest.TestCase):
         results = []
         window.cloud_check_result.disconnect()
         window.cloud_check_result.connect(lambda *args: results.append(args))
-        with mock.patch("main.check_api_key_detailed", return_value=(True, "OK", "gemini-2.5-flash")):
+        with mock.patch("luxai.window_checks.check_api_key_detailed", return_value=(True, "OK", "gemini-2.5-flash")):
             window._cloud_check_worker("gemini", "test-signature", dict(window.cfg), "fake-key")
         self.assertEqual(results, [("gemini", "test-signature", True, "OK", "gemini-2.5-flash")])
 

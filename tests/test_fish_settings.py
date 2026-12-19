@@ -249,7 +249,7 @@ class FishSettingsIntegrationTests(unittest.TestCase):
         other_voice = "b" * 32
         panel.fish_voice_id.setText("https://fish.audio/m/" + other_voice)
         with (
-            mock.patch.object(main, "get_api_key", side_effect=lambda name="openai": "fish-env-key" if name == "fish" else ""),
+            mock.patch("luxai.window_checks.get_api_key", side_effect=lambda name="openai": "fish-env-key" if name == "fish" else ""),
             mock.patch.object(self.window, "_queue_speech") as queue_speech,
         ):
             self.window.preview_voice()
@@ -262,7 +262,7 @@ class FishSettingsIntegrationTests(unittest.TestCase):
         import main
         panel = self.window.settings_panel
         with (
-            mock.patch.object(main, "get_api_key", return_value=""),
+            mock.patch("luxai.window_checks.get_api_key", return_value=""),
             mock.patch.object(self.window, "_queue_speech") as queue_speech,
         ):
             self.window.preview_voice()

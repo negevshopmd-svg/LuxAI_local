@@ -84,7 +84,7 @@ class Release093dIntegrationTests(unittest.TestCase):
 
         window = self.window
         with (mock.patch.dict(window.cfg, online_agent_enabled=True),
-              mock.patch("main.get_api_key", return_value="fake-key"),
+              mock.patch("luxai.window_checks.get_api_key", return_value="fake-key"),
               mock.patch.object(window, "_start_cloud_check") as cloud,
               mock.patch.object(window, "_start_local_ai_check") as local):
             window._update_cloud_indicator()
@@ -107,7 +107,7 @@ class Release093dIntegrationTests(unittest.TestCase):
         with mock.patch.dict(window.cfg, voice_engine="piper", voice_volume=80,
                              voice_id=VOICE_PRESETS["ro"]["id"], tts_enabled=False):
             for played, state in ((True, "success"), (False, "failed")):
-                with mock.patch.object(main, "speak", return_value=played) as speak:
+                with mock.patch("luxai.window_audio.speak", return_value=played) as speak:
                     window.voice_check_button.click()
                     self.assertFalse(window.voice_check_button.isEnabled())
                     deadline = time.monotonic() + 3

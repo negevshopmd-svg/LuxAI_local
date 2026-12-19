@@ -21,8 +21,8 @@ class SpeechStartupTests(unittest.TestCase):
         worker = self.worker()
         calls = []
         with (
-            mock.patch.object(main, "warm_up_voice", side_effect=lambda cfg: calls.append(("prepare", cfg))),
-            mock.patch.object(main, "speak", side_effect=lambda *a, **k: calls.append(("reply", a[0])) or True),
+            mock.patch("luxai.window_audio.warm_up_voice", side_effect=lambda cfg: calls.append(("prepare", cfg))),
+            mock.patch("luxai.window_audio.speak", side_effect=lambda *a, **k: calls.append(("reply", a[0])) or True),
         ):
             main.MainWindow._speech_loop(worker)
         self.assertEqual(calls, [("prepare", worker.cfg), ("reply", "First reply")])
@@ -33,7 +33,7 @@ class SpeechStartupTests(unittest.TestCase):
         worker = self.worker(False)
         worker._speech_queue = queue.Queue()
         worker._speech_queue.put(None)
-        with mock.patch.object(main, "warm_up_voice") as prepare, mock.patch.object(main, "speak") as speak:
+        with mock.patch("luxai.window_audio.warm_up_voice") as prepare, mock.patch("luxai.window_audio.speak") as speak:
             main.MainWindow._speech_loop(worker)
         prepare.assert_not_called()
         speak.assert_not_called()
@@ -43,7 +43,7 @@ class SpeechStartupTests(unittest.TestCase):
         worker = self.worker()
         def prepare(_):
             worker._speech_generation += 1
-        with mock.patch.object(main, "warm_up_voice", side_effect=prepare), mock.patch.object(main, "speak") as speak:
+        with mock.patch("luxai.window_audio.warm_up_voice", side_effect=prepare), mock.patch("luxai.window_audio.speak") as speak:
             main.MainWindow._speech_loop(worker)
         speak.assert_not_called()
         worker.tts_played.emit.assert_not_called()
@@ -52,8 +52,8 @@ class SpeechStartupTests(unittest.TestCase):
         import main
         worker = self.worker()
         with (
-            mock.patch.object(main, "warm_up_voice", side_effect=RuntimeError("Unavailable voice")),
-            mock.patch.object(main, "speak", return_value=True) as speak,
+            mock.patch("luxai.window_audio.warm_up_voice", side_effect=RuntimeError("Unavailable voice")),
+            mock.patch("luxai.window_audio.speak", return_value=True) as speak,
         ):
             main.MainWindow._speech_loop(worker)
         speak.assert_called_once_with("First reply", enabled=True, language="ru")

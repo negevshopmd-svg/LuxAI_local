@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6v — ACTUALIZARE 2026-12-19
+LUXAI LOCAL 0.4.6w — ACTUALIZARE 2026-12-19
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6w — Codul ferestrei principale și al extensiilor este organizat pe funcții. Chatul, vocea, comenzile și subtitrările au module separate, ca să fie mai ușor de întreținut. Interfața și setările rămân aceleași.
 
 0.4.6v — Memoria și copiile de siguranță se deschid în fereastra Jarvis AI. Săgeata de sus și tasta Esc te întorc la conversație cu mesajul netrimis păstrat. Dacă verifici o copie sau confirmi o ștergere, prima apăsare te întoarce la listă fără să schimbe nimic.
 

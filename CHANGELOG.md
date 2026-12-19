@@ -1,3 +1,9 @@
+## 0.4.6w — Window and extension architecture (2026-12-19)
+
+- Separate chat, navigation, audio, service checks, command routing, agent execution and desktop workflows into focused modules. Keep MainWindow as the Qt owner and entry point.
+- Give each extension feature its own setup and handlers. Keep one ExtensionsRuntime for shared signals, hotkeys, configuration and shutdown. Allow helper imports without Qt.
+- Document the feature map and test module boundaries, public imports, timer ownership and lifecycle. Retarget existing checks and mock external actions at their new call sites.
+
 ## 0.4.6v — AI tools in the main window (2026-12-19)
 
 - Open Memory and Files and backups inside Jarvis AI with a localized header. The back arrow and Esc return to the same conversation and draft.

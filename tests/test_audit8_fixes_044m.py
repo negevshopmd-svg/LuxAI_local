@@ -276,7 +276,8 @@ class SmallTests(unittest.TestCase):
         from PySide6.QtWidgets import QWidget
         for widget in (CaptionBar, PluginCard, ConnectionCard):
             self.assertIs(widget.render, QWidget.render, widget.__name__)
-        self.assertNotIn("\nimport shutil\n", (ROOT / "luxai" / "extensions_runtime.py").read_text(encoding="utf-8"))
+        for module in ("extensions_runtime", "runtime_helpers"):
+            self.assertNotIn("\nimport shutil\n", (ROOT / "luxai" / f"{module}.py").read_text(encoding="utf-8"))
 
     def test_22_admin_start_uses_the_decoding_check(self):
         bat = (ROOT / "run_windows.bat").read_text(encoding="ascii")

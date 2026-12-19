@@ -351,7 +351,7 @@ class CloseTests(unittest.TestCase):
             threads.append(thread)
             return thread
 
-        with mock.patch("luxai.extensions_runtime.threading.Thread", side_effect=spy):
+        with mock.patch("luxai.runtime_clipboard.threading.Thread", side_effect=spy):
             started = time.monotonic()
             runtime._finish_clip_saves_at_exit(None)
             self.assertLess(time.monotonic() - started, 0.5)

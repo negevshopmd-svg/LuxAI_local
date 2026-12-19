@@ -220,7 +220,7 @@ class MainWindowRemoteTests(unittest.TestCase):
         entry = {"id": "u2", "title": "Выключить звук", "category": "dota", "action": "hotkey", "target": "",
                  "location": "desktop", "phrases": ["выключи звук"], "steps": [{"action": "volume_mute"}],
                  "enabled": True}
-        with mock.patch.object(main, "checked_command", side_effect=lambda raw, builtin=False: dict(raw)):
+        with mock.patch("luxai.window_commands.checked_command", side_effect=lambda raw, builtin=False: dict(raw)):
             accepted = main.MainWindow.run_command_entry(fake, entry, origin={"telegram_chat": 1, "confirmed": True})
         self.assertTrue(accepted)
         fake.show_page.assert_not_called()
@@ -231,7 +231,7 @@ class MainWindowRemoteTests(unittest.TestCase):
         fake.cfg = {"tts_enabled": True}
         fake.extensions_runtime = mock.Mock()
         fake.extensions_runtime.remote_command_finished.side_effect = lambda *a, **k: calls.append((a, k))
-        with mock.patch.object(main, "QTimer"):
+        with mock.patch("luxai.window_requests.QTimer"):
             main.MainWindow._finish_command_group(fake)
         self.assertEqual(calls[0][0][1], "Готово.")
         self.assertTrue(calls[0][1]["ok"])

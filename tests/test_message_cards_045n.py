@@ -122,7 +122,9 @@ class MessageCardTests(unittest.TestCase):
         self.assertEqual(InputDialog.getMultiLineText(host, "Действия с ИИ", "Опишите:"), ("открой телеграм", False))
 
     def test_every_module_that_asks_uses_the_cards(self):
-        for name in ("main", "luxai.extensions_runtime", "luxai.settings_panel", "luxai.settings_updates",
+        for name in ("main", "luxai.window_audio", "luxai.window_desktop",
+                     "luxai.runtime_files", "luxai.runtime_dictation", "luxai.runtime_film", "luxai.runtime_streamer",
+                     "luxai.settings_panel", "luxai.settings_updates",
                      "luxai.ui_action_picker", "luxai.ui_attachments", "luxai.ui_commands", "luxai.ui_command_editor",
                      "luxai.ui_extensions", "luxai.ui_extension_settings"):
             with self.subTest(module=name):

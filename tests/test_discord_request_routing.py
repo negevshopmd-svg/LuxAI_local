@@ -31,7 +31,7 @@ class DiscordRequestRoutingTests(unittest.TestCase):
     def setUp(self):
         self.callbacks = []
         timer = SimpleNamespace(singleShot=lambda delay, callback: self.callbacks.append(callback))
-        patcher = mock.patch.object(self.main, "QTimer", timer)
+        patcher = mock.patch("luxai.window_requests.QTimer", timer)
         patcher.start()
         self.addCleanup(patcher.stop)
 

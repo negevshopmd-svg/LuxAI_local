@@ -356,7 +356,7 @@ class RuntimeTests(unittest.TestCase):
             threads.append(thread)
             return thread
 
-        with mock.patch("luxai.extensions_runtime.threading.Thread", side_effect=spy):
+        with mock.patch("luxai.runtime_clipboard.threading.Thread", side_effect=spy):
             runtime._finish_clip_saves_at_exit(lambda: written.append(1))
         started = time.monotonic()
         threads[0].join(5)

@@ -260,12 +260,12 @@ class SpeechQueueTests(unittest.TestCase):
                                  cfg={"tts_enabled": False}, tts_played=mock.Mock())
         worker._queue_speech_piece = lambda text, language: main.MainWindow._queue_speech_piece(worker, text, language)
         text = " ".join(f"Sentence number {i} is here and it is long enough to matter." for i in range(150))
-        with mock.patch.object(main, "voice_output_playing", threading.Event()):
+        with mock.patch("luxai.window_audio.voice_output_playing", threading.Event()):
             main.MainWindow._queue_speech(worker, text, "en")
         self.assertEqual(worker._speech_queue.qsize(), 1)
         worker._speech_queue.put(None)
         spoken = []
-        with mock.patch.object(main, "speak", side_effect=lambda piece, **k: spoken.append(piece) or True), \
+        with mock.patch("luxai.window_audio.speak", side_effect=lambda piece, **k: spoken.append(piece) or True), \
                 mock.patch("luxai.voices.prefetch") as prefetch:
             main.MainWindow._speech_loop(worker)
         self.assertGreater(len(spoken), 8)
@@ -360,9 +360,9 @@ class PasteTargetTests(unittest.TestCase):
         self.addCleanup(runtime.deleteLater)
         notices = []
         runtime.notice.connect(notices.append)
-        with mock.patch.object(rt, "_set_foreground", return_value=True), \
-                mock.patch.object(rt, "_foreground_window", return_value=999), \
-                mock.patch.object(rt, "_send_paste") as paste:
+        with mock.patch("luxai.runtime_clipboard._set_foreground", return_value=True), \
+                mock.patch("luxai.runtime_clipboard._foreground_window", return_value=999), \
+                mock.patch("luxai.runtime_clipboard._send_paste") as paste:
             runtime._paste_into(123)
             end = time.time() + 2
             while time.time() < end and not notices:
@@ -379,8 +379,8 @@ class PasteTargetTests(unittest.TestCase):
         host.cfg = {"language": "en"}
         runtime = rt.ExtensionsRuntime(host)
         self.addCleanup(runtime.deleteLater)
-        with mock.patch.object(rt, "_set_foreground", return_value=False), \
-                mock.patch.object(rt, "_send_paste") as paste:
+        with mock.patch("luxai.runtime_clipboard._set_foreground", return_value=False), \
+                mock.patch("luxai.runtime_clipboard._send_paste") as paste:
             runtime._paste_into(123)
             end = time.time() + 0.6
             while time.time() < end:

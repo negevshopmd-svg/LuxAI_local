@@ -122,7 +122,7 @@ class PasteAndClipboardTests(unittest.TestCase):
         runtime = self.runtime()
         notices = []
         runtime.notice.connect(notices.append)
-        with mock.patch.object(rt, "_set_foreground", return_value=True),                 mock.patch.object(rt, "_foreground_window", return_value=42),                 mock.patch("luxai.selection.clipboard_sequence", return_value=6),                 mock.patch.object(rt, "_send_paste") as paste:
+        with mock.patch("luxai.runtime_clipboard._set_foreground", return_value=True),                 mock.patch("luxai.runtime_clipboard._foreground_window", return_value=42),                 mock.patch("luxai.selection.clipboard_sequence", return_value=6),                 mock.patch("luxai.runtime_clipboard._send_paste") as paste:
             runtime._paste_into(42, sequence=5)  # Jarvis wrote sequence 5; something else made it 6
             end = time.time() + 2
             while time.time() < end and not notices:

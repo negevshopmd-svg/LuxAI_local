@@ -66,7 +66,7 @@ class LongPauseTests(unittest.TestCase):
         engine.on_missed.assert_called_once()
 
     def test_main_reports_them_in_the_chat(self):
-        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        source = (ROOT / "luxai" / "window_commands.py").read_text(encoding="utf-8")
         self.assertIn("on_missed=self._report_missed_schedules", source)
 
 
@@ -109,7 +109,7 @@ class CleanupBindingTests(unittest.TestCase):
     """#3: age and identity come from one lstat, and the move itself is bound to that identity."""
 
     def setUp(self):
-        from luxai import extensions_runtime as runtime
+        from luxai import runtime_helpers as runtime
         self.runtime = runtime
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder, True)
@@ -130,7 +130,7 @@ class CleanupBindingTests(unittest.TestCase):
             calls.append(Path(path).name)
             return real(path, *args, **kwargs)
 
-        with mock.patch("luxai.extensions_runtime.os.lstat", side_effect=counting), \
+        with mock.patch("luxai.runtime_helpers.os.lstat", side_effect=counting), \
                 mock.patch.object(Path, "stat", side_effect=AssertionError("a second read")):
             steps = self.runtime.plan_cleanup(self.folder, min_age_days=1, installer_trash_days=30)
         self.assertEqual(calls.count("setup.exe"), 1)

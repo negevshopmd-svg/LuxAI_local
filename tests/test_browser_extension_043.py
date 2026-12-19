@@ -61,7 +61,7 @@ class OfferTests(unittest.TestCase):
                     box.clickedButton = lambda b=button: b
             return 0
         with mock.patch.object(ube, "find_browser", return_value=("chrome", "chrome.exe")), \
-                mock.patch("luxai.extensions_runtime.QMessageBox.exec", exec_), \
+                mock.patch("luxai.runtime_film.QMessageBox.exec", exec_), \
                 mock.patch.object(runtime, "open_browser_extension") as install:
             runtime._offer_browser_extension()
         return shown, install

@@ -191,7 +191,7 @@ class RuntimeTests(unittest.TestCase):
     def test_popup_enter_shift_enter_and_formatting(self):
         self.runtime.clip_history.add_text("plain one", html="<i>plain one</i>")
         self.runtime.clip_history.add_text("second")
-        with mock.patch("luxai.extensions_runtime._foreground_window", return_value=0):
+        with mock.patch("luxai.runtime_clipboard._foreground_window", return_value=0):
             popup = self.runtime.open_clipboard_history()
         self.assertEqual(popup.list.count(), 2)
         popup.list.setCurrentRow(1)
@@ -201,7 +201,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(captured[0].text(), "plain one")
         self.assertFalse(captured[0].hasHtml())  # Shift+Enter: without formatting
         self.assertEqual(self.runtime.clip_history.items[0]["text"], "plain one")  # used item moves up
-        with mock.patch("luxai.extensions_runtime._foreground_window", return_value=0):
+        with mock.patch("luxai.runtime_clipboard._foreground_window", return_value=0):
             popup = self.runtime.open_clipboard_history()
         popup.list.setCurrentRow(0)
         captured.clear()
@@ -212,7 +212,7 @@ class RuntimeTests(unittest.TestCase):
     def test_popup_search_pin_delete(self):
         for value in ("apple pie", "banana", "cherry"):
             self.runtime.clip_history.add_text(value)
-        with mock.patch("luxai.extensions_runtime._foreground_window", return_value=0):
+        with mock.patch("luxai.runtime_clipboard._foreground_window", return_value=0):
             popup = self.runtime.open_clipboard_history()
         popup.search.setText("ban")
         visible = [popup.list.item(i) for i in range(popup.list.count()) if not popup.list.item(i).isHidden()]
@@ -238,7 +238,7 @@ class RuntimeTests(unittest.TestCase):
             def start(self):
                 self.target()
 
-        with mock.patch("luxai.extensions_runtime.threading.Thread", Inline), \
+        with mock.patch("luxai.runtime_clipboard.threading.Thread", Inline), \
                 mock.patch.object(QApplication.clipboard(), "setText") as put:
             self.runtime._clip_ai(item["id"], "fix")
         self.host.online_planner.transform_text.assert_called_once_with("helo wrld", "fix")
@@ -249,7 +249,7 @@ class RuntimeTests(unittest.TestCase):
         self.runtime.clip_history.add_text("first copy")
         self.runtime.clip_history.add_text("current copy")
         with mock.patch.object(self.runtime, "_paste_clip") as paste, \
-                mock.patch("luxai.extensions_runtime._foreground_window", return_value=55), \
+                mock.patch("luxai.runtime_clipboard._foreground_window", return_value=55), \
                 mock.patch("luxai.screen_interact._window_pid", return_value=1):
             answer = self.runtime.handle_text_request("Джарвис, вставь предыдущее")
         self.assertEqual(answer, "Вставил предыдущее.")

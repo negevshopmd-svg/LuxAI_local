@@ -86,7 +86,7 @@ class PortableModelTests(unittest.TestCase):
 
     def test_no_unsafe_qthread_termination(self):
         root = Path(__file__).resolve().parents[1]
-        main = (root / "main.py").read_text(encoding="utf-8")
+        main = (root / "luxai" / "window_audio.py").read_text(encoding="utf-8")
         self.assertNotIn("worker.terminate()", main)
         self.assertIn("worker.stop_capture()", main)
         settings = (root / "luxai" / "settings_panel.py").read_text(encoding="utf-8")

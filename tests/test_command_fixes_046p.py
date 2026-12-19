@@ -75,7 +75,7 @@ class OutcomeTests(unittest.TestCase):
     def setUp(self):
         from main import MainWindow
         self.window = MainWindow
-        self.enterContext(patch("main.QTimer"))
+        self.enterContext(patch("luxai.window_requests.QTimer"))
         self.group = dict(origin={"telegram_chat": 0, "title": "Spotify"}, parts=["next"], answers=[], routes=[])
         self.ctx = dict(text="spotify", messages=["Step one completed."], index=2, steps=[{}, {}])
         self.host = h = SimpleNamespace(

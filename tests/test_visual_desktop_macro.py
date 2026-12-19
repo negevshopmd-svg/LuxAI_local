@@ -347,8 +347,8 @@ class VisualConsentUITests(unittest.TestCase):
                     })],
                 }
                 window.online_planner.enabled = mock.Mock(return_value=True)
-                with mock.patch.object(main, "_foreground_hwnd", return_value=222), \
-                     mock.patch.object(main, "_valid_external_window",
+                with mock.patch("luxai.window_macros._foreground_hwnd", return_value=222), \
+                     mock.patch("luxai.window_macros._valid_external_window",
                                        return_value=(123, "Editor")), \
                      mock.patch.object(window, "confirm_action", return_value=False), \
                      mock.patch.object(window, "_visual_worker") as worker, \

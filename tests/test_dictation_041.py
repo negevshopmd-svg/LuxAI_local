@@ -139,7 +139,7 @@ class RuntimeDictationTests(unittest.TestCase):
         inserted = []
         engine.insert_dictation = lambda text, target: inserted.append((text, target))
         with mock.patch.object(dictation, "Recorder", _Recorder), \
-                mock.patch.object(runtime, "_foreground_window", return_value=4242):
+                mock.patch("luxai.runtime_dictation._foreground_window", return_value=4242):
             self.assertTrue(engine.start_dictation())
         self.assertTrue(dictation.DICTATION_ACTIVE.is_set())
         self.assertTrue(engine.dictating)

@@ -126,7 +126,7 @@ class MainWindowTests(unittest.TestCase):
         config.write_text(json.dumps({"microphone_enabled": False, "tts_enabled": False, "minimize_to_tray": False,
                                       "ui_language": "en"}), encoding="utf-8")
         with (mock.patch.object(main, "CONFIG", config),
-              mock.patch.object(main, "voice_output_playing", threading.Event()),
+              mock.patch("luxai.window_audio.voice_output_playing", threading.Event()),
               mock.patch("sounddevice.query_devices", return_value=[]),
               mock.patch.object(main.MainWindow, "_ocr_setup_worker")):
             cls.window = main.MainWindow()

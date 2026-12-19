@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6v — UPDATE 2026-12-19
+LUXAI LOCAL (JARVIS) 0.4.6w — UPDATE 2026-12-19
+
+0.4.6w — The main window and extensions are now organized by feature. Chat, voice, commands and captions have separate modules to simplify maintenance. The interface and settings stay the same.
 
 0.4.6v — Memory and backups open inside the main Jarvis AI window. Use the back arrow or Esc to return to your chat with your draft intact. During a backup review or deletion prompt, the first press returns to the list without making any changes.
 

@@ -17,7 +17,7 @@ commands; the local Windows executor still validates and runs every action.
 | --- | --- |
 | `run_windows.bat` | Start: checks the venv (cached), builds Jarvis.exe, uses this folder's admin task if any, else starts `launch_windows.py`. |
 | `launch_windows.py` | Bootstrap with visible errors: single-instance mutex per folder, refuses to start during an update, finishes an interrupted update (`Update.py --resume`), native crash log. |
-| `main.py` | `MainWindow`: chat, home, settings, command routing (`_route_*` stages), voice in/out, speech queue, cloud/local AI. ~5 000 lines. |
+| `main.py` | Starts the application. `MainWindow` owns Qt signals, settings, service wiring and shutdown. See the feature map below. |
 | `luxai/` | All modules (map below). |
 | `Update.bat`, `Update.py`, `scripts/fetch_updater.py`, `scripts/release_signature.py` | Signed updater. |
 | `install_windows.bat`, `scripts/install_windows.ps1`, `scripts/setup_ui.ps1` | Installer/repair and the WPF setup window shared with the updater. |
@@ -63,6 +63,50 @@ extensions silently only from the Chrome Web Store, so for a one-click install:
 (DPAPI-encrypted at `%USERPROFILE%\.luxai_release\signing_key.bin`; `--init` creates one). The public
 key is built into `Update.py` and `scripts/release_signature.py`. `.bat/.cmd` are hashed with LF ends.
 
+## Window and extension features (`luxai/`)
+
+`main.MainWindow` and `luxai.extensions_runtime.ExtensionsRuntime` are the two Qt owners. Both
+compose feature mixins. Keep signal declarations on the Qt owner. Place feature state and signal
+connections in the corresponding feature's `_*_init()` method. Call that method explicitly from
+the owner before starting listeners. Keep the feature modules importable on their own.
+
+| Main window module | Responsibility |
+| --- | --- |
+| `window_interface.py` | Window shell, navigation, appearance, language, tray and geometry |
+| `window_chat.py` | Conversation, drafts, attachments, memory and backup pages |
+| `window_common.py` | Recognition options and shared card layout |
+| `window_checks.py` | Cloud, local model and voice checks |
+| `window_audio.py` | Listener, input diagnostics and speech queue |
+| `window_commands.py` | Editor, command wizard, hotkeys, schedules and remote triggers |
+| `window_requests.py` | Voice and typed input, pending prompts, command queue and results |
+| `window_routing.py` | Ordered dispatch, saved commands and fallbacks |
+| `window_agent.py` | Tasks, checkpoints, model replies and file edits |
+| `window_desktop.py` | Foreground window, screen inspection, selection and direct input |
+| `window_macros.py` | Step sequencing, waits, visual steps and direct macros |
+| `window_discord.py` | Discord drafts, review, delivery and call controls |
+
+A typical command enters `RequestMixin.run_command` through the window, reaches
+`RoutingMixin._dispatch_command`, then returns to `RequestMixin._resolved_command`.
+Keep the stage order in the dispatcher. Use the existing generation checks for late replies.
+
+| Extension module | Responsibility |
+| --- | --- |
+| `extensions_runtime.py` | Startup, settings application, hotkeys, text dispatch and shutdown |
+| `runtime_captions.py`, `runtime_film.py` | Live audio and translated overlay, browser bridge and playback timing |
+| `runtime_avatar.py`, `runtime_island.py`, `runtime_pet.py` | Desktop overlays |
+| `runtime_dictation.py`, `runtime_text.py` | Dictation, selection tools, document search, translation and reading |
+| `runtime_pc_control.py`, `runtime_notifications.py` | Telegram control and notification delivery |
+| `runtime_meeting.py`, `runtime_streamer.py` | Meeting notes and streaming |
+| `runtime_conversion.py`, `runtime_files.py` | Conversion, screenshots and Downloads cleanup |
+| `runtime_clipboard.py` | History, persistence, shortcuts and paste |
+| `runtime_reminders.py` | Timers, alarms and breaks |
+| `runtime_common.py`, `runtime_helpers.py`, `runtime_desktop.py` | Reply type, local utilities and operating system primitives |
+| `runtime_widgets.py` | Shared popup controls and reminders |
+
+Patch external effects in the module that uses them. For example, patch
+`luxai.window_audio.speak` for queued speech and `luxai.runtime_clipboard._send_paste` for pasting.
+`tests/test_module_boundaries_046w.py` checks for duplicate methods and imports back into the owners.
+
 ## Module map (`luxai/`)
 - **Voice in/out:** `voice.py` (microphone loop, VAD, «stop» barge-in `_BargeInDetector`),
   `voice_rules.py`, `audio_devices.py`, `listening_controls.py`, `voices.py` (Piper/Windows/Fish,
@@ -86,7 +130,7 @@ key is built into `Update.py` and `scripts/release_signature.py`. `.bat/.cmd` ar
   `discord_*` (visual, verified flows), `steam_games.py`, `steam_profile_visual.py`, `websites.py`,
   `web_research.py`, `research_notepad.py`, `weather_service.py`.
 - **Extensions (plugins page):** `extensions_catalog.py` (21 plugins, settings schema),
-  `extensions_runtime.py` (behaviour of the available plugins), UI `ui_extensions.py`, `ui_extension_settings.py`.
+  `extensions_runtime.py` (coordinates the feature modules listed above), UI `ui_extensions.py`, `ui_extension_settings.py`.
   Working: smart dictation (`dictation.py`), notification reader (`notifications.py`), read aloud
   (`translation.py`), live captions (`live_captions.py`, `loopback_audio.py`; «Hybrid»: fast draft + translation,
   precise correction on its own thread), film captions in advance (`film_captions.py` + the Chrome/Edge

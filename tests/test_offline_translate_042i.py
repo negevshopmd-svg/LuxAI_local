@@ -99,7 +99,8 @@ class NoCloudTests(unittest.TestCase):
         from luxai.online_agent import OnlinePlanner
         self.assertFalse(hasattr(OnlinePlanner, "translate_text"))
         self.assertFalse(hasattr(translation, "translate_locally"))
-        source = (ROOT / "luxai" / "extensions_runtime.py").read_text(encoding="utf-8")
+        sources = [ROOT / "luxai" / "extensions_runtime.py", *(ROOT / "luxai").glob("runtime_*.py")]
+        source = "\n".join(path.read_text(encoding="utf-8") for path in sources)
         self.assertNotIn("translate_text(", source)
 
     def test_source_languages(self):

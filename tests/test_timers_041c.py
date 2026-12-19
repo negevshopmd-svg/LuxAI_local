@@ -147,7 +147,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_popup_and_sound(self):
         engine = self.make(sound=True, popup=True)
-        with mock.patch.object(runtime.threading, "Thread"):
+        with mock.patch("luxai.runtime_reminders.threading.Thread"):
             engine.ring(timers.new_timer("alarm", time.time(), ""))
         self.assertTrue(engine._ring_beeper.isActive())
         dialog = engine._ringing[0][1]

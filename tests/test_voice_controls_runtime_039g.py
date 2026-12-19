@@ -98,7 +98,7 @@ class VoiceControlsRuntime039gTests(unittest.TestCase):
     def test_old_visual_result_cannot_click_for_a_new_macro(self):
         window = types.SimpleNamespace(_macro_context={"index": 1})
         result = {"macro_context": {"index": 1}, "capture": object(), "point": [0.5, 0.5], "count": 1}
-        with mock.patch.object(main, "click_visual_target") as click:
+        with mock.patch("luxai.window_macros.click_visual_target") as click:
             main.MainWindow._on_visual_step_ready(window, 1, result, "")
         click.assert_not_called()
 

@@ -147,7 +147,7 @@ class StreamerMixin:
         command = obs_request(text, cfg.get("wake_prefix", "Jarvis"), implicit_stream=self.enabled(PLUGIN))
         if not command:
             return None
-        from luxai.extensions_runtime import AsyncReply
+        from luxai.runtime_common import AsyncReply
         from luxai.response_language import reply_language
         language = reply_language(cfg, text)
         result = self.run_obs(*command, origin="chat", language=language)

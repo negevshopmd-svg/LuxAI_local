@@ -176,7 +176,7 @@ class InterfaceLocalization038aTests(unittest.TestCase):
                 self.assertIn(description, dialog.setText.call_args.args[0])
                 dialog.button(buttons.Yes).setText.assert_any_call(yes)
                 self.assertIsNone(window.pending_confirmation_dialog)
-                with (mock.patch.object(main, "capture_screen", return_value=screenshot_path),
+                with (mock.patch("luxai.window_desktop.capture_screen", return_value=screenshot_path),
                       mock.patch.object(main.QMessageBox, "information") as notify):
                     window.screen_action()
                 self.assertEqual(notify.call_args.args[1], screenshot)
@@ -184,9 +184,9 @@ class InterfaceLocalization038aTests(unittest.TestCase):
                 ocr_dialog = mock.Mock()
                 factory = mock.Mock(return_value=ocr_dialog)
                 factory.StandardButton = buttons
-                with (mock.patch.object(main, "capture_screen", return_value=screenshot_path),
-                      mock.patch.object(main, "read_screen_text", return_value=observed),
-                      mock.patch.object(main, "QMessageBox", factory)):
+                with (mock.patch("luxai.window_desktop.capture_screen", return_value=screenshot_path),
+                      mock.patch("luxai.window_desktop.read_screen_text", return_value=observed),
+                      mock.patch("luxai.window_desktop.QMessageBox", factory)):
                     window.ocr_action()
                     # 0.4.2r (audit #41): OCR runs on a worker; the dialog follows through a signal.
                     import time as _time

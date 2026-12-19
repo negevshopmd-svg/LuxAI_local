@@ -415,7 +415,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(engine._island.main.kind, "volume")
 
     def test_main_window_reports_answers(self):
-        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        source = (ROOT / "luxai" / "window_requests.py").read_text(encoding="utf-8")
         self.assertIn("self.extensions_runtime.island_reply(result)", source)
 
 

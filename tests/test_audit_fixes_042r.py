@@ -398,8 +398,8 @@ class ScreenshotTests(unittest.TestCase):
         host.cfg = {}
         runtime = rt.ExtensionsRuntime(host)
         notices = []
-        with mock.patch.object(rt, "_foreground_rect", return_value=None), \
-                mock.patch.object(rt, "capture_png") as capture, \
+        with mock.patch("luxai.runtime_files._foreground_rect", return_value=None), \
+                mock.patch("luxai.runtime_files.capture_raw") as capture, \
                 mock.patch.object(runtime, "_notify", side_effect=notices.append):
             self.assertIsNone(runtime.take_screenshot(window=True))
         capture.assert_not_called()  # #37: never a full-screen picture instead

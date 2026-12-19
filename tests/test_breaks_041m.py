@@ -31,7 +31,7 @@ class BreaksTests(unittest.TestCase):
     def make(self, **settings):
         engine = runtime.ExtensionsRuntime(_Host())
         engine.apply(catalog.normalize_state({"breaks": {"enabled": True, "settings": settings}}))
-        patches = [mock.patch.object(runtime, "idle_seconds", return_value=0.0),
+        patches = [mock.patch("luxai.runtime_reminders.idle_seconds", return_value=0.0),
                    mock.patch("luxai.notifications.computer_locked", return_value=False),
                    mock.patch.object(runtime.ExtensionsRuntime, "_break_silence", return_value="")]
         for patch in patches:
@@ -83,7 +83,7 @@ class BreaksTests(unittest.TestCase):
     def test_away_lock_or_sleep_resets_counting(self):
         engine = self.make()
         self.advance(engine, 10 * 60)
-        with mock.patch.object(runtime, "idle_seconds", return_value=6 * 60):
+        with mock.patch("luxai.runtime_reminders.idle_seconds", return_value=6 * 60):
             engine._last_tick -= 5
             engine._tick_breaks()
         self.assertEqual(engine.break_active["eyes"], 0.0)

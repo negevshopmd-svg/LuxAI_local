@@ -78,7 +78,7 @@ class MicrophoneControlsTests(unittest.TestCase):
 
         worker = main.VoiceWorker({"whisper_model": "small"})
         worker.state.connect(lambda event, details: states.append((event, details)))
-        with mock.patch.object(main, "VoiceListener", FailingStream):
+        with mock.patch("luxai.window_audio.VoiceListener", FailingStream):
             worker.run()
         self.assertNotIn("listening", [event for event, _ in states])
         self.assertEqual(states[-1][0], "error")
@@ -86,14 +86,14 @@ class MicrophoneControlsTests(unittest.TestCase):
 
     def test_missing_headset_does_not_trigger_another_model_download(self):
         worker = main.VoiceWorker({"whisper_model": "medium"})
-        with mock.patch.object(main, "VoiceListener", side_effect=RuntimeError("No microphone")) as listener:
+        with mock.patch("luxai.window_audio.VoiceListener", side_effect=RuntimeError("No microphone")) as listener:
             worker.run()
         self.assertEqual(listener.call_count, 1)
 
     def test_only_a_model_load_failure_uses_small_fallback(self):
         listener = types.SimpleNamespace(listen=lambda: iter(()), stop=lambda: None)
         worker = main.VoiceWorker({"whisper_model": "medium"})
-        with mock.patch.object(main, "VoiceListener", side_effect=[ModelLoadError("not enough memory"), listener]) as constructor:
+        with mock.patch("luxai.window_audio.VoiceListener", side_effect=[ModelLoadError("not enough memory"), listener]) as constructor:
             worker.run()
         self.assertEqual([call.kwargs["model_path"] for call in constructor.call_args_list], ["medium", "small"])
 
@@ -125,7 +125,7 @@ class MicrophoneControlsTests(unittest.TestCase):
         worker.completed.connect(reports.append)
         with mock.patch("luxai.diagnostics.collect_diagnostics", return_value={"runtime": {}}), mock.patch(
             "luxai.diagnostics.microphone_probe", return_value={"ok": True, "silent": False},
-        ) as probe, mock.patch.object(main, "VoiceListener", side_effect=AssertionError("Whisper must not load")):
+        ) as probe, mock.patch("luxai.window_audio.VoiceListener", side_effect=AssertionError("Whisper must not load")):
             worker.run()
         self.assertTrue(reports[0]["microphone_probe"]["ok"])
         self.assertEqual(probe.call_args.kwargs["microphone_name"], "Wireless")
@@ -185,7 +185,7 @@ class MicrophoneControlsTests(unittest.TestCase):
         window = self.make_window()
         existing = types.SimpleNamespace(isRunning=lambda: True)
         window.audio_diagnostics_worker = existing
-        with mock.patch.object(main, "AudioDiagnosticsWorker") as constructor:
+        with mock.patch("luxai.window_audio.AudioDiagnosticsWorker") as constructor:
             self.assertFalse(window._start_audio_diagnostics({}, True))
             constructor.assert_not_called()
         self.assertIs(window.audio_diagnostics_worker, existing)
@@ -246,7 +246,7 @@ class MicrophoneControlsTests(unittest.TestCase):
         window = self.make_window()
         window.cfg["prefix_enabled"] = True
         before = len(window.history)
-        with mock.patch.object(main, "stop_voice_output") as output, \
+        with mock.patch("luxai.window_audio.stop_voice_output") as output, \
              mock.patch.object(window, "run_command") as command:
             window.handle_voice("Спасибо за внимание!")
             self.assertEqual(len(window.history), before)
@@ -260,7 +260,7 @@ class MicrophoneControlsTests(unittest.TestCase):
     def test_queued_listener_start_after_switch_off_never_loads_a_model(self):
         window = self.make_window()
         self.assertFalse(window.cfg["microphone_enabled"])
-        with mock.patch.object(main, "VoiceWorker") as constructor:
+        with mock.patch("luxai.window_audio.VoiceWorker") as constructor:
             window.start_listener()
         constructor.assert_not_called()
         self.assertIsNone(window.worker)

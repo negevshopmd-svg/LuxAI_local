@@ -264,7 +264,7 @@ class IslandMixin:
                                      data={"elapsed": stamp(self.meeting_seconds()), "paused": paused}))
         kind = getattr(self, "_break_card_kind", "")
         if kind:
-            from luxai.extensions_runtime import break_message, break_title
+            from luxai.runtime_helpers import break_message, break_title
             found.append(si.Activity("break", break_title(kind, language), break_message(kind, language), key=kind))
         return found
 

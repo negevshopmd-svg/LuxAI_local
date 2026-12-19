@@ -144,7 +144,8 @@ class CommandOutcomeTests(unittest.TestCase):
         self.assertTrue(is_failed("Nu am putut porni aplicația."))
 
     def test_04_05_main_uses_the_structured_check(self):
-        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        sources = [ROOT / "main.py", *(ROOT / "luxai").glob("window_*.py")]
+        source = "\n".join(path.read_text(encoding="utf-8") for path in sources)
         self.assertNotIn('("отмен", "anulat", "cancelled")', source)
         self.assertNotIn('"ошибк", "не удалось", "отмен", "error", "failed", "eroare"', source)
 

@@ -90,7 +90,8 @@ class SettingsApplyEfficiencyTests(unittest.TestCase):
         opened.show()
         closed.hide()
         self.window.cfg["ui_theme"] = "light"
-        with mock.patch.object(main, "refresh_icons", wraps=main.refresh_icons) as refresh:
+        from luxai import window_interface
+        with mock.patch.object(window_interface, "refresh_icons", wraps=window_interface.refresh_icons) as refresh:
             self.window.apply_appearance()
         refreshed = [call.args[0] for call in refresh.call_args_list]
         self.assertIn(opened, refreshed)

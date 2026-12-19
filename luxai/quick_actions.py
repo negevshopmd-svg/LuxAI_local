@@ -102,7 +102,7 @@ def run(command: dict, language: str, hwnd: int = 0) -> str:
         if action == "mute":
             return word("muted" if toggle_mute() else "unmuted", language)
         if action in MEDIA_KEYS:
-            from luxai.extensions_runtime import press_virtual_key
+            from luxai.runtime_desktop import press_virtual_key
             press_virtual_key(MEDIA_KEYS[action])
             return word(action, language)
         if action == "show_desktop":

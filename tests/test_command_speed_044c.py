@@ -75,7 +75,7 @@ class QuickRunTests(unittest.TestCase):
             self.assertEqual(quick_actions.run({"action": "volume_down", "step": 150}, "en"), "Volume 0%.")
 
     def test_media_keys_and_windows(self):
-        with mock.patch("luxai.extensions_runtime.press_virtual_key") as key:
+        with mock.patch("luxai.runtime_desktop.press_virtual_key") as key:
             self.assertEqual(quick_actions.run({"action": "media_next"}, "ru"), "Следующий трек.")
         key.assert_called_once_with(0xB0)
         self.assertIn("Не вижу окна", quick_actions.run({"action": "win_close"}, "ru", hwnd=0))
@@ -222,7 +222,7 @@ class RouteTests(unittest.TestCase):
         self.assertFalse(main.MainWindow._route_quick_action(host, "расскажи анекдот"))
 
     def test_quiet_groups_are_not_spoken(self):
-        source = (ROOT / "main.py").read_text(encoding="utf-8")
+        source = (ROOT / "luxai" / "window_requests.py").read_text(encoding="utf-8")
         self.assertIn('origin.get("speak", True) and not group.get("quiet")', source)
 
 
