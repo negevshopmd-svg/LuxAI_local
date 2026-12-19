@@ -98,6 +98,7 @@ Keep the stage order in the dispatcher. Use the existing generation checks for l
 | `runtime_pc_control.py`, `runtime_notifications.py` | Telegram control and notification delivery |
 | `runtime_meeting.py`, `runtime_streamer.py` | Meeting notes and streaming |
 | `runtime_conversion.py`, `runtime_files.py` | Conversion, screenshots and Downloads cleanup |
+| `runtime_home.py`, `runtime_secrets.py` | Home Assistant operations and shared extension credential handling |
 | `runtime_clipboard.py` | History, persistence, shortcuts and paste |
 | `runtime_reminders.py` | Timers, alarms and breaks |
 | `runtime_common.py`, `runtime_helpers.py`, `runtime_desktop.py` | Reply type, local utilities and operating system primitives |
@@ -151,7 +152,10 @@ Patch external effects in the module that uses them. For example, patch
   Ask your documents (`documents_search.py`) searches selected folders on a worker and reuses the attachment
   reader for text extraction. It returns excerpts and source paths in chat. The optional AI receives
   numbered excerpts. It uses a local model by default, with cloud access controlled by an explicit setting.
-  «Soon»: desktop pet, smart home, streamer helper.
+  Desktop pet and streamer helper have their own runtime modules. Smart home uses
+  home_assistant.py for local REST calls, smart_home.py for exact device commands, runtime_home.py
+  for worker results and confirmation, and ui_smart_home.py for the embedded device controls.
+  Credentials stay in Windows protected storage. The Home Assistant token is bound to its server origin.
 - **Translation:** `offline_translate.py` (NLLB-200 600M CTranslate2 int8, pinned revision + SHA-256,
   repair in background), `chat_translate.py` («translate …» in the chat).
 - **Attachments:** `chat_attachments.py`, `attachment_chat.py`, `attachment_documents.py`,

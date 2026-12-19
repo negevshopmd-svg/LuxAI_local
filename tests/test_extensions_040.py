@@ -47,7 +47,7 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(catalog.validate_value(setting, setting.default), setting.default
                                  if setting.kind != "hotkey" else catalog.validate_value(setting, setting.default))
 
-    def test_normalize_drops_bad_values_and_locks_unfinished_plugins(self):
+    def test_normalize_drops_bad_values_and_accepts_smart_home(self):
         state = catalog.normalize_state({
             "breaks": {"enabled": True, "settings": {"eyes_every": "7", "voice": "yes", "water_on": False}},
             "smart_home": {"enabled": True},
@@ -59,11 +59,11 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(state["breaks"]["settings"]["eyes_every"], "20")  # unknown option -> default
         self.assertTrue(state["breaks"]["settings"]["voice"] is False)
         self.assertFalse(state["breaks"]["settings"]["water_on"])
-        self.assertFalse(state["smart_home"]["enabled"])  # Smart home is still in development.
+        self.assertTrue(state["smart_home"]["enabled"])
         self.assertNotIn("unknown", state)
         self.assertFalse(state["clipboard_history"]["enabled"])
         self.assertEqual(state["screenshots"]["settings"]["hotkey"], "ctrl+alt+s")  # system combo rejected
-        self.assertEqual(catalog.enabled_count(state), 2)
+        self.assertEqual(catalog.enabled_count(state), 3)
         json.dumps(state)  # stays serializable for config.json
 
     def test_search_and_snippets(self):
@@ -193,7 +193,7 @@ class PageAndRuntimeTests(unittest.TestCase):
         self.assertEqual(page.topic_buttons["voice"].count.text(), "5")
         self.assertIn("21", page.plugins_tab.text())
         self.assertTrue(page.cards["ask_documents"].switch.isEnabled())
-        self.assertFalse(page.cards["smart_home"].switch.isEnabled())
+        self.assertTrue(page.cards["smart_home"].switch.isEnabled())
         self.assertTrue(page.cards["breaks"].switch.isChecked())
 
     def test_toggle_search_filter_and_language(self):

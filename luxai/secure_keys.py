@@ -29,12 +29,14 @@ LEGACY_OPENAI_FILE = LEGACY_SECRET_DIR / "openai_key.dpapi"
 def _validate_secret_provider(provider: str) -> None:
     # Speech credentials share DPAPI storage, but Fish is not a chat/agent
     # provider and must never be offered as an OpenAI-compatible endpoint.
-    if provider not in ("fish", "telegram", "obs"):
+    if provider not in ("fish", "telegram", "obs", "home_assistant"):
         provider_config(provider)
 
 
 def _environment_variable(provider: str) -> str:
     _validate_secret_provider(provider)
+    if provider == "home_assistant":
+        return "LUXAI_HOME_ASSISTANT_TOKEN"
     if provider == "obs":
         return "LUXAI_OBS_PASSWORD"
     if provider == "telegram":

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6w — UPDATE 2026-12-19
+LUXAI LOCAL (JARVIS) 0.4.6x — UPDATE 2026-12-19
+
+0.4.6x — Smart home controls lights, switches and scenes through Home Assistant. In Extensions, enter the local server address and long-lived token, then click Check connection. Assign short names and say “Smart home, set desk to 40%”. Switches and scenes require confirmation on this PC.
 
 0.4.6w — The main window and extensions are now organized by feature. Chat, voice, commands and captions have separate modules to simplify maintenance. The interface and settings stay the same.
 

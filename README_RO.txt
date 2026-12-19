@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6w — ACTUALIZARE 2026-12-19
+LUXAI LOCAL 0.4.6x — ACTUALIZARE 2026-12-19
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6x — Casa inteligentă controlează luminile, prizele și scenele prin Home Assistant. În Extensii, introdu adresa locală și tokenul de lungă durată, apoi apasă „Verifică”. Poți adăuga nume scurte și spune „Acasă, setează birou la 40%”. Jarvis cere confirmare pe PC pentru prize și scene.
 
 0.4.6w — Codul ferestrei principale și al extensiilor este organizat pe funcții. Chatul, vocea, comenzile și subtitrările au module separate, ca să fie mai ușor de întreținut. Interfața și setările rămân aceleași.
 

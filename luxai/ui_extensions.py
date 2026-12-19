@@ -234,7 +234,11 @@ class ConnectionCard(QFrame):
         self.name.setText(text(title, language))
         self.used.setText(ui("used_by", language, names=", ".join(text(PLUGIN_BY_ID[u].title, language) for u in users)))
         configured = bool(state.get(users[0], {}).get("settings", {}).get(field))
-        if identifier in ("obs", "twitch"):
+        if identifier == "home_assistant":
+            connected = bool(getattr(runtime, "home_connected", False))
+            label = ui("connected" if connected else "not_connected", language)
+            color = "#32b87a" if connected else "#7c8696"
+        elif identifier in ("obs", "twitch"):
             from luxai.ui_streamer import connection_status
             label, color = connection_status(identifier, runtime, language, configured)
         else:
@@ -355,6 +359,8 @@ class ExtensionsPage(QWidget):
             self.connection_cards.append(card)
         if hasattr(runtime, "streamer_changed"):
             runtime.streamer_changed.connect(self._update_connections)
+        if hasattr(runtime, "home_changed"):
+            runtime.home_changed.connect(self._update_connections)
         column.addStretch()
         self.stack.addWidget(connections)
 

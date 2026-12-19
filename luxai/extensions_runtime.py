@@ -35,12 +35,14 @@ from luxai.runtime_helpers import (
     looks_secret as looks_secret, plan_cleanup as plan_cleanup, run_cleanup as run_cleanup,
     unique_path as unique_path,
 )
+from luxai.runtime_home import HomeMixin
 from luxai.runtime_island import IslandMixin
 from luxai.runtime_meeting import MeetingMixin
 from luxai.runtime_notifications import NotificationMixin
 from luxai.runtime_pc_control import PCControlMixin
 from luxai.runtime_pet import PetMixin
 from luxai.runtime_reminders import ReminderMixin
+from luxai.runtime_secrets import SecretMixin
 from luxai.runtime_streamer import StreamerMixin
 from luxai.runtime_text import TextToolsMixin
 from luxai.runtime_widgets import (
@@ -53,7 +55,7 @@ class ExtensionsRuntime(
     CaptionsMixin, FilmMixin, AvatarMixin, DictationMixin,
     PCControlMixin, NotificationMixin, TextToolsMixin, ConversionMixin,
     ReminderMixin, ClipboardMixin, FileToolsMixin, IslandMixin,
-    MeetingMixin, PetMixin, StreamerMixin, QObject,
+    MeetingMixin, PetMixin, StreamerMixin, HomeMixin, SecretMixin, QObject,
 ):
     """Starts/stops ready plugins. ``host`` is the MainWindow-like object.
 
@@ -72,6 +74,8 @@ class ExtensionsRuntime(
     _notif_ready = Signal(str, int)  # a (translated) notification sentence + its reader session
     pc_status_changed = Signal(str, dict)  # state, details (bot name, error)
     streamer_changed = Signal()
+    home_changed = Signal()
+    _home_done = Signal(object)
     timers_changed = Signal()
     notification_apps_changed = Signal()
     convert_progress = Signal(float)
@@ -144,6 +148,7 @@ class ExtensionsRuntime(
         self._meeting_init()
         self._pet_init()
         self._streamer_init()
+        self._home_init()
 
     # -- helpers --
     def _worker_result(self, signal_name, *values):
@@ -238,6 +243,7 @@ class ExtensionsRuntime(
         self._apply_notifications()
         self._apply_island()
         self._apply_streamer()
+        self._apply_home()
         self._apply_pet()
         if self.enabled("meeting_notes"):
             QTimer.singleShot(8000, self._recover_meetings)
@@ -300,6 +306,7 @@ class ExtensionsRuntime(
         else:
             self._finish_clip_saves_at_exit(None)  # a save that already started finishes first (audit 2 #15)
         self._stop_streamer()
+        self.reset_home()
         self._close_avatar()
         self._close_island()
         self._close_pet()
@@ -402,7 +409,8 @@ class ExtensionsRuntime(
 
     def handle_text_request(self, text: str) -> str | None:
         """Typed or spoken requests handled by extensions (notifications, timers)."""
-        return (self.handle_streamer_request(text) or self.handle_notification_request(text) or self.handle_timer_request(text)
+        return (self.handle_home_request(text) or self.handle_streamer_request(text)
+                or self.handle_notification_request(text) or self.handle_timer_request(text)
                 or self.handle_clipboard_request(text) or self.handle_captions_request(text)
                 or self.handle_avatar_request(text) or self.handle_documents_request(text)
                 or self.handle_translate_request(text)

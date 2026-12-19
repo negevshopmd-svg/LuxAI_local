@@ -374,6 +374,13 @@ class SecretField(QWidget):
 
     def set_saved(self, saved: bool, language: str):
         self.saved = saved
+        if self.secret_key == "ha_token":
+            self.line.setPlaceholderText(text(L("Токен сохранён", "Token saved", "Token salvat"), language)
+                                         if saved else w("secret_empty", language))
+            self.line.setEchoMode(QLineEdit.EchoMode.Password)
+            if hasattr(self, "forget_action"):
+                self.forget_action.setVisible(saved)
+            return
         if self.secret_key == "obs_password":
             self.line.setPlaceholderText(text(L("Пароль сохранён", "Password saved", "Parolă salvată") if saved else
                                               L("Пароль из OBS", "Password from OBS", "Parola din OBS"), language))
@@ -814,7 +821,8 @@ class PluginSettingsView(QWidget):
         """One settings card; True when it holds the connection status row."""
         plugin, language = self.plugin, self.language
         status_row = False
-        card = SectionCard(section.id, section.icon, text(section.title, language), text(section.subtitle, language))
+        card = SectionCard(section.id, section.icon, text(section.title, language), text(section.subtitle, language),
+                           resettable=not (plugin.id == "smart_home" and section.id == "devices"))
         card.reset_requested.connect(self.reset_section)
         if section.groups:
             self._add_switch_grid(card, section)
@@ -833,6 +841,10 @@ class PluginSettingsView(QWidget):
                 setting = next(item for item in plugin.settings if item.key == key)
                 extra = [next(item for item in plugin.settings if item.key == other) for other in groups[key]]
                 self._add_setting(card, setting, extra)
+                continue
+            if plugin.id == "smart_home" and key.startswith("@"):
+                from luxai.ui_smart_home import add_home_row
+                add_home_row(self, card, key)
                 continue
             if plugin.id == "streamer_helper" and key.startswith("@"):
                 from luxai.ui_streamer import add_streamer_row
@@ -2074,6 +2086,14 @@ class PluginSettingsView(QWidget):
                 values[setting.key] = validate_value(setting, self._raw(setting.key))
             except ValueError as error:
                 problems.append(f"{text(setting.label, self.language)}: {error}")
+        if self.plugin.id == "smart_home":
+            from luxai.home_assistant import HomeError, origin
+            from luxai.smart_home import aliases, words
+            try:
+                origin(values.get("url", ""))
+                aliases(values.get("aliases", ""))
+            except HomeError as error:
+                problems.append(words(str(error), self.language))
         if self.plugin.id == "streamer_helper":
             from luxai.obs_control import ObsError, obs_url
             from luxai.streamer import words
@@ -2198,7 +2218,7 @@ class PluginSettingsView(QWidget):
             if not secret:
                 continue
             try:
-                self.runtime.store_secret(self.plugin.id, setting.key, secret)
+                self.runtime.store_secret(self.plugin.id, setting.key, secret, settings=values)
             except Exception as error:
                 self.message.setText(f"{text(setting.label, self.language)}: {error}")
                 self.message.setStyleSheet("color:#e26675;")
@@ -2276,6 +2296,11 @@ class PluginSettingsView(QWidget):
                 button.style().polish(button)
 
     def detach(self):
+        if hasattr(self.runtime, "home_changed") and hasattr(self, "home_panel"):
+            try:
+                self.runtime.home_changed.disconnect(self.home_panel.render)
+            except (RuntimeError, TypeError):
+                pass
         if hasattr(self.runtime, "streamer_changed") and hasattr(self, "obs_panel"):
             for panel in (self.obs_panel, self.twitch_row):
                 try:

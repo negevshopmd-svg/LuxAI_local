@@ -1,3 +1,9 @@
+## 0.4.6x — Smart home with Home Assistant (2026-12-19)
+
+- Enable the last extension with a local device picker, brightness controls, scene activation, exact names and custom aliases in Russian, Romanian and English.
+- Bind the Windows-protected token to one server address. Allow only local connections, explicit light/switch operations and scene activation. Request confirmation on this PC for switches and scenes.
+- Fetch state before acting, verify lights and switches after a single service call and distinguish unconfirmed results. Test discovery, controls, settings changes and cancellations with a loopback server.
+
 ## 0.4.6w — Window and extension architecture (2026-12-19)
 
 - Separate chat, navigation, audio, service checks, command routing, agent execution and desktop workflows into focused modules. Keep MainWindow as the Qt owner and entry point.

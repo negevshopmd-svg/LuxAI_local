@@ -309,7 +309,8 @@ class RequestMixin:
         from luxai.streamer import obs_request
         # A scene name such as "DS" or "Mic" is literal, not an app/device abbreviation.
         obs = obs_request(text, self.cfg.get("wake_prefix", "Jarvis"))
-        if not obs or obs[0] != "scene":
+        from luxai.smart_home import home_request
+        if (not obs or obs[0] != "scene") and not home_request(text, self.cfg.get("wake_prefix", "Jarvis")):
             text = expand_short_names(text)
         if RequestMixin._dispatch_text_extension(self, text):
             return

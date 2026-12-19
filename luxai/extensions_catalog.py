@@ -1016,11 +1016,22 @@ PLUGINS: tuple[Plugin, ...] = (
         L("Голосом и кнопками управляет светом, розетками и сценами через Home Assistant в вашей сети.",
           "Controls lights, plugs and scenes by voice and buttons through Home Assistant on your network.",
           "Controlează lumini, prize și scene prin voce și butoane prin Home Assistant din rețeaua ta."),
-        False,
-        (Setting("url", "text", L("Адрес Home Assistant", "Home Assistant address", "Adresa Home Assistant"), "http://homeassistant.local:8123", max_length=200,
-                 hint=L("Токен доступа хранится в защищённом хранилище Windows.", "The access token is kept in Windows protected storage.",
-                        "Tokenul de acces se păstrează în stocarea protejată Windows.")),
-         Setting("confirm_locks", "bool", L("Подтверждать замки и сигнализацию", "Confirm locks and alarms", "Confirmă încuietorile și alarmele"), True)),
+        True,
+        (Setting("url", "text", L("Адрес сервера", "Server address", "Adresa serverului"), "http://homeassistant.local:8123", max_length=200,
+                 hint=L("HTTP не шифрует токен. Используйте HTTPS или доверенную сеть.",
+                        "HTTP does not encrypt tokens. Use HTTPS or a trusted network.",
+                        "HTTP nu criptează tokenul. Folosește HTTPS sau o rețea de încredere.")),
+         Setting("ha_token", "secret", L("Токен доступа", "Access token", "Token de acces"), "", max_length=1900,
+                 hint=L("Хранится в защищённом хранилище Windows для этого адреса.",
+                        "Windows protects the saved token for this address.",
+                        "Windows protejează tokenul salvat pentru această adresă.")),
+         Setting("voice", "bool", L("Команды голосом и в чате", "Voice and chat commands", "Comenzi vocale și prin chat"), True),
+         Setting("confirm_lights", "bool", L("Подтверждать и для света", "Ask before controlling lights too",
+                                           "Confirmă și luminile"), False),
+         Setting("aliases", "multiline", L("Короткие имена", "Short names", "Nume scurte"), "", max_length=4000,
+                 hint=L("По одному на строку. Пример: стол = light.desk",
+                        "One per line. Example: desk = light.desk",
+                        "Unul pe rând. Exemplu: birou = light.desk"))),
     ),
     Plugin(
         "timers", "control", "hourglass", "#7c3aed",
@@ -1219,6 +1230,22 @@ CONVERTER_VIDEO_SECTORS = ("s_mp4", "s_vcompress", "s_gif", "s_tomp3", "s_mute")
 # "Settings" card. The "basic" (on/off) card and the actions/test card are
 # always added by the page itself.
 SECTIONS = {
+    "smart_home": (
+        Section("server", "house", L("Home Assistant", "Home Assistant", "Home Assistant"),
+                L("В профиле Home Assistant откройте «Безопасность» и создайте долгосрочный токен.",
+                  "Create a long-lived access token under Profile → Security in Home Assistant.",
+                  "În Home Assistant, mergi la Profil → Securitate și creează un token de lungă durată."),
+                ("url", "ha_token", "@home_connection")),
+        Section("devices", "power", L("Устройства и сцены", "Devices and scenes", "Dispozitive și scene"),
+                L("Выберите устройство или сцену. Для розеток и сцен нужно подтверждение на ПК.",
+                  "Choose a device or scene. Switches and scenes require confirmation on this PC.",
+                  "Alege un dispozitiv sau o scenă. Prizele și scenele cer confirmare pe acest PC."),
+                ("@home_devices",)),
+        Section("commands", "mic", L("Команды", "Commands", "Comenzi"),
+                L("Скажите «Умный дом» и команду. Используйте имя, короткое имя или ID.",
+                  "Say “Smart home” and a command. Use a name, short name or ID.",
+                  "Spune „Acasă” și o comandă. Folosește numele, numele scurt sau ID-ul."),
+                ("voice", "confirm_lights", "aliases"))),
     "streamer_helper": (
         Section("obs", "radio", L("OBS Studio", "OBS Studio", "OBS Studio"),
                 L("В OBS откройте «Сервис» → «Настройки сервера WebSocket» и включите сервер.",
@@ -1660,6 +1687,11 @@ VOICE_HELP = {
 }
 
 BASIC_TEXT = {
+    "smart_home": (
+        L("Умный дом", "Smart home", "Casă inteligentă"),
+        L("Управляйте светом, розетками и сценами в локальной сети.",
+          "Control lights, plugs and scenes on your local network.",
+          "Controlează luminile, prizele și scenele din rețeaua locală.")),
     "streamer_helper": (
         L("Помощник стримера", "Streamer helper", "Asistent pentru streameri"),
         L("Управляйте OBS и читайте чат Twitch вместе или по отдельности.",
@@ -1719,6 +1751,9 @@ def sections_for(plugin: Plugin) -> tuple:
 
 def how_it_works(plugin: Plugin, settings: dict, language: str) -> tuple[str, str]:
     """(key chip or "", explanation) for the right-hand "How it works" box."""
+    if plugin.id == "smart_home":
+        from luxai.smart_home import words
+        return "", words("help", language)
     if plugin.id == "streamer_helper":
         return "", text(L("«OBS, покажи сцены», «OBS, сцена Игра», «OBS, начни запись», «OBS, выключи микрофон» или "
                           "«OBS, сохрани клип». Начало и завершение эфира требуют подтверждения.",
