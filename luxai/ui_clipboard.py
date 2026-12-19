@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import time
 
+from luxai.ui_choices import PopupMenu
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QCursor, QGuiApplication, QPixmap
 from PySide6.QtWidgets import (
-    QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -255,7 +256,7 @@ class ClipboardPopup(QDialog):
         entry = self._entry(item_id)
         if entry is None:
             return None
-        menu = QMenu(self)
+        menu = PopupMenu(self)
         menu.addAction(word("paste", self.language), lambda: self._pick_id(item_id, False))
         if entry["kind"] == "text":
             menu.addAction(word("plain", self.language), lambda: self._pick_id(item_id, True))
@@ -287,7 +288,7 @@ class ClipboardPopup(QDialog):
             menu.exec(self.list.viewport().mapToGlobal(position))
 
     def _ai_menu(self, item_id):
-        menu = QMenu(self)
+        menu = PopupMenu(self)
         for mode in ("translate", "fix", "short"):
             menu.addAction(word(mode, self.language), lambda m=mode: self._ask_ai(item_id, m))
         menu.exec(QCursor.pos())

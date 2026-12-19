@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6s — ACTUALIZARE 2026-12-18
+LUXAI LOCAL 0.4.6t — ACTUALIZARE 2026-12-19
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6t — Meniuri uniforme, fișiere recuperabile și subtitrări cu avertizare. În chat, deschide „Fișiere și copii” pentru a alege un fișier text din alt dosar, a uita ultima selecție sau a restaura o copie sub un nume nou. Jarvis reține fișierul neschimbat după repornire. Poate propune editări punctuale în pagini HTML mari și în tabele PowerPoint. În Excel indică foaia și celulele, de exemplu B1100:B1110. Subtitrările preiau mai mult audio în perioadele aglomerate și anunță pierderile. Am îmbunătățit recunoașterea limbii mesajelor scurte, traducerea interfeței și viteza comenzilor.
 
 0.4.6s — Insula are un panou de control și un player cu derulare. Apasă pe pătrățele pentru CPU, RAM, volumul Windows și până la șase aplicații favorite. Roata dințată deschide setările, iar acul fixează panoul. Poți afișa ceasul în locul titlului. Trage de bara de progres dacă playerul permite derularea.
 

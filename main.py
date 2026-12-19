@@ -5,12 +5,13 @@ import shutil
 import threading
 import hashlib
 from pathlib import Path
+from luxai.ui_choices import PopupMenu
 from PySide6.QtCore import QEvent, QPoint, Qt, QThread, Signal, QTimer, Slot
 from PySide6.QtGui import QFont, QAction
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTextEdit, QFileDialog, QMessageBox,
-    QStackedWidget, QFrame, QSizePolicy, QSystemTrayIcon, QMenu, QScrollArea
+    QStackedWidget, QFrame, QSizePolicy, QSystemTrayIcon, QScrollArea
 )
 from luxai.ui_dialogs import MessageBox as QMessageBox  # noqa: E402,F811  0.4.5n: Jarvis cards, not Windows dialogs
 
@@ -327,6 +328,7 @@ class MainWindow(QMainWindow):
         self.cfg = load_config()
         set_ui_language(self.cfg.get("ui_language", "ru"))
         self.agent = LocalAgent(self.cfg)
+        self.agent.use_file_memory(CONFIG.parent / ".luxai_data" / "last_file.json")
         self.command_registry = CommandRegistry()
         self.command_wizard = CommandWizard(
             self.command_registry, self.cfg.get("wake_prefix", "Jarvis"),
@@ -619,7 +621,7 @@ class MainWindow(QMainWindow):
         if not message:
             return
         self.append_message("Jarvis", message, "#a5b9dc")
-        self.mic_status.setText("Создание голосовой команды")
+        self.mic_status.setText(tr("Создание голосовой команды"))
         if self.cfg.get("tts_enabled", True):
             self._queue_speech(message, self.cfg.get("language", "ru"))
 
@@ -1090,7 +1092,13 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(page)
         title = QLabel("Jarvis")
         title.setObjectName("PageTitle")
-        layout.addWidget(title)
+        heading = QHBoxLayout()
+        heading.addWidget(title, 1)
+        self.file_center = QPushButton("Файлы и копии")
+        set_button_icon(self.file_center, "folder-open")
+        self.file_center.clicked.connect(lambda: self._show_file_center())
+        heading.addWidget(self.file_center)
+        layout.addLayout(heading)
         subtitle = QLabel("Общение с локальным помощником. Ваши модели и настройки остаются на компьютере.")
         subtitle.setObjectName("Muted")
         layout.addWidget(subtitle)
@@ -1222,6 +1230,12 @@ class MainWindow(QMainWindow):
         menu.chosen.connect(lambda key: QTimer.singleShot(0, lambda: self._attach_menu_chosen(key)))
         self._attach_menu = menu
         menu.show_above(self.attachment_tray.add_button)
+
+    def _show_file_center(self):
+        from luxai.ui_file_center import FileCenter
+        dialog = FileCenter(self.agent, self)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
 
     def _attach_menu_chosen(self, key):
         if key == "folder":
@@ -1628,7 +1642,7 @@ class MainWindow(QMainWindow):
             except (ValueError, OSError, RuntimeError):
                 undo_keys()
                 # Never clear the text: the user must be able to retry.
-                self.mic_status.setText("Ошибка сохранения ключа API. Проверьте права Windows.")
+                self.mic_status.setText(tr("Ошибка сохранения ключа API. Проверьте права Windows."))
                 self.settings_panel.key_status.setText(
                     "Не удалось сохранить API-ключ. Поле не очищено; повторите сохранение."
                 )
@@ -1844,7 +1858,7 @@ class MainWindow(QMainWindow):
         self._api_test_requested_key = key
         self._api_test_requested_signature = _api_connection_signature(settings, key)
         self.settings_panel.set_test_busy(True)
-        self.mic_status.setText("Проверяю подключение к API…")
+        self.mic_status.setText(tr("Проверяю подключение к API…"))
         threading.Thread(
             target=self._test_online_thread,
             args=(provider, settings, key),
@@ -2160,14 +2174,14 @@ class MainWindow(QMainWindow):
                     except FileNotFoundError:
                         pass
         except Exception as exc:
-            QMessageBox.warning(self, "Автозапуск", f"Не удалось изменить автозапуск: {exc}")
+            QMessageBox.warning(self, tr("Автозапуск"), tr("Не удалось изменить автозапуск: {0}").format(exc))
 
     def _setup_tray(self):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self.tray_icon = QSystemTrayIcon(icon("jarvis"), self)
         self.tray_icon.setToolTip("Jarvis")
-        menu = QMenu(self)
+        menu = PopupMenu(self)
         show_action = QAction("Открыть Jarvis", self)
         show_action.setProperty("jarvisIcon", "app-window")
         show_action.setIcon(icon("app-window"))
@@ -2445,7 +2459,7 @@ class MainWindow(QMainWindow):
             self._probe_resume_listener = False
             self._listener_restart_pending = False
             self.stop_listener()
-            self.mic_status.setText("●  Микрофон выключен")
+            self.mic_status.setText(tr("●  Микрофон выключен"))
 
     def start_listener(self):
         if self._closed:
@@ -2507,7 +2521,7 @@ class MainWindow(QMainWindow):
             # Keep the QThread alive until it actually finishes.
             # Qt terminate() can crash native microphone/Whisper runtimes.
             if not worker.wait(250):
-                self.mic_status.setText("Микрофон завершает текущую обработку…")
+                self.mic_status.setText(tr("Микрофон завершает текущую обработку…"))
         self._on_audio_state("stopped", {})
 
     def _on_listener_finished(self):
@@ -2635,7 +2649,7 @@ class MainWindow(QMainWindow):
                 self.mic_status.setText(reminder)
                 self.append_message("Jarvis", reminder, "#a5b9dc")
                 return
-        self.mic_status.setText("Команда распознана — выполняю…" if self.cfg.get("language") == "ru" else "Comandă vocală recunoscută — procesez…")
+        self.mic_status.setText(tr("Команда распознана — выполняю…"))
         self.run_command(spoken)
 
     def _handle_mode_control(self, text):
@@ -2884,7 +2898,7 @@ class MainWindow(QMainWindow):
                 "скажите «стоп», чтобы закончить."
             )
             self.append_message("Jarvis", prompt, "#a5b9dc")
-            self.mic_status.setText("Диктовка включена — скажите «стоп» для завершения")
+            self.mic_status.setText(tr("Диктовка включена — скажите «стоп» для завершения"))
             return True
         if self.command_wizard.active:
             self._wizard_handle_answer(text)
@@ -2970,7 +2984,7 @@ class MainWindow(QMainWindow):
             elif is_visual_feedback(text):
                 retry_feedback, text = text, old
         if len(self._command_queue) >= 8:
-            self.mic_status.setText("Очередь заполнена. Подождите завершения команды.")
+            self.mic_status.setText(tr("Очередь заполнена. Подождите завершения команды."))
             return
         pieces = [text]
         connectors = [
@@ -3101,8 +3115,8 @@ class MainWindow(QMainWindow):
         from PySide6.QtWidgets import QApplication
         if self.isActiveWindow() or QApplication.activeWindow() is self:
             self.mic_status.setText(
-                "Откройте и активируйте окно редактора. "
-                "В окне Jarvis диктовка не печатает."
+                tr("Откройте и активируйте окно редактора. "
+                "В окне Jarvis диктовка не печатает.")
             )
             return
         part = dictation_text(spoken)
@@ -3112,10 +3126,10 @@ class MainWindow(QMainWindow):
             # Windows Unicode SendInput inserts the transcribed content as text,
             # without clipboard copies or LLM-generated arbitrary hotkeys.
             _type_unicode_windows(part[:350])
-            self.mic_status.setText("Диктовка: текст отправлен в активное окно")
+            self.mic_status.setText(tr("Диктовка: текст отправлен в активное окно"))
         except (OSError, ValueError) as error:
-            self.mic_status.setText(f"Диктовка: текст не введён: {error}")
-            self.append_message("Jarvis", f"Не удалось ввести текст: {error}", "#a5b9dc")
+            self.mic_status.setText(tr("Диктовка: текст не введён: {0}").format(error))
+            self.append_message("Jarvis", tr("Не удалось ввести текст: {0}").format(error), "#a5b9dc")
 
     def _direct_task_worker(self, text, mode):
         try:
@@ -3288,7 +3302,7 @@ class MainWindow(QMainWindow):
         if sys.platform != "win32":
             self._current_route = "Windows: выделенный текст"
             self._resolved_command(
-                spoken, "Чтение выделенного текста доступно только в Windows."
+                spoken, tr("Чтение выделенного текста доступно только в Windows.")
             )
             return
         from ctypes import wintypes
@@ -3303,9 +3317,9 @@ class MainWindow(QMainWindow):
             self._current_route = "Windows: выделенный текст"
             self._resolved_command(
                 spoken,
-                "Не вижу внешнее окно с выделением. "
+                tr("Не вижу внешнее окно с выделением. "
                 "Выделите текст в браузере или редакторе, переключитесь "
-                "в него и повторите команду.",
+                "в него и повторите команду."),
             )
             return
         self._last_external_hwnd = target
@@ -3313,7 +3327,7 @@ class MainWindow(QMainWindow):
             get_user32().SetForegroundWindow(wintypes.HWND(target))
         except (AttributeError, OSError):
             pass
-        self.mic_status.setText("Читаю выделенный текст из активного окна…")
+        self.mic_status.setText(tr("Читаю выделенный текст из активного окна…"))
         QTimer.singleShot(
             150,
             lambda: self._copy_selection_start(spoken, mode, target),
@@ -3357,7 +3371,7 @@ class MainWindow(QMainWindow):
             self._current_route = "Windows: выделенный текст"
             self._resolved_command(spoken, answer)
             return
-        self.mic_status.setText("Составляю краткий пересказ выделения…")
+        self.mic_status.setText(tr("Составляю краткий пересказ выделения…"))
         threading.Thread(
             target=self._selected_summary_worker,
             args=(spoken, selected),
@@ -3454,9 +3468,9 @@ class MainWindow(QMainWindow):
         if sys.platform != "win32":
             if original_text != "__GUI_SCREEN__":
                 self._current_route = "Windows UI Automation"
-                self._resolved_command(original_text, "Просмотр кнопок доступен только в Windows.")
+                self._resolved_command(original_text, tr("Просмотр кнопок доступен только в Windows."))
             else:
-                self.mic_status.setText("Просмотр кнопок доступен только в Windows.")
+                self.mic_status.setText(tr("Просмотр кнопок доступен только в Windows."))
             return
         hwnd = _foreground_hwnd()
         try:
@@ -3478,7 +3492,7 @@ class MainWindow(QMainWindow):
             return
 
         self._last_external_hwnd = hwnd
-        self.mic_status.setText("Сканирую видимые кнопки Windows UI Automation…")
+        self.mic_status.setText(tr("Сканирую видимые кнопки Windows UI Automation…"))
         try:
             from ctypes import wintypes
             get_user32().SetForegroundWindow(wintypes.HWND(hwnd))
@@ -3880,7 +3894,7 @@ class MainWindow(QMainWindow):
         if local_plan is not None:
             answer = self.agent.execute_plan(text, local_plan, confirm_callback=self.confirm_action)
             self._current_route = "браузер HTTPS" if local_plan["action"] == "open_site" else "локальные файлы Windows"
-            self._resolved_command(text, answer or "Не удалось выполнить локальное открытие.")
+            self._resolved_command(text, answer or tr("Не удалось выполнить локальное открытие."))
             return True
         if not saved_priority and not protected_workflow and (direct_app_request(text) or screenshot_request(text) or system_request(text) or direct_action_request(text)):
             self._start_adaptive_task(text)
@@ -3901,9 +3915,9 @@ class MainWindow(QMainWindow):
         known_contact = detect_discord_open_dm(text)
         if known_contact and not protected_workflow:
             if not self.online_planner.enabled():
-                self._resolved_command(text, "Для поиска пользователя Discord нужен AI с изображениями.")
+                self._resolved_command(text, tr("Для поиска пользователя Discord нужен AI с изображениями."))
                 return True
-            self.mic_status.setText("Проверяю пользователя Discord…")
+            self.mic_status.setText(tr("Проверяю пользователя Discord…"))
             threading.Thread(
                 target=self._direct_macro_worker, args=(text,),
                 kwargs={"generation": self._command_generation},
@@ -3937,12 +3951,12 @@ class MainWindow(QMainWindow):
                 self._current_route = "сложные голосовые команды"
                 self._resolved_command(
                     text,
-                    "Команда из нескольких шагов не выполнена. "
+                    tr("Команда из нескольких шагов не выполнена. "
                     "Для анализа снимков и поиска элементов включите "
-                    "онлайн AI с поддержкой изображений и проверьте API-ключ."
+                    "онлайн AI с поддержкой изображений и проверьте API-ключ.")
                 )
                 return True
-            self.mic_status.setText("AI планирует всю последовательность действий…")
+            self.mic_status.setText(tr("AI планирует всю последовательность действий…"))
             threading.Thread(
                 target=self._direct_macro_worker, args=(text,),
                 kwargs={"generation": self._command_generation},
@@ -3976,14 +3990,14 @@ class MainWindow(QMainWindow):
             self._resolved_command(text, info)
             return True
         if is_weather_question(text):
-            self.mic_status.setText("Получаю актуальный прогноз Open-Meteo…")
+            self.mic_status.setText(tr("Получаю актуальный прогноз Open-Meteo…"))
             threading.Thread(
                 target=self._direct_task_worker, args=(text, "weather"),
                 daemon=True, name="JarvisWeather",
             ).start()
             return True
         if wants_screen_read(text):
-            self.mic_status.setText("Читаю снимок экрана локально…")
+            self.mic_status.setText(tr("Читаю снимок экрана локально…"))
             threading.Thread(
                 target=self._direct_task_worker, args=(text, "screen"),
                 daemon=True, name="JarvisScreenOCR",
@@ -4026,7 +4040,7 @@ class MainWindow(QMainWindow):
             provider = self.cfg.get("online_provider", "gemini")
             label = PROVIDERS.get(provider, {}).get("label", provider)
             self.mic_status.setText(
-                f"Шаг 1/2: онлайн-планировщик {label} анализирует запрос…"
+                tr("Шаг 1/2: онлайн-планировщик {0} анализирует запрос…").format(label)
             )
             history = tuple(dict(msg) for msg in self.agent.history[-4:])
             threading.Thread(
@@ -4088,7 +4102,7 @@ class MainWindow(QMainWindow):
         self._current_route = "сохранённая команда"
         if not answer or getattr(self.agent, "last_execution_success", None) is False:
             MainWindow._mark_command_failed(self)
-        self._resolved_command(text, answer or "Команда не выполнена.")
+        self._resolved_command(text, answer or tr("Команда не выполнена."))
 
     def _safe_local_fallback(self, text, reason="", saved=None):
         """Safe non-AI execution fallback; never synthesize fake file actions."""
@@ -4119,8 +4133,7 @@ class MainWindow(QMainWindow):
             diagnostic = (": " + reason) if reason else ""
             self._resolved_command(
                 text,
-                "Системное действие НЕ выполнено" + diagnostic +
-                ". Проверьте Gemini/API или создайте пользовательскую команду.",
+                tr("Системное действие НЕ выполнено{0}. Проверьте Gemini/API или создайте пользовательскую команду.").format(diagnostic),
             )
             return
         self._start_local_chat(text, reason=reason)
@@ -4135,7 +4148,7 @@ class MainWindow(QMainWindow):
         except (TypeError, ValueError) as exc:
             self._current_route = "ошибка команды"
             MainWindow._mark_command_failed(self)
-            self._resolved_command(text, f"Недопустимая команда: {exc}")
+            self._resolved_command(text, tr("Недопустимая команда: {0}").format(exc))
             return
         self._macro_context = {
             "text": text,
@@ -4236,7 +4249,7 @@ class MainWindow(QMainWindow):
                 ctx["messages"].append("Действие отменено.")
                 MainWindow._finish_visual_macro(self)
                 return
-            self.mic_status.setText(f"Выполняется шаг {ctx['index']}: {title}")
+            self.mic_status.setText(tr("Выполняется шаг {0}: {1}").format(ctx['index'], title))
             threading.Thread(
                 target=self._macro_worker,
                 args=(dict(step), ctx["index"]), kwargs={"context": ctx},
@@ -4293,11 +4306,11 @@ class MainWindow(QMainWindow):
         # A screenshot is not sent to the cloud without user consent,
         # even when the voice shortcut was previously saved.
         if not self._allow_cloud_screenshots():
-            ctx["messages"].append("Отправка снимка отменена пользователем.")
+            ctx["messages"].append(tr("Отправка снимка отменена пользователем."))
             self._finish_visual_macro()
             return
         self._last_external_hwnd = hwnd
-        self.mic_status.setText(f"AI анализирует окно для «{label}»…")
+        self.mic_status.setText(tr("AI анализирует окно для «{0}»…").format(label))
         try:
             get_user32().SetForegroundWindow(hwnd)
         except (AttributeError, OSError):
@@ -4344,7 +4357,7 @@ class MainWindow(QMainWindow):
 
     def _start_research_or_discord_step(self, step, ctx):
         if step["action"] == "research_notepad_facts":
-            self.mic_status.setText("Получаю три факта из Википедии и проверяю Блокнот…")
+            self.mic_status.setText(tr("Получаю три факта из Википедии и проверяю Блокнот…"))
             threading.Thread(
                 target=self._research_notepad_worker,
                 args=(step["target"], ctx["index"], ctx),
@@ -4356,7 +4369,7 @@ class MainWindow(QMainWindow):
             if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска контакта Discord нужен AI с поддержкой изображений.",
                                                 "Передача снимков для поиска Discord отменена."):
                 return True
-            self.mic_status.setText(f"Проверяю Discord и открываю чат {username}…")
+            self.mic_status.setText(tr("Проверяю Discord и открываю чат {0}…").format(username))
             threading.Thread(
                 target=self._discord_open_worker,
                 args=(username, ctx["index"], ctx),
@@ -4368,7 +4381,7 @@ class MainWindow(QMainWindow):
             if not MainWindow._macro_cloud_ready(self, ctx, "Нужен AI с поддержкой изображений для поиска в Discord.",
                                                 "Отправка снимков в AI отменена."):
                 return True
-            self.mic_status.setText(f"Открываю Discord и ищу @{username}…")
+            self.mic_status.setText(tr("Открываю Discord и ищу @{0}…").format(username))
             threading.Thread(
                 target=self._discord_review_worker,
                 args=(username, ctx["index"], ctx),
@@ -4379,7 +4392,7 @@ class MainWindow(QMainWindow):
             if not MainWindow._macro_cloud_ready(self, ctx, "Для поиска и проверки Discord нужен AI с поддержкой изображений.",
                                                 "Передача снимков отменена."):
                 return True
-            self.mic_status.setText("Discord: проверяю пользователя и готовлю черновик…")
+            self.mic_status.setText(tr("Discord: проверяю пользователя и готовлю черновик…"))
             threading.Thread(
                 target=self._discord_draft_worker,
                 args=(dict(step), ctx["index"]), kwargs={"context": ctx},
@@ -4391,7 +4404,7 @@ class MainWindow(QMainWindow):
             if not MainWindow._macro_cloud_ready(self, ctx, "Включите AI с поддержкой анализа изображений для поиска Discord.",
                                                 "Согласие на отправку скриншотов не получено."):
                 return True
-            self.mic_status.setText(f"Ищу информацию и чат Discord @{username}…")
+            self.mic_status.setText(tr("Ищу информацию и чат Discord @{0}…").format(username))
             threading.Thread(
                 target=self._discord_draft_worker,
                 args=(dict(step), ctx["index"]), kwargs={"context": ctx},
@@ -4441,7 +4454,7 @@ class MainWindow(QMainWindow):
         if step["action"] in MainWindow._PAUSES:
             count = int(step["target"])
             factor, unit = MainWindow._PAUSES[step["action"]]
-            self.mic_status.setText(f"Пауза {count} {unit} (шаг {ctx['index']})")
+            self.mic_status.setText(tr("Пауза {0} {1} (шаг {2})").format(count, tr(unit), ctx['index']))
             self._schedule_macro_step(count * factor, ctx)
             return True
         if step["action"] == "run_command":
@@ -4505,7 +4518,7 @@ class MainWindow(QMainWindow):
                                         "location": entry.get("location", "desktop"), "appid": entry.get("appid")}]
         inner = [validate_step(item) if item.get("action") in CATALOG else dict(item) for item in inner]
         ctx["steps"][ctx["index"]:ctx["index"]] = inner
-        self.mic_status.setText(f"Выполняю команду «{entry['title']}»…")
+        self.mic_status.setText(tr("Выполняю команду «{0}»…").format(entry['title']))
         self._schedule_macro_step(0, ctx)
 
     def _finish_visual_macro(self):
@@ -4746,7 +4759,7 @@ class MainWindow(QMainWindow):
             self._finish_visual_macro()
             return
         self.mic_status.setText(
-            f"Проверяю чат @{draft.username} и подготавливаю одобренный текст…"
+            tr("Проверяю чат @{0} и подготавливаю одобренный текст…").format(draft.username)
         )
         threading.Thread(
             target=self._discord_send_worker,
@@ -5106,12 +5119,12 @@ class MainWindow(QMainWindow):
         """Initiate one explicit voice call via the verified individual DM."""
         self._current_route = "Discord: голосовой звонок"
         if not self.online_planner.enabled():
-            self._resolved_command(text, "Для звонка через интерфейс Discord нужен AI с поддержкой изображений.")
+            self._resolved_command(text, tr("Для звонка через интерфейс Discord нужен AI с поддержкой изображений."))
             return
         if not self._allow_cloud_screenshots():
-            self._resolved_command(text, "Звонок Discord отменён: анализ снимков не разрешён.")
+            self._resolved_command(text, tr("Звонок Discord отменён: анализ снимков не разрешён."))
             return
-        self.mic_status.setText("Ищу пользователя Discord и кнопку голосового вызова…")
+        self.mic_status.setText(tr("Ищу пользователя Discord и кнопку голосового вызова…"))
         threading.Thread(
             target=self._discord_call_visual_worker, args=(text, username),
             daemon=True, name="JarvisDiscordVoiceCall",
@@ -5146,15 +5159,15 @@ class MainWindow(QMainWindow):
         language = reply_language(self.cfg, text)
         if action == "status":
             if not self.online_planner.enabled():
-                self._resolved_command(text, "Для проверки Discord нужен AI с изображениями.")
+                self._resolved_command(text, tr("Для проверки Discord нужен AI с изображениями."))
                 return
             if not self._allow_cloud_screenshots():
-                self._resolved_command(text, "Анализ окна Discord отменён.")
+                self._resolved_command(text, tr("Анализ окна Discord отменён."))
                 return
             self._current_route = "Discord: быстрая проверка"
-            self.mic_status.setText("Смотрю на Discord…")
+            self.mic_status.setText(tr("Смотрю на Discord…"))
         else:
-            self._current_route = "Discord: горячая клавиша " + action
+            self._current_route = tr("Discord: горячая клавиша") + " " + action
         threading.Thread(target=self._discord_quick_worker, args=(text, action, language),
                          daemon=True, name="JarvisDiscordQuick").start()
 
@@ -5231,13 +5244,13 @@ class MainWindow(QMainWindow):
 
     def _start_discord_headphones_screenshot(self, text):
         if not self.online_planner.enabled():
-            self._resolved_command(text, "Для проверки наушников Discord нужен AI с изображениями.")
+            self._resolved_command(text, tr("Для проверки наушников Discord нужен AI с изображениями."))
             return
         if not self._allow_cloud_screenshots():
-            self._resolved_command(text, "Анализ окна Discord отменён.")
+            self._resolved_command(text, tr("Анализ окна Discord отменён."))
             return
         self._current_route = "Discord: проверка состояния наушников"
-        self.mic_status.setText("Проверяю наушники Discord…")
+        self.mic_status.setText(tr("Проверяю наушники Discord…"))
         threading.Thread(
             target=self._discord_headphones_worker,
             args=(text,), daemon=True, name="JarvisDiscordHeadphones",
@@ -5271,13 +5284,13 @@ class MainWindow(QMainWindow):
         self._current_route = "Steam: проверка своего аккаунта"
         if not self.online_planner.enabled():
             self._resolved_command(
-                text, "Для чтения имени в Steam требуется онлайн AI с анализом изображений."
+                text, tr("Для чтения имени в Steam требуется онлайн AI с анализом изображений.")
             )
             return
         if not self._allow_cloud_screenshots():
-            self._resolved_command(text, "Анализ окна Steam отменён.")
+            self._resolved_command(text, tr("Анализ окна Steam отменён."))
             return
-        self.mic_status.setText("Открываю Steam и проверяю имя аккаунта…")
+        self.mic_status.setText(tr("Открываю Steam и проверяю имя аккаунта…"))
         threading.Thread(
             target=self._steam_profile_worker,
             args=(text,), daemon=True, name="JarvisSteamOwnProfile",
@@ -5334,7 +5347,7 @@ class MainWindow(QMainWindow):
                 raise RuntimeError("Сначала выберите окно другой программы.")
         except (OSError, RuntimeError, ValueError, PermissionError) as exc:
             self._current_route = "Windows: локальные клавиши и мышь"
-            self._resolved_command(text, "Не удалось отправить ввод: " + str(exc)[:145])
+            self._resolved_command(text, tr("Не удалось отправить ввод:") + " " + str(exc)[:145])
             return
         self._current_route = "Windows: локальные клавиши и мышь"
         if len(safe) > 1:
@@ -5356,16 +5369,16 @@ class MainWindow(QMainWindow):
         if not self.online_planner.enabled():
             self._current_route = "Discord: визуальное управление"
             self._resolved_command(
-                text, "Для визуального поиска кнопки микрофона в Discord "
-                "нужен включённый AI с поддержкой изображений и API-ключ."
+                text, tr("Для визуального поиска кнопки микрофона в Discord "
+                "нужен включённый AI с поддержкой изображений и API-ключ.")
             )
             return
         approved = self._allow_cloud_screenshots()
         if not approved:
             self._current_route = "Discord: визуальное управление"
-            self._resolved_command(text, "Визуальное управление микрофоном отменено.")
+            self._resolved_command(text, tr("Визуальное управление микрофоном отменено."))
             return
-        self.mic_status.setText("Проверяю окно Discord и кнопку микрофона…")
+        self.mic_status.setText(tr("Проверяю окно Discord и кнопку микрофона…"))
         threading.Thread(
             target=self._discord_mic_visual_worker,
             args=(text,), daemon=True, name="JarvisDiscordMicVisual",
@@ -5486,12 +5499,12 @@ class MainWindow(QMainWindow):
         if proposal is None:
             self._current_route = "AI визуальных действий"
             self._resolved_command(
-                text, "Команда не выполнена: " + (error or "нет подходящего плана")
+                text, tr("Команда не выполнена:") + " " + (error or tr("нет подходящего плана"))
             )
             return
         steps = proposal.get("steps", [])
         if not steps:
-            self._resolved_command(text, "AI не нашёл допустимых действий.")
+            self._resolved_command(text, tr("AI не нашёл допустимых действий."))
             return
         from luxai.macro_planner import detect_discord_text_request, validate_generated_macro
         requested_message = detect_discord_text_request(text)
@@ -5510,7 +5523,7 @@ class MainWindow(QMainWindow):
             "⚠ AI предлагает выполнить следующую последовательность:\n" +
             summary[:1600] + "\n\nПродолжить?"
         ):
-            self._resolved_command(text, "Команда отменена пользователем.")
+            self._resolved_command(text, tr("Команда отменена пользователем."))
             return
         self._run_saved_steps(text, steps)
 
@@ -5535,7 +5548,7 @@ class MainWindow(QMainWindow):
         label = PROVIDERS.get(provider, {}).get("label", provider)
         if not proposal:
             error = self.online_planner.last_error or "не удалось получить план"
-            self.mic_status.setText("Ошибка онлайн-планировщика: " + error)
+            self.mic_status.setText(tr("Ошибка онлайн-планировщика:") + " " + error)
             self._safe_local_fallback(text, f"{label}: {error}")
             return
 
@@ -5552,7 +5565,7 @@ class MainWindow(QMainWindow):
             return
 
         self.mic_status.setText(
-            f"Шаг 2/2: локальный исполнитель выполняет план {label}…"
+            tr("Шаг 2/2: локальный исполнитель выполняет план {0}…").format(label)
         )
         try:
             answer = self.agent.execute_plan(
@@ -5586,7 +5599,7 @@ class MainWindow(QMainWindow):
             return
         self._current_route = "локальный GGUF"
         suffix = f" ({reason})" if reason else ""
-        self.mic_status.setText("Локальный ИИ готовит ответ…" + suffix)
+        self.mic_status.setText(tr("Локальный ИИ готовит ответ…") + suffix)
         threading.Thread(
             target=self._local_thread, args=(text,),
             kwargs={"generation": getattr(self, "_command_generation", 0)},
@@ -5647,7 +5660,7 @@ class MainWindow(QMainWindow):
                 self.extensions_runtime.pet_event("error" if failed else "done")
         except Exception:
             pass
-        group["routes"].append(self._current_route or "локально")
+        group["routes"].append(self._current_route or tr("локально"))
         self._current_route = ""
         self._processing = False
         self._active_text = None
@@ -5677,7 +5690,7 @@ class MainWindow(QMainWindow):
                                         "en": "Waiting for your answer." if status == "waiting" else "Completion is unverified.",
                                         "ro": "Aștept răspunsul tău." if status == "waiting" else "Finalizarea nu este verificată."}[reply_language(self.cfg)])
             else:
-                self.mic_status.setText("Готово: " + (", ".join(routes) or "локально"))
+                self.mic_status.setText(tr("Готово:") + " " + (", ".join(tr(route) for route in routes) or tr("локально")))
             origin = group.get("origin") or {}
             if self.cfg.get("tts_enabled", True) and origin.get("speak", True) and not group.get("quiet"):
                 self._queue_speech(result, reply_language(self.cfg, group.get("original_text", "")))
@@ -5703,7 +5716,7 @@ class MainWindow(QMainWindow):
                 break
         stop_voice_output()
         if not self._closed:
-            self.mic_status.setText("Jarvis: воспроизведение остановлено.")
+            self.mic_status.setText(tr("Jarvis: воспроизведение остановлено."))
 
     def _queue_speech(self, text, language):
         if self._closed:

@@ -1,3 +1,11 @@
+## 0.4.6t — Consistent menus, file recovery and runtime fixes (2026-12-19)
+
+- Use the command menu styling in settings, extensions, editors, suggestions and popup menus. Mark the current choice, show app icons in island slots and avoid accidental changes while scrolling.
+- Improve short offline Romanian, French and Bulgarian detection. Absorb one more phrase of live audio and show the cumulative duration skipped during sustained overload.
+- Pick a specific existing text file outside the standard folders, remember it locally while unchanged and forget it on request. Recover a verified backup to a new file. Handle larger HTML pages through bounded, unique local replacements while preserving scripts.
+- Keep protected Word paragraphs unchanged during edits elsewhere. Allow more local Excel formulas, references within a workbook and up to 150 explicitly selected cells on one sheet of a large workbook. Edit PowerPoint table paragraphs with review and export to a copy.
+- Reuse validated commands until the library changes. Localize runtime status, route and failure messages in English and Romanian.
+
 ## 0.4.6s — Island control centre and media controls (2026-12-18)
 
 - Open the grid for on-demand CPU and memory readings, master volume and six configurable Windows app shortcuts. The gear opens the favourites section. Pin and collapse controls work at either screen edge.

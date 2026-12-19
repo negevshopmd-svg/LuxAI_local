@@ -136,6 +136,7 @@ class PhraseSegmenter:
         self.heard_speech = False
         self.quiet_frames = 0
         self._pending = np.zeros(0, dtype=np.float32)
+        self.backlog_seconds = MAX_BACKLOG_SECONDS
         self.dropped_seconds = 0.0  # audio skipped because recognition could not keep up
 
     def feed(self, audio: np.ndarray) -> None:
@@ -154,7 +155,7 @@ class PhraseSegmenter:
                 self.quiet_frames += 1
         if self.heard_speech:
             self.buffer = np.concatenate([self.buffer, chunk])
-            limit = int(SAMPLE_RATE * MAX_BACKLOG_SECONDS) // FRAME * FRAME
+            limit = int(SAMPLE_RATE * self.backlog_seconds) // FRAME * FRAME
             if len(self.buffer) > limit:
                 extra = len(self.buffer) - limit
                 self.buffer = self.buffer[extra:]
@@ -184,7 +185,9 @@ class PhraseSegmenter:
 
     def cut_point(self) -> int:
         """Sample index after the quietest 30 ms frame in the last 1.5 s (between words)."""
-        rms = frame_rms(self.buffer)
+        # A backlog is several phrases. Find a boundary near the first five seconds.
+        length = int(MAX_PHRASE_SECONDS * SAMPLE_RATE) // FRAME * FRAME
+        rms = frame_rms(self.buffer[:length])
         if not len(rms):
             return len(self.buffer)
         first = max(1, len(rms) - int(CUT_SEARCH_SECONDS * SAMPLE_RATE / FRAME))
@@ -214,7 +217,7 @@ class CaptionEngine:
     """Recognition thread. Callbacks run on that thread — re-emit them as Qt signals."""
 
     def __init__(self, model_provider, language, on_partial, on_final, on_error=None,
-                 precise_provider=None, on_correct=None, on_correct_many=None):
+                 precise_provider=None, on_correct=None, on_correct_many=None, on_gap=None):
         self.model_provider = model_provider
         # Hybrid mode: ``model_provider`` is the fast draft model; every finished line is read again by
         # ``precise_provider`` on its own thread and ``on_correct(draft, precise)`` replaces it.
@@ -237,7 +240,9 @@ class CaptionEngine:
         self.on_partial = on_partial
         self.on_final = on_final
         self.on_error = on_error
-        self.segmenter = PhraseSegmenter()
+        self.on_gap = on_gap
+        self._reported_gap = 0.0
+        self.segmenter = self._new_segmenter()
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread = None
@@ -245,7 +250,16 @@ class CaptionEngine:
         self._partial_text = ""
         self.paused = False  # film mode: prepared lines are shown, live recognition rests
 
+    @staticmethod
+    def _new_segmenter():
+        # Keep an extra phrase for short CPU spikes, with a hard limit for sustained overload.
+        segmenter = PhraseSegmenter()
+        segmenter.backlog_seconds += MAX_PHRASE_SECONDS
+        return segmenter
+
     def feed(self, audio: np.ndarray) -> None:
+        if self.paused or self._stop.is_set():
+            return
         with self._lock:
             self.segmenter.feed(audio)
 
@@ -336,12 +350,19 @@ class CaptionEngine:
         with self._lock:
             segmenter = self.segmenter
             finished = segmenter.phrase_finished()
-            paused = finished and segmenter.paused
+            paused = finished and segmenter.paused and segmenter.seconds <= MAX_PHRASE_SECONDS + 0.5
+            lost = segmenter.dropped_seconds - self._reported_gap
+            if lost > 0:
+                self._reported_gap = segmenter.dropped_seconds
+                # Partial timestamps and language context referred to the skipped samples.
+                self._partial_len, self._partial_text, self._prompt = 0, "", ""
             if finished:
                 audio = segmenter.take() if paused else segmenter.take(segmenter.cut_point())
             else:
                 audio = segmenter.buffer.copy()
             speaking = segmenter.heard_speech
+        if lost > 0 and self.on_gap is not None:
+            self.on_gap(self._reported_gap)
         if finished:
             # The last partial already read (almost) this audio: no second pass.
             extra = frame_rms(audio[self._partial_len:]) if self._partial_len <= len(audio) else None
@@ -491,7 +512,8 @@ class CaptionEngine:
                         raise RuntimeError("speech model is not loaded")
                 if self.paused:
                     with self._lock:
-                        self.segmenter = PhraseSegmenter()  # nothing old is read when it resumes
+                        self.segmenter = self._new_segmenter()
+                        self._reported_gap = 0.0
                     self._partial_len, self._partial_text = 0, ""
                     self._stop.wait(0.1)
                     continue
@@ -504,7 +526,7 @@ class CaptionEngine:
 
 
 # -- the bar -------------------------------------------------------------------
-from PySide6.QtCore import QPoint, Qt, Signal  # noqa: E402
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal  # noqa: E402
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter  # noqa: E402
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget  # noqa: E402
 
@@ -575,6 +597,10 @@ class CaptionBar(QWidget):
         # their own progress. Used only while it has one entry per line.
         self.line_reveal: list[tuple[int, int]] = []
         self.placeholder = ""
+        self._gap = ""
+        self._gap_timer = QTimer(self)
+        self._gap_timer.setSingleShot(True)
+        self._gap_timer.timeout.connect(lambda: self.show_gap(""))
         row = QHBoxLayout(self)
         row.setContentsMargins(6, 8, 6, 8)
         row.setSpacing(6)
@@ -704,6 +730,14 @@ class CaptionBar(QWidget):
             shown.append((self.partial, self.partial_translation))
         return shown[-self.max_lines:]
 
+    def show_gap(self, notice):
+        self._gap = notice
+        if notice:
+            self._gap_timer.start(6500)
+        else:
+            self._gap_timer.stop()
+        self.show_text()
+
     def show_text(self):
         import html
         small = max(10, int(self.font_size * 0.8))
@@ -733,6 +767,8 @@ class CaptionBar(QWidget):
             blocks.append("".join(parts))
         if not blocks and self.placeholder:
             blocks.append(f"<div style='margin:0; font-size:{small}px; color:rgba(255,255,255,0.6);'>{html.escape(self.placeholder)}</div>")
+        if self._gap:
+            blocks.insert(0, f"<div style='font-size:14px;color:#ffd166;'>{html.escape(self._gap)}</div>")
         self.text.setText("".join(blocks))
         inner = max(200, self.width() - 90)
         self.text.setFixedHeight(max(24, self.text.heightForWidth(inner)))

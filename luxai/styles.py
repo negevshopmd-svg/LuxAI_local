@@ -917,7 +917,34 @@ QCalendarWidget QAbstractItemView {
 QCalendarWidget QAbstractItemView:disabled {
     color: $muted;
 }
+QMenu, QListView#JarvisChoices {
+    background: $surface;
+    color: $text;
+    border: 1px solid $border;
+    border-radius: 12px;
+    padding: 6px;
+    font-size: 13px;
+}
+QMenu::item {
+    padding: 8px 22px 8px 16px;
+    min-height: 17px;
+    border-radius: 6px;
+}
+QMenu::item:selected { background: $hover; }
+QMenu::item:disabled { color: $muted; }
+QMenu::separator { height: 1px; background: $border; margin: 6px 8px; }
+QMenu::icon { left: 10px; width: 16px; height: 16px; }
+QFrame#JarvisChoiceWindow { background: transparent; border: none; padding: 0; }
+QListView#JarvisChoices {
+    alternate-background-color: $selection;
+    selection-background-color: $hover;
+    outline: 0;
+}
+/* QCompleter allocates only six extra vertical pixels, including the frame. */
+QListView#JarvisChoices[completion="true"] { padding: 2px 6px; }
+QListView#JarvisChoices:disabled { color: $muted; }
 QComboBox {
+    combobox-popup: 0;
     padding-right: 29px;
 }
 QComboBox::drop-down {

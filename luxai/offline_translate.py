@@ -129,7 +129,23 @@ def supports(source: str, target: str) -> bool:
 def source_language(text: str) -> str:
     """The language code of ``text`` for the model, or "" when it cannot be told."""
     value = str(text or "")[:4096]
-    lowered = value.casefold()
+    lowered = value.casefold().replace("’", "'").replace("‑", "-").replace("–", "-")
+    # Short messages often contain too little context for character n-grams. Use
+    # distinctive words and contractions, not shared words like "la" on their own.
+    tokens = re.findall(r"[^\W\d_]+", lowered)
+    if 0 < len(tokens) <= 8:
+        cues = {
+            "ro": {"revedere", "inteles", "înțeles", "înţeles", "înțeleg", "inteleg", "mulțumesc",
+                   "multumesc", "mulțumim", "multumim", "curând", "curand", "bună", "scuze"},
+            "fr": {"beaucoup", "bonjour", "bonsoir", "merci", "bientôt", "revoir", "bienvenue", "désolé"},
+            "bg": {"здравей", "здравейте", "здрасти", "довиждане", "благодаря", "доброутро",
+                   "хубав", "утре", "добър", "вечерта", "моля", "какво", "къде"},
+        }
+        found = [code for code, words in cues.items() if words.intersection(tokens)]
+        if len(found) == 1:
+            return found[0]
+        if re.search(r"\b(?:n-am|n-ai|n-are|n-ați|n-au|mi-am|ne-am|s-a|ți-am|nu-mi)\b", lowered):
+            return "ro"
     short = lowered.strip(" .!?…,-–—")
     if short in ("da", "nu", "pa", "buna", "bine", "mersi", "multumesc", "mulțumesc", "salut"):
         return "ro"

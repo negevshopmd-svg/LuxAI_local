@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import time
 
+from luxai.ui_choices import ChoiceBox
 from PySide6.QtCore import QDate, QPoint, QSize, Qt, QTime, QTimer, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QBoxLayout, QCheckBox, QComboBox, QDateEdit, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
+    QBoxLayout, QCheckBox, QDateEdit, QDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout,
     QInputDialog, QKeySequenceEdit, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QPushButton, QScrollArea, QSizeGrip, QSizePolicy, QTimeEdit, QToolButton,
     QSpinBox, QToolTip, QVBoxLayout, QWidget,
@@ -712,7 +713,7 @@ class CommandEditor(QDialog):
         form = QFormLayout(panel)
         form.setContentsMargins(0, 3, 0, 0)
         form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.schedule_mode = QComboBox()
+        self.schedule_mode = ChoiceBox()
         for label, mode in (("Ежедневно", "daily"), ("Один раз", "once"), ("По дням недели", "weekly"),
                             ("Каждые N минут", "interval")):
             self.schedule_mode.addItem(label, mode)
@@ -753,7 +754,7 @@ class CommandEditor(QDialog):
         panel.setObjectName("EditorPlain")
         row = QVBoxLayout(panel)
         row.setContentsMargins(0, 3, 0, 0)
-        self.event_type = QComboBox()
+        self.event_type = ChoiceBox()
         self.event_type.addItem("При запуске приложения", "app_started")
         self.event_type.addItem("При подключении наушников", "headphones_connected")
         from luxai.command_events import EVENTS
@@ -765,7 +766,7 @@ class CommandEditor(QDialog):
         self._event_program = settings.get("app") if settings.get("app") not in APP_TARGETS else None
         self._event_extra = {key: settings[key] for key in ("cooldown", "minutes", "percent") if key in settings}
         row.addWidget(self.event_type)
-        self.event_app = QComboBox()
+        self.event_app = ChoiceBox()
         for app in sorted(APP_TARGETS):
             self.event_app.addItem(APP_LABELS.get(app, app.title()), app)
         self.event_app.setCurrentIndex(max(0, self.event_app.findData(settings.get("app", "telegram"))))
@@ -842,7 +843,7 @@ QLabel#ActionGrip {{ color: {p['muted']}; font-size: 14px; }}
 QLabel#ActionRowTitle {{ color: {p['text']}; font-size: 13px; font-weight: 600; }}
 QLabel#EditorRowTitle {{ color: {p['text']}; font-size: 13px; font-weight: 600; }}
 QFrame#AdvancedLine {{ background: {p['border']}; border: none; }}
-QFrame#CommandActionRow QLineEdit, QFrame#CommandActionRow QComboBox, QFrame#CommandActionRow QSpinBox {{
+QFrame#CommandActionRow QLineEdit, QFrame#CommandActionRow QFrame#CommandActionRow QSpinBox {{
     padding: 5px 9px; border-radius: 8px; }}
 """)
         refresh_icons(self, theme, p["accent"])

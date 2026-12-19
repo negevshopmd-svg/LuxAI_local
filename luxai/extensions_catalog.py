@@ -1591,6 +1591,8 @@ BASIC_NOTE["desktop_pet"] = L(
 BASIC_ACTIONS = {"notification_reader": ("test",)}
 # Short names in the right-hand navigation (the card keeps its full title).
 NAV_TITLES = {
+    ("status_island", "priority"): L("Приоритеты", "Priorities", "Priorități"),
+    ("status_island", "flash"): L("События", "Pop-up events", "Evenimente"),
     ("clipboard_history", "storage"): L("Хранение", "Storage", "Stocare"),
     ("clipboard_history", "exclude"): L("Исключения", "Exclusions", "Excepții"),
 }

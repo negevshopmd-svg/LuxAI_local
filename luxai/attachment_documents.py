@@ -324,23 +324,24 @@ def extract_docx(data: bytes, *, max_chars: int = 24_000) -> tuple[str, tuple[st
     return text, tuple(warnings)
 
 
+def _plain_paragraph(paragraph):
+    for child in paragraph:
+        if child.tag == WORD_NAMESPACE + "pPr":
+            continue
+        if child.tag != WORD_NAMESPACE + "r":
+            return False
+        for content in child:
+            if content.tag not in {WORD_NAMESPACE + name for name in ("rPr", "t", "tab", "br", "cr")}:
+                return False
+            if content.tag == WORD_NAMESPACE + "br" and content.get(WORD_NAMESPACE + "type", "textWrapping") != "textWrapping":
+                return False
+    return True
+
+
 def _editable_paragraphs(root: ElementTree.Element) -> list[ElementTree.Element] | None:
     body = root.find(WORD_NAMESPACE + "body")
     paragraphs = list(body.iter(WORD_NAMESPACE + "p"))
-    if not paragraphs:
-        return None
-    for paragraph in paragraphs:
-        for child in paragraph:
-            if child.tag == WORD_NAMESPACE + "pPr":
-                continue
-            if child.tag != WORD_NAMESPACE + "r":
-                return None
-            for content in child:
-                if content.tag not in {WORD_NAMESPACE + name for name in ("rPr", "t", "tab", "br", "cr")}:
-                    return None
-                if content.tag == WORD_NAMESPACE + "br" and content.get(WORD_NAMESPACE + "type", "textWrapping") != "textWrapping":
-                    return None
-    return paragraphs
+    return paragraphs if any(_plain_paragraph(p) for p in paragraphs) else None
 
 
 def docx_editable(data: bytes) -> bool:
@@ -403,6 +404,27 @@ def rewrite_docx(data: bytes, new_text: str) -> bytes:
     for paragraph, replacement in zip(paragraphs, lines):
         if replacement == _paragraph_text(paragraph):
             continue
+        if not _plain_paragraph(paragraph):
+            raise ValueError("Keep paragraphs with fields, links or embedded objects unchanged.")
+        # A small correction in one run should not flatten bold, colour or italic spans.
+        original = _paragraph_text(paragraph)
+        if not any(c in original + replacement for c in ("\t", "\v")):
+            first = 0
+            while first < min(len(original), len(replacement)) and original[first] == replacement[first]:
+                first += 1
+            tail = 0
+            while tail + first < min(len(original), len(replacement)) and original[-1-tail] == replacement[-1-tail]:
+                tail += 1
+            offset = 0
+            for node in paragraph.iter(WORD_NAMESPACE + "t"):
+                end = offset + len(node.text or "")
+                if offset <= first and end >= len(original) - tail:
+                    node.text = replacement[offset:len(replacement) - (len(original) - end)]
+                    node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                    break
+                offset = end
+            if _paragraph_text(paragraph) == replacement:
+                continue
         old_run = paragraph.find(WORD_NAMESPACE + "r")
         run_properties = old_run.find(WORD_NAMESPACE + "rPr") if old_run is not None else None
         for child in list(paragraph):

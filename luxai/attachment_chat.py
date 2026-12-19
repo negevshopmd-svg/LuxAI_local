@@ -57,9 +57,11 @@ _OFFICE_EDITS = (
     'For XLSX or PPTX the following rules replace the content field rule above. '
     'For an editable XLSX, use {"attachment_id":"id","operations":[{"sheet":"exact name","cell":"A2",'
     '"value":12}]} instead of content. Values may be strings, numbers, booleans, null or {"formula":"=SUM(A2:A9)"}. '
-    'Formulas are same-sheet only and may use SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, ROUND, IF, AND, OR, ABS. '
+    'Formulas may reference sheets in this workbook. Use local functions such as SUM, AVERAGE, MIN, MAX, '
+    'COUNT, COUNTA, ROUND, IF, AND, OR, ABS, SUMIF, SUMIFS, COUNTIF, COUNTIFS, IFERROR, VLOOKUP, INDEX and MATCH. '
     'For an editable PPTX, use {"attachment_id":"id","operations":[{"slide":1,"shape":2,'
     '"paragraph":1,"text":"replacement paragraph"}]}. Indices are 1-based, matching the supplied snapshot. '
+    'For a PPTX table cell also specify "row" and "column" with the paragraph number. '
     'To add a PowerPoint slide use {"append":{"title":"heading","bullets":["one short point"]}} in operations. '
     'Propose changes only to files the user asked to edit. The user reviews and saves a revised Office copy.'
 )
@@ -105,18 +107,25 @@ def _system(config, text):
         "whose can_propose_edit is true; never invent a path, ID or source content. "
         "The content is the complete replacement, not a patch or partial excerpt. "
         "Preserve unaffected content and the user's requested format. DOCX edits "
-        "should preserve paragraph count (one paragraph per newline); PDF changes "
+        "should preserve paragraph count (one paragraph per newline). Keep paragraphs "
+        "with fields or hyperlinks unchanged. PDF changes "
         "can only be exported as a reviewed text copy. All changes require the "
         "user to review and apply separately. Do not return edits for images or "
         "truncated documents."
     )
 
 
-def _context(attachments, *, local=False):
-    """Return bounded context plus IDs whose complete original was provided."""
+class _EditScope(set):
+    def __init__(self):
+        super().__init__()
+        self.cells = {}
+
+
+def _context(attachments, *, local=False, request=""):
+    """Allow a complete original or a fully provided, bounded selection of Excel cells."""
     remaining = MAX_LOCAL_CONTEXT_CHARS if local else MAX_CONTEXT_CHARS
     byte_remaining = MAX_LOCAL_CONTEXT_CHARS if local else None
-    documents, allowed, warnings = [], set(), []
+    documents, allowed, warnings = [], _EditScope(), []
     for item in attachments:
         original = str(item.text or "")
         notes = list(getattr(item, "warnings", ()) or ())
@@ -128,14 +137,27 @@ def _context(attachments, *, local=False):
             except (AttachmentError, OSError, ValueError) as exc:
                 original = ""
                 notes.append(str(exc))
+        scope = None
+        if (item.kind == "xlsx" and request and (item.truncated or len(original) > remaining or
+                (local and len(original.encode("utf-8")) > byte_remaining))):
+            from luxai.office_files import requested_cells
+            try:
+                section = requested_cells(item.content, request)
+            except (ValueError, OSError, KeyError, TypeError):
+                section = None
+            if section:
+                original, scope = section
+                notes = ["Focused view of requested cells only. Other rows are not shown."]
         supplied = original[:remaining]
         if byte_remaining is not None:
             supplied = supplied.encode("utf-8")[:byte_remaining].decode("utf-8", errors="ignore")
             byte_remaining -= len(supplied.encode("utf-8"))
         remaining -= len(supplied)
-        truncated = bool(getattr(item, "truncated", False) or len(supplied) != len(original))
+        truncated = bool((getattr(item, "truncated", False) and not scope) or len(supplied) != len(original))
+        if scope and not truncated:
+            allowed.cells[item.id] = scope
         office_edit = item.kind in {"xlsx", "pptx"} and getattr(item, "editable", False)
-        can_edit = not truncated and (office_edit or
+        can_edit = not truncated and (bool(scope) or office_edit or
                    (item.kind in {"text", "docx", "pdf"} and (bool(original) or item.kind == "text")))
         if can_edit:
             allowed.add(item.id)
@@ -160,10 +182,11 @@ def attachment_messages(text, attachments, config, provider, *, local=False, all
         prompt = json.dumps({"request": str(text)[:12_000]}, ensure_ascii=False)
         return [{"role": "system", "content": _draft_system(config, text, office_kind)},
                 {"role": "user", "content": prompt}], set(), ()
-    documents, allowed, warnings = _context(attachments, local=local)
+    documents, allowed, warnings = _context(attachments, local=local, request=text)
     editing = wants_attachment_edit(text) if allow_edits is None else bool(allow_edits)
     if not editing:
         allowed.clear()
+        allowed.cells.clear()
         for document in documents:
             document["can_propose_edit"] = False
     prompt = json.dumps({"request": str(text)[:12_000], "attachments": documents},
@@ -222,7 +245,8 @@ def _decode_reply(raw, attachments, allowed, source, warnings=(), *, office_kind
         if total > MAX_EDIT_CHARS:
             raise ValueError("Attachment edits exceed the size limit")
         seen.add(identifier)
-        proposal = (propose_office_edit(item, change[field]) if office
+        cells = getattr(allowed, "cells", {}).get(identifier)
+        proposal = (propose_office_edit(item, change[field], cells=cells) if office
                     else propose_text_edit(attachments, identifier, change[field]))
         proposals.append(proposal)
     return AttachmentReply(answer.strip(), tuple(proposals), source, tuple(warnings), generated=True)

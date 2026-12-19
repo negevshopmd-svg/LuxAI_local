@@ -7,10 +7,11 @@ QPushButton. Colours come from the application stylesheet (luxai/styles.py), geo
 """
 from __future__ import annotations
 
+from luxai.ui_choices import ChoiceBox, ChoiceCompleter
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QFileDialog, QFormLayout, QFrame, QHBoxLayout,
+    QFileDialog, QFormLayout, QFrame, QHBoxLayout,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton, QScrollArea,
     QSizePolicy, QSpinBox, QVBoxLayout, QWidget,
 )
@@ -257,7 +258,7 @@ class ActionOptionsDialog(ScrimDialog):
         return lambda: ""
 
     def _combo(self, items, value, label):
-        combo = QComboBox()
+        combo = ChoiceBox()
         for text, data in items:
             combo.addItem(text, data)
         self._choose(combo, value)
@@ -329,7 +330,7 @@ class ActionOptionsDialog(ScrimDialog):
         self.target = QLineEdit(str(self.current_step.get("target", "")))
         self.target.setPlaceholderText("Например: Telegram, Discord, Блокнот")
         self.target.setMaxLength(90)
-        completer = QCompleter(sorted(set(APP_LABELS.values())), self.target)
+        completer = ChoiceCompleter(sorted(set(APP_LABELS.values())), self.target)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.target.setCompleter(completer)
         self.form.addRow("Программа", self.target)

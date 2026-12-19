@@ -21,13 +21,18 @@ import zipfile
 _MAX_BYTES = 10 * 1024 * 1024
 _MAX_XML_BYTES = 8 * 1024 * 1024
 _MAX_EXPANSION = 40 * 1024 * 1024
-_MAX_ROWS, _MAX_COLS = 200, 32
+_MAX_ROWS, _MAX_COLS = 1000, 64
 _MAX_SHEETS, _MAX_SLIDES = 12, 40
 _MAX_EDITS = 150
 _MAIN_PART = {"xlsx": "xl/workbook.xml", "pptx": "ppt/presentation.xml"}
 _XML_DECLARATION = re.compile(br"<!\s*(?:DOCTYPE|ENTITY)\b", re.I)
 _CELL = re.compile(r"\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}")
-_FUNCTIONS = frozenset({"SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "ROUND", "IF", "AND", "OR", "ABS"})
+_FUNCTIONS = frozenset("""
+SUM AVERAGE MIN MAX COUNT COUNTA ROUND IF AND OR ABS SUMIF SUMIFS COUNTIF COUNTIFS
+AVERAGEIF AVERAGEIFS IFERROR NOT ROUNDUP ROUNDDOWN INT MOD MEDIAN SMALL LARGE
+VLOOKUP HLOOKUP INDEX MATCH LEFT RIGHT MID LEN TRIM UPPER LOWER CONCATENATE
+DATE DAY MONTH YEAR TODAY COUNTBLANK PRODUCT
+""".split())
 
 
 @dataclass(frozen=True)
@@ -148,10 +153,11 @@ def _slide_preview(data, max_chars):
                 table = shape.table
                 truncated |= len(table.rows) > _MAX_ROWS or len(table.columns) > _MAX_COLS
                 entries = (
-                    (f"shape {shape_no} row {row_no} column {column_no}", cell.text)
+                    (f"shape {shape_no} row {row_no} column {column_no} paragraph {i}", para.text)
                     for row_no, row in enumerate(islice(table.rows, _MAX_ROWS), 1)
                     for column_no, cell in enumerate(islice(row.cells, _MAX_COLS), 1)
                     if not cell.is_spanned
+                    for i, para in enumerate(cell.text_frame.paragraphs, 1)
                 )
             elif shape.has_text_frame:
                 entries = ((f"shape {shape_no} paragraph {i}", p.text)
@@ -188,10 +194,54 @@ def _address(value):
     return row, col
 
 
-def _formula(expression):
+def requested_cells(data, request):
+    """A small, explicit A1 selection can be reviewed even when the whole workbook cannot."""
+    from openpyxl import load_workbook
+    from openpyxl.utils.cell import get_column_letter
+
+    references = re.findall(r"(?<![\w$])(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4})(?:\s*:\s*(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4}))?(?!\w)", request[:12000])
+    if not references or len(references) > 50:
+        return None
+    cells = set()
+    for a, b in references:
+        top, left = _address(a.upper())
+        bottom, right = _address((b or a).upper())
+        if bottom < top or right < left or (bottom-top+1)*(right-left+1) > 150:
+            return None
+        cells.update((row, col) for row in range(top, bottom+1) for col in range(left, right+1))
+        if len(cells) > 150:
+            return None
+    _check_package(data, "xlsx")
+    book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
+    try:
+        sheets = [sheet for sheet in book.worksheets if sheet.sheet_state == "visible"]
+        if len(book.worksheets) != 1:
+            sheets = [sheet for sheet in sheets if re.search(r"(?<!\w)" + re.escape(sheet.title) + r"(?!\w)", request, re.I)]
+        if len(sheets) != 1:
+            return None
+        sheet = sheets[0]
+        rows, cols = zip(*cells)
+        values = {}
+        for row_no, row in enumerate(sheet.iter_rows(min_row=min(rows), max_row=max(rows),
+                                      min_col=min(cols), max_col=max(cols), values_only=True), min(rows)):
+            for col, value in enumerate(row, min(cols)):
+                if (row_no, col) in cells:
+                    values[row_no, col] = value
+        lines = ["Only the following cells may be edited. Sheet " + json.dumps(sheet.title, ensure_ascii=False)]
+        for row, col in sorted(cells):
+            value = values.get((row, col))
+            if value is not None and len(str(value)) > 500:
+                return None
+            lines.append(f"{get_column_letter(col)}{row}: {_cell_display(value)}")
+        return "\n".join(lines), frozenset((sheet.title, r, c) for r, c in cells)
+    finally:
+        book.close()
+
+
+def _formula(expression, sheets=()):
     from openpyxl.formula import Tokenizer
 
-    _text(expression, 240)
+    _text(expression, 480)
     if not expression.startswith("="):
         raise ValueError("A formula starts with an equals sign.")
     tokens = Tokenizer(expression).items
@@ -202,6 +252,12 @@ def _formula(expression):
         if kind == "FUNC" and subtype == "OPEN" and value[:-1].upper() not in _FUNCTIONS:
             raise ValueError("The proposal contains a non-local or unsupported Excel function.")
         if kind == "OPERAND" and subtype == "RANGE":
+            if "!" in value:
+                sheet, value = value.rsplit("!", 1)
+                if sheet.startswith("'") and sheet.endswith("'"):
+                    sheet = sheet[1:-1].replace("''", "'")
+                if sheet not in sheets or re.search(r"[\[\]:\\/!]", sheet):
+                    raise ValueError("Only worksheets in this workbook are supported.")
             cells = value.split(":")
             if len(cells) > 2:
                 raise ValueError("Use a same-sheet range in the Excel formula.")
@@ -217,7 +273,7 @@ def _formula(expression):
 def _set_cell(cell, value):
     if isinstance(value, dict):
         _fields(value, "formula")
-        cell.value = _formula(value["formula"])
+        cell.value = _formula(value["formula"], cell.parent.parent.sheetnames)
     elif isinstance(value, str):
         cell.value = _text(value, 2000, empty=True)
         cell.data_type = "s"  # A leading equals sign here is ordinary text.
@@ -317,13 +373,27 @@ def _edit_presentation(data, edits):
             _add_slide(presentation, title, bullets)
             changes.append((f"Slide {len(presentation.slides)}", "", "\n".join([title, *bullets])))
             continue
-        _fields(edit, "slide shape paragraph text")
+        table_cell = isinstance(edit, dict) and ("row" in edit or "column" in edit)
+        _fields(edit, "slide shape row column paragraph text" if table_cell else "slide shape paragraph text")
         slide = _position(presentation.slides, edit["slide"])
         shape = _position(slide.shapes, edit["shape"])
-        if not shape.has_text_frame:
-            raise ValueError("The proposal must refer to an editable slide text box.")
-        paragraph = _position(shape.text_frame.paragraphs, edit["paragraph"])
         location = (edit["slide"], edit["shape"], edit["paragraph"])
+        label = f"Slide {edit['slide']} · shape {edit['shape']}"
+        if table_cell:
+            if not shape.has_table:
+                raise ValueError("Choose a slide table.")
+            row = _position(shape.table.rows, edit["row"])
+            cell = _position(row.cells, edit["column"])
+            if cell.is_spanned:
+                raise ValueError("Choose the first cell of the merged region.")
+            frame = cell.text_frame
+            label += f" · row {edit['row']} · column {edit['column']}"
+            location += (edit["row"], edit["column"])
+        elif shape.has_text_frame:
+            frame = shape.text_frame
+        else:
+            raise ValueError("Choose a slide text box or a table cell.")
+        paragraph = _position(frame.paragraphs, edit["paragraph"])
         if location in seen:
             raise ValueError("The same slide paragraph is listed more than once.")
         seen.add(location)
@@ -332,8 +402,7 @@ def _edit_presentation(data, edits):
         if len(paragraph._p) - int(paragraph._p.pPr is not None) - int(paragraph._p.endParaRPr is not None) != len(runs):
             raise ValueError("The selected paragraph contains fields or special line breaks.")
         _replace_paragraph_text(paragraph, before, after)
-        s, shape_no, p = location
-        changes.append((f"Slide {s} · shape {shape_no} · paragraph {p}", before, after))
+        changes.append((f"{label} · paragraph {edit['paragraph']}", before, after))
     return _save(presentation), changes
 
 

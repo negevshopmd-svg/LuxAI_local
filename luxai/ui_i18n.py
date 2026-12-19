@@ -348,6 +348,105 @@ Q,W,E,R,D — от 2 до 24 клавиш|||Q,W,E,R,D — 2 to 24 keys|||Q,W,E,R
 Расширения|||Extensions|||Extensii
 Файлы…|||Files…|||Fișiere…
 Папку…|||Folder…|||Dosar…
+Ошибка сохранения ключа API. Проверьте права Windows.|||Could not save the API key. Check Windows permissions.|||Nu am putut salva cheia API. Verifică permisiunile Windows.
+Проверяю подключение к API…|||Checking the API connection…|||Verific conexiunea la API…
+Автозапуск|||Startup|||Pornire automată
+Микрофон завершает текущую обработку…|||The microphone is finishing the current task…|||Microfonul încheie procesarea curentă…
+Диктовка включена — скажите «стоп» для завершения|||Dictation is on. Say “stop” to finish.|||Dictarea este activă. Spune „stop” pentru a încheia.
+Откройте и активируйте окно редактора. В окне Jarvis диктовка не печатает.|||Activate the editor window. Dictation cannot type inside Jarvis.|||Activează fereastra editorului. Dictarea nu poate scrie în fereastra Jarvis.
+Диктовка: текст отправлен в активное окно|||Dictation sent text to the active window.|||Dictarea a trimis textul în fereastra activă.
+Чтение выделенного текста доступно только в Windows.|||Reading selected text requires Windows.|||Citirea textului selectat necesită Windows.
+Не вижу внешнее окно с выделением. Выделите текст в браузере или редакторе, переключитесь в него и повторите команду.|||Select text in a browser or editor, activate that window and try again.|||Selectează text într-un browser sau editor, activează acea fereastră și încearcă din nou.
+Читаю выделенный текст из активного окна…|||Reading the selection in the active window…|||Citesc selecția din fereastra activă…
+Составляю краткий пересказ выделения…|||Summarising the selection…|||Rezum textul selectat…
+Просмотр кнопок доступен только в Windows.|||Inspecting buttons requires Windows.|||Inspectarea butoanelor necesită Windows.
+Сканирую видимые кнопки Windows UI Automation…|||Scanning visible buttons with Windows UI Automation…|||Caut butoanele vizibile cu Windows UI Automation…
+Для поиска пользователя Discord нужен AI с изображениями.|||Finding a Discord user requires an AI model with vision.|||Căutarea unui utilizator Discord necesită un model AI care poate analiza imagini.
+Проверяю пользователя Discord…|||Checking the Discord user…|||Verific utilizatorul Discord…
+Команда из нескольких шагов не выполнена. Для анализа снимков и поиска элементов включите онлайн AI с поддержкой изображений и проверьте API-ключ.|||The multi-step command failed. Enable cloud AI with image support and check your API key.|||Comanda cu mai mulți pași a eșuat. Activează un model AI cloud cu suport pentru imagini și verifică cheia API.
+AI планирует всю последовательность действий…|||Planning the sequence of actions…|||Planific succesiunea acțiunilor…
+Получаю актуальный прогноз Open-Meteo…|||Getting the latest Open-Meteo forecast…|||Obțin prognoza actuală de la Open-Meteo…
+Читаю снимок экрана локально…|||Reading the screenshot locally…|||Citesc local captura de ecran…
+Получаю три факта из Википедии и проверяю Блокнот…|||Getting three facts from Wikipedia and checking Notepad…|||Caut trei informații pe Wikipedia și verific Notepad…
+Discord: проверяю пользователя и готовлю черновик…|||Checking the Discord user and preparing a draft…|||Verific utilizatorul Discord și pregătesc o ciornă…
+Для звонка через интерфейс Discord нужен AI с поддержкой изображений.|||Calling through Discord requires an AI model with vision.|||Apelurile prin interfața Discord necesită un model AI care poate analiza imagini.
+Звонок Discord отменён: анализ снимков не разрешён.|||Discord call cancelled. Screenshot analysis is disabled.|||Apelul Discord a fost anulat. Analiza capturilor de ecran este dezactivată.
+Ищу пользователя Discord и кнопку голосового вызова…|||Looking for the Discord user and the call button…|||Caut utilizatorul Discord și butonul de apel…
+Для проверки Discord нужен AI с изображениями.|||Checking Discord requires an AI model with vision.|||Verificarea Discord necesită un model AI care poate analiza imagini.
+Анализ окна Discord отменён.|||Discord window analysis cancelled.|||Analiza ferestrei Discord a fost anulată.
+Смотрю на Discord…|||Inspecting Discord…|||Verific fereastra Discord…
+Для проверки наушников Discord нужен AI с изображениями.|||Checking Discord audio requires an AI model with vision.|||Verificarea sunetului în Discord necesită un model AI cu suport pentru imagini.
+Проверяю наушники Discord…|||Checking Discord headphones…|||Verific căștile în Discord…
+Для чтения имени в Steam требуется онлайн AI с анализом изображений.|||Reading the Steam account name requires cloud AI with image support.|||Citirea numelui contului Steam necesită un model AI cloud cu suport pentru imagini.
+Анализ окна Steam отменён.|||Steam window analysis cancelled.|||Analiza ferestrei Steam a fost anulată.
+Открываю Steam и проверяю имя аккаунта…|||Opening Steam and checking the account name…|||Deschid Steam și verific numele contului…
+Для визуального поиска кнопки микрофона в Discord нужен включённый AI с поддержкой изображений и API-ключ.|||Finding the microphone button in Discord requires an AI model with vision and an API key.|||Căutarea butonului microfonului în Discord necesită un model AI cu suport pentru imagini și o cheie API.
+Визуальное управление микрофоном отменено.|||Visual microphone control cancelled.|||Controlul vizual al microfonului a fost anulat.
+Проверяю окно Discord и кнопку микрофона…|||Checking the Discord window and microphone button…|||Verific fereastra Discord și butonul microfonului…
+AI не нашёл допустимых действий.|||The AI found no permitted actions.|||AI-ul nu a găsit acțiuni permise.
+Команда отменена пользователем.|||Command cancelled by the user.|||Utilizatorul a anulat comanda.
+Jarvis: воспроизведение остановлено.|||Jarvis stopped playback.|||Jarvis a oprit redarea.
+Не удалось изменить автозапуск: {0}|||Could not change startup settings. {0}|||Nu am putut modifica pornirea automată. {0}
+Диктовка: текст не введён: {0}|||Dictation could not enter text. {0}|||Dictarea nu a putut introduce textul. {0}
+Не удалось ввести текст: {0}|||Could not enter text. {0}|||Nu am putut introduce textul. {0}
+Шаг 1/2: онлайн-планировщик {0} анализирует запрос…|||Step 1/2 · {0} is analysing your request…|||Pasul 1/2 · {0} analizează cererea…
+Недопустимая команда: {0}|||Invalid command. {0}|||Comandă nevalidă. {0}
+Выполняется шаг {0}: {1}|||Running step {0} · {1}|||Execut pasul {0} · {1}
+AI анализирует окно для «{0}»…|||Analysing the window for “{0}”…|||Analizez fereastra pentru „{0}”…
+Проверяю Discord и открываю чат {0}…|||Checking Discord and opening the chat with {0}…|||Verific Discord și deschid conversația cu {0}…
+Открываю Discord и ищу @{0}…|||Opening Discord and searching for @{0}…|||Deschid Discord și caut utilizatorul @{0}…
+Ищу информацию и чат Discord @{0}…|||Looking for information and the Discord chat with @{0}…|||Caut informații și conversația Discord cu @{0}…
+Пауза {0} {1} (шаг {2})|||Waiting {0} {1} (step {2})|||Aștept {0} {1} (pasul {2})
+Выполняю команду «{0}»…|||Running “{0}”…|||Execut comanda „{0}”…
+Проверяю чат @{0} и подготавливаю одобренный текст…|||Checking the chat with @{0} and preparing the approved text…|||Verific conversația cu @{0} și pregătesc textul aprobat…
+Шаг 2/2: локальный исполнитель выполняет план {0}…|||Step 2/2 · Running the {0} plan locally…|||Pasul 2/2 · Execut local planul {0}…
+Не удалось отправить ввод:|||Could not send input.|||Nu am putut trimite comanda de introducere.
+Команда не выполнена:|||Command failed.|||Comanda a eșuat.
+нет подходящего плана|||No suitable plan|||Nu există un plan potrivit
+Ошибка онлайн-планировщика:|||Cloud planner error.|||Eroare la planificarea în cloud.
+Локальный ИИ готовит ответ…|||Local AI is preparing an answer…|||AI-ul local pregătește un răspuns…
+локально|||locally|||local
+Не удалось выполнить локальное открытие.|||Could not open the item locally.|||Nu am putut deschide elementul local.
+мин|||min|||min
+сек|||s|||s
+Команда не выполнена.|||Command failed.|||Comanda a eșuat.
+Команда распознана — выполняю…|||Command recognized. Running…|||Comandă recunoscută. O execut…
+Системное действие НЕ выполнено{0}. Проверьте Gemini/API или создайте пользовательскую команду.|||System action failed{0}. Check Gemini/API or create a custom command.|||Acțiunea de sistem a eșuat{0}. Verifică Gemini/API sau creează o comandă personalizată.
+Отправка снимка отменена пользователем.|||Screenshot sending cancelled.|||Trimiterea capturii a fost anulată.
+AI визуальных действий|||Visual AI actions|||Acțiuni vizuale cu AI
+AI → инструмент → наблюдение → проверка|||AI → tool → observation → verification|||AI → instrument → observare → verificare
+AI: наблюдение → действие → проверка|||AI: observation → action → verification|||AI: observare → acțiune → verificare
+Discord: быстрая проверка|||Discord: quick check|||Discord: verificare rapidă
+Discord: визуальное управление|||Discord: visual control|||Discord: control vizual
+Discord: голосовой звонок|||Discord: voice call|||Discord: apel vocal
+Discord: горячая клавиша|||Discord: shortcut|||Discord: tastă rapidă
+Discord: кнопки без облака|||Discord: local controls|||Discord: comenzi locale
+Discord: проверка видимого окна|||Discord: visible window check|||Discord: verificarea ferestrei vizibile
+Discord: проверка голосового вызова|||Discord: call check|||Discord: verificarea apelului
+Discord: проверка состояния наушников|||Discord: checking headphones|||Discord: verificarea căștilor
+Discord: состояние наушников проверено|||Discord: headphones checked|||Discord: căști verificate
+Discord: уточнение сообщения|||Discord: message clarification|||Discord: clarificarea mesajului
+Steam: проверка своего аккаунта|||Steam: checking your account|||Steam: verificarea contului tău
+Steam: прочитано из окна аккаунта|||Steam: read from account window|||Steam: date citite din fereastra contului
+Windows: выделенный текст|||Windows: selected text|||Windows: text selectat
+Windows: локальные клавиши и мышь|||Windows: local keyboard and mouse|||Windows: tastatură și mouse locale
+cloud: файлы|||cloud: files|||cloud: fișiere
+без тяжёлой модели|||lightweight mode|||mod economic
+браузер HTTPS|||HTTPS browser|||browser HTTPS
+быстрое действие|||quick action|||acțiune rapidă
+быстрый ответ|||quick reply|||răspuns rapid
+выключенная команда|||disabled command|||comandă dezactivată
+готовая команда|||built-in command|||comandă predefinită
+каталог действий|||action catalog|||catalog de acțiuni
+локальная конфигурация дисплея|||local display settings|||setări locale de afișare
+локальный GGUF|||local GGUF|||GGUF local
+локальный исполнитель (без Gemini)|||local executor (without Gemini)|||execuție locală (fără Gemini)
+операция не выполнена|||operation failed|||operațiune eșuată
+ошибка команды|||command error|||eroare la executarea comenzii
+сложные голосовые команды|||complex voice commands|||comenzi vocale complexe
+сохранённая команда|||saved command|||comandă salvată
+файлы|||files|||fișiere
+Файлы и копии|||Files and backups|||Fișiere și copii
 Добавить папку|||Add a folder|||Adaugă un dosar
 Настройки|||Settings|||Setări
 Свернуть|||Collapse|||Restrânge

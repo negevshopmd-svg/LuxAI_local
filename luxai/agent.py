@@ -26,8 +26,25 @@ class LocalAgent:
         self.max_history_messages = 10
         self.last_execution_success = False
         self.last_executed_plan = None
+        self._context_file = None
         self.last_file = None
         self.last_app = None
+
+    def use_file_memory(self, path):
+        from luxai.file_context import load_context
+        self._context_file = path
+        self._last_file = load_context(path)
+
+    @property
+    def last_file(self):
+        return getattr(self, "_last_file", None)
+
+    @last_file.setter
+    def last_file(self, entry):
+        self._last_file = entry
+        if getattr(self, "_context_file", None) is not None:
+            from luxai.file_context import save_context
+            save_context(self._context_file, entry)
 
     def update_config(self, config):
         old_path = self.config.get("llm_model_path", "")

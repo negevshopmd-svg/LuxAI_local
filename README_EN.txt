@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6s — UPDATE 2026-12-18
+LUXAI LOCAL (JARVIS) 0.4.6t — UPDATE 2026-12-19
+
+0.4.6t — Consistent menus, file recovery and live caption warnings. In chat, use Files and backups to select a text file from another folder, forget the selection or restore a backup under a new name. Jarvis remembers unchanged files after restart. Request targeted edits on large HTML pages and in PowerPoint tables. For Excel, name the sheet and cells, for example B1100:B1110. Live captions buffer short spikes and report skipped audio. Short phrase detection, interface translations and command speed have also improved.
 
 0.4.6s — The island now has a control centre and a seekable player. Click the grid for CPU, RAM, Windows volume and up to six favourite apps. The gear opens settings and the pin keeps the panel open. The compact player can show a clock instead of the title. Drag the timeline to seek in supported players.
 

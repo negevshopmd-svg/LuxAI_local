@@ -7,9 +7,10 @@ frame (the command cannot be saved until it is fixed). Rows are reordered by dra
 """
 from __future__ import annotations
 
+from luxai.ui_choices import ChoiceBox, ChoiceCompleter
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
+    QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy,
     QSpinBox,
 )
 
@@ -192,7 +193,7 @@ class StepRow(QFrame):
         text = target.replace(",", " ") if action in POINT_ACTIONS else target
         field = self._line_edit(text, ROW_PROMPTS[action])
         if action in ("close_program", "open_program"):
-            completer = QCompleter(sorted(set(APP_LABELS.values())), field)
+            completer = ChoiceCompleter(sorted(set(APP_LABELS.values())), field)
             completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
             field.setCompleter(completer)
         self.fields.addWidget(field, 1)
@@ -212,7 +213,7 @@ class StepRow(QFrame):
         return button
 
     def _combo(self, items, value, width=None):
-        combo = QComboBox()
+        combo = ChoiceBox()
         for text, data in items:
             combo.addItem(tr(text), data)
         index = combo.findData(value)

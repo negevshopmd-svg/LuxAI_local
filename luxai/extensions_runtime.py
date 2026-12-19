@@ -749,6 +749,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
     _cap_corrected = Signal(str, str)  # hybrid: draft line, precise text
     # Audit 7 #37: what the recognition thread reports carries its engine number; a result of an engine
     # that was stopped (source changed, captions off) is dropped instead of landing on the new captions.
+    _cap_gap = Signal(float, int)
     _cap_engine_partial = Signal(str, int)
     _cap_engine_final = Signal(str, int)
     _cap_engine_corrected = Signal(str, str, int)
@@ -840,6 +841,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
         self._cap_partial_translated.connect(self._on_cap_partial_translated)
         self._cap_corrected.connect(self._on_cap_corrected)
         self._cap_engine_gen = 0
+        self._cap_gap.connect(self._on_cap_gap)
         self._cap_engine_partial.connect(
             lambda text, gen: self._on_cap_partial(text) if gen == self._cap_engine_gen else None)
         self._cap_engine_final.connect(
@@ -1150,6 +1152,10 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
             show_original=bool(settings.get("show_original", True)) or not (
                 self._caption_session_target or settings.get("translate")))
 
+    def _on_cap_gap(self, seconds, generation):
+        if generation == self._cap_engine_gen and self._captions_bar is not None:
+            self._captions_bar.show_gap(self._captions_words("gap", seconds=f"{seconds:.2f}"))
+
     def _captions_words(self, key: str, **values) -> str:
         words = {
             "listening": ("Слушаю звук компьютера…", "Listening to the PC sound…", "Ascult sunetul PC-ului…"),
@@ -1157,6 +1163,9 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
             "no_app": ("{app} сейчас не запущен — слушаю весь звук.", "{app} is not running — listening to all sound.",
                        "{app} nu rulează — ascult tot sunetul."),
             "error": ("Субтитры: {error}", "Captions: {error}", "Subtitrări: {error}"),
+            "gap": ("Распознавание отстаёт. Пропущено аудио за сеанс — {seconds} с.",
+                    "Recognition is falling behind. Audio skipped this session — {seconds} s.",
+                    "Recunoașterea a rămas în urmă. Audio omis în această sesiune — {seconds} s."),
             "shown": ("Показал субтитры.", "Captions are on.", "Am afișat subtitrările."),
             "hidden": ("Скрыл субтитры.", "Captions are off.", "Am ascuns subtitrările."),
         }[key]
@@ -1276,6 +1285,7 @@ class ExtensionsRuntime(IslandMixin, MeetingMixin, PetMixin, StreamerMixin, QObj
         gen = self._cap_engine_gen
         engine = CaptionEngine(model, language, lambda text: self._worker_result("_cap_engine_partial", text, gen),
                                lambda text: self._worker_result("_cap_engine_final", text, gen),
+                               on_gap=lambda seconds: self._worker_result("_cap_gap", seconds, gen),
                                on_error=self._worker_callback("_cap_error"), precise_provider=precise if hybrid else None,
                                on_correct=(lambda draft, text: self._worker_result("_cap_engine_corrected", draft, text, gen))
                                if hybrid else None,

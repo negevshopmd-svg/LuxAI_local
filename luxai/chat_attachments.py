@@ -514,9 +514,15 @@ def propose_text_edit(attachments, attachment_id: str, new_text: str, *, local_p
     return EditProposal(attachment, normalized, content, diff, export_only, notes)
 
 
-def propose_office_edit(attachment: Attachment, operations: list) -> EditProposal:
-    from luxai.office_files import revise_office
-    if attachment.kind not in {"xlsx", "pptx"} or attachment.truncated or not attachment.editable:
+def propose_office_edit(attachment: Attachment, operations: list, *, cells=None) -> EditProposal:
+    from luxai.office_files import revise_office, _address
+    if cells and attachment.kind == "xlsx":
+        for operation in operations:
+            if (not isinstance(operation, dict) or not isinstance(operation.get("sheet"), str)
+                    or not isinstance(operation.get("cell"), str)
+                    or (operation["sheet"], *_address(operation["cell"].upper())) not in cells):
+                raise AttachmentError("Only the selected Excel cells may be changed.")
+    elif attachment.kind not in {"xlsx", "pptx"} or attachment.truncated or not attachment.editable:
         raise AttachmentError("Select a complete Excel workbook or PowerPoint presentation.")
     try:
         content, changes = revise_office(attachment.content, attachment.kind, operations)
@@ -555,7 +561,9 @@ def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
                 _check_path(parent, file_required=False)
         backup_directory.mkdir(parents=True, exist_ok=True)
         _check_path(backup_directory, file_required=False)
-        backup = backup_directory / (uuid.uuid4().hex + "-" + attachment.name[:100] + ".bak")
+        suffix = attachment.path.suffix
+        short_name = attachment.path.stem[:max(1, 100 - len(suffix))] + suffix
+        backup = backup_directory / (uuid.uuid4().hex + "-" + short_name + ".bak")
         with backup.open("xb") as output:
             os.chmod(backup, 0o600)
             output.write(attachment.content)

@@ -12,6 +12,7 @@ from luxai.secure_keys import has_api_key, clear_api_key, key_storage_status
 from luxai.api_providers import PROVIDERS
 from luxai.fish_tts import DEFAULT_FISH_VOICE, normalize_voice_id
 
+from luxai.ui_choices import ChoiceBox
 from PySide6.QtCore import QEvent, Qt, QTimer, QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
@@ -353,7 +354,7 @@ class SettingsPanel(QWidget):
 
     @staticmethod
     def _combo(items, selected):
-        widget = QComboBox()
+        widget = ChoiceBox()
         for title, value in items:
             widget.addItem(title, value)
         idx = widget.findData(selected)
@@ -463,7 +464,7 @@ class SettingsPanel(QWidget):
         self.understand_paraphrases = self._toggle(self.cfg.get("understand_paraphrases", False))
         self._row(panel, "Понимать перефразировки", "Учитывать близкие глаголы и вежливые формы сохранённых команд, без нейросети.", self.understand_paraphrases)
 
-        self.mic_device = QComboBox()
+        self.mic_device = ChoiceBox()
         self._microphone_metadata = {}
         self.refresh_microphone_devices(initial=True)
         self._row(panel, "Микрофон", "Выберите устройство входа.", self.mic_device)
@@ -1041,7 +1042,7 @@ class SettingsPanel(QWidget):
             "Выключите для максимальной скорости: быстрые команды работают и без неё.",
             self.local_llm_fallback,
         )
-        self.model_select = QComboBox()
+        self.model_select = ChoiceBox()
         self.model_select.setObjectName("LocalGGUFCombo")
         self.model_select.setMinimumWidth(320)
         self._refresh_local_models()

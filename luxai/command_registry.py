@@ -342,9 +342,10 @@ class CommandRegistry:
     def fingerprint(self):
         """Changes whenever the library changes (audit 2 #26): callers cache validated entries by it."""
         return (getattr(self, "_revision", 0), id(self.custom), len(self.custom), len(self.builtin_overrides),
-                len(self.disabled_builtins), len(self.deleted_builtins))
+                frozenset(self.disabled_builtins), frozenset(self.deleted_builtins))
 
     def reload(self):
+        self._validated = None
         self._revision = getattr(self, "_revision", 0) + 1
         self.custom = []
         self.disabled_builtins = set()
@@ -546,7 +547,17 @@ class CommandRegistry:
                         record["category"] = "Команды агента" if agent else "Мои команды"
         self._change(update)
 
-    def entries(self):
+    def entries(self, *, _for_match=False):
+        # The editor and execution queue own their copies. Matching only reads the snapshot.
+        snapshot = self._validated_entries()
+        return snapshot if _for_match else deepcopy(snapshot)
+
+    def _validated_entries(self):
+        revision = self.fingerprint()
+        cached = getattr(self, "_validated", None)
+        batching = getattr(self, "_batching", False)
+        if not batching and cached and cached[0] == revision:
+            return cached[1]
         result = []
         for original in BUILTINS:
             identifier = original["id"]
@@ -556,7 +567,10 @@ class CommandRegistry:
             item["customized"] = identifier in self.builtin_overrides
             item["enabled"] = identifier not in self.disabled_builtins and item["enabled"]
             result.append(item)
-        return deepcopy(result + self.custom)
+        result.extend(deepcopy(self.custom))
+        if not batching and self.fingerprint() == revision:
+            self._validated = (revision, result)
+        return result
 
     def _blocked_entries(self, entries):
         """Include historical presets so fuzzy matching cannot restore them."""
@@ -587,10 +601,10 @@ class CommandRegistry:
         spelling = _spelling(strip_wake_name(spoken, prefix))
         if not spelling or len(spelling) > 1000:
             return None
-        entries = self.entries()
+        entries = self.entries(_for_match=True)
         exact, blocked_match, blocked = self._match_trigger(entries, spelling, source)
         if exact or blocked_match:
-            return exact
+            return deepcopy(exact)
         ranked = []
         for item, disabled in [(entry, False) for entry in entries] + [(entry, True) for entry in blocked]:
             score = _recognition_score(item, spoken, prefix, sensitivity, paraphrases, source=source)
@@ -604,7 +618,7 @@ class CommandRegistry:
             if not disabled and not any(other["id"] != best["id"] or is_disabled
                                         for other_score, other, is_disabled in ranked[1:]
                                         if score - other_score < 0.06):
-                return dict(best)
+                return deepcopy(best)
         return None
 
     def phrase_conflicts(self, identifier):
@@ -669,7 +683,7 @@ class CommandRegistry:
         spelling = _spelling(strip_wake_name(spoken, prefix))
         if not spelling or len(spelling) > 1000:
             return False
-        exact, blocked_match, blocked = self._match_trigger(self.entries(), spelling, "voice")
+        exact, blocked_match, blocked = self._match_trigger(self.entries(_for_match=True), spelling, "voice")
         if exact or blocked_match:
             return blocked_match
         return any(_recognition_score(item, spoken, prefix, sensitivity, paraphrases) for item in blocked)

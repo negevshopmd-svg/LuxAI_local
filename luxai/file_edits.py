@@ -144,7 +144,13 @@ def _destination(request, last):
         name, place = last.get("name", ""), last.get("location", "")
     elif not place:
         place = last.get("location") if last and last.get("name", "").casefold() == name.casefold() else "desktop"
-    if place not in files.ALLOWED_LOCATIONS or not name or Path(name).suffix.lower() not in files.ALLOWED_EXTENSIONS:
+    if place not in files.ALLOWED_LOCATIONS:
+        # A local file-picker selection is permission for exactly one existing file.
+        if (request.create or request.location or not last or place != last.get("location")
+                or name.casefold() != last.get("name", "").casefold() or not Path(place).is_absolute()):
+            raise FileProblem("unsafe")
+        name = last["name"]
+    if not name or Path(name).suffix.lower() not in files.ALLOWED_EXTENSIONS:
         raise FileProblem("unsafe")
     suffix = Path(name).suffix.lower()
     if request.file_type and request.file_type != (".html" if suffix == ".htm" else suffix):
@@ -155,7 +161,11 @@ def _destination(request, last):
 
 
 def _read(name, place):
-    path = files.resolve_user_item(name, place)
+    if place in files.ALLOWED_LOCATIONS:
+        path = files.resolve_user_item(name, place)
+    else:
+        from luxai.file_context import context_path
+        path = context_path({"name": name, "location": place})
     if not path.is_file() or path.stat().st_nlink > 1:
         raise FileProblem("read")
     item = attachments.load_attachment(path, allow_folder=False, local_page=True)

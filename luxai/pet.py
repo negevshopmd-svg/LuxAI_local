@@ -14,9 +14,10 @@ import sys
 import time
 from collections import OrderedDict
 
+from luxai.ui_choices import PopupMenu
 from PySide6.QtCore import QPoint, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QImage, QPainter, QRegion
-from PySide6.QtWidgets import QMenu, QWidget
+from PySide6.QtWidgets import QWidget
 
 from luxai import pet_sprites as sprites
 from luxai.pet_brain import PetBrain, World
@@ -373,7 +374,7 @@ class PetWindow(QWidget):
     def contextMenuEvent(self, event):
         words = {"ru": ("Погладить", "Спрятать до перезапуска"), "en": ("Pat", "Hide until restart"),
                  "ro": ("Mângâie", "Ascunde până la repornire")}.get(self.language, ("Pat", "Hide"))
-        menu = QMenu(self)
+        menu = PopupMenu(self)
         pat = menu.addAction(words[0])
         hide = menu.addAction(words[1])
         chosen = menu.exec(event.globalPos())

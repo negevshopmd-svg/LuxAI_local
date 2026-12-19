@@ -1,9 +1,10 @@
 """OBS controls and Twitch feedback inside the existing plugin settings page."""
 from __future__ import annotations
 
+from luxai.ui_choices import ChoiceBox, ChoiceCompleter
 from PySide6.QtCore import Qt, QStringListModel
 from PySide6.QtWidgets import (
-    QComboBox, QCompleter, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -135,7 +136,7 @@ class ObsPanel(ConnectionRow):
         box.setSpacing(8)
         row = QHBoxLayout()
         self._last_scene = None
-        self.scenes = QComboBox()
+        self.scenes = ChoiceBox()
         self.scenes.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.scenes.setMinimumContentsLength(6)
         self.scenes.setAccessibleName(self.tr_label("scene"))
@@ -161,7 +162,7 @@ class ObsPanel(ConnectionRow):
         mic = view.fields["mic_input"]
         mic.setPlaceholderText(self.tr_label("mic"))
         self.inputs = QStringListModel(self)
-        completer = QCompleter(self.inputs, mic)
+        completer = ChoiceCompleter(self.inputs, mic)
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)
         mic.setCompleter(completer)

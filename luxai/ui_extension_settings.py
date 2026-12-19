@@ -7,6 +7,7 @@ draft until Save; the page emits ``saved`` with (enabled, settings).
 """
 from __future__ import annotations
 
+from luxai.ui_choices import ChoiceBox
 from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
@@ -924,7 +925,11 @@ class PluginSettingsView(QWidget):
         self.nav: dict[str, QPushButton] = {}
         for card_id, card in self.cards.items():
             short = NAV_TITLES.get((plugin.id, card_id))
-            button = QPushButton(text(short, language) if short else card.findChild(QLabel, "ExtTitle").text())
+            title = card.findChild(QLabel, "ExtTitle").text()
+            button = QPushButton(text(short, language) if short else title)
+            if short:
+                button.setToolTip(title)
+                button.setAccessibleName(title)
             button.setObjectName("ExtNav")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             icon_name = {"basic": "bell" if plugin.id == "notification_reader" else "power", "check": "mic", "today": "clock",
@@ -1096,10 +1101,14 @@ class PluginSettingsView(QWidget):
                 field = Segmented(setting.options, language)
                 field.changed.connect(self._refresh)
             else:
-                field = QComboBox()
+                field = ChoiceBox()
                 field.setMinimumWidth(260)
                 for value, label in setting.options:
-                    field.addItem(text(label, language), value)
+                    if self.plugin.id == "status_island" and setting.key.startswith("app_") and value != "none":
+                        from luxai.app_icons import tile_icon
+                        field.addItem(tile_icon(value, theme=self.theme_args[0], size=24), text(label, language), value)
+                    else:
+                        field.addItem(text(label, language), value)
                 field.currentIndexChanged.connect(self._refresh)
         elif kind == "int":
             if setting.maximum - setting.minimum <= 120 or (setting.suffix and "%" in str(setting.suffix.get("ru", ""))):
@@ -1570,7 +1579,7 @@ class PluginSettingsView(QWidget):
         line = QHBoxLayout(holder)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(6)
-        self.source_combo = QComboBox()
+        self.source_combo = ChoiceBox()
         self.source_combo.setMinimumWidth(290)
         self.source_combo.currentIndexChanged.connect(self._source_chosen)
         # The same look as the section reset button: a bare QToolButton was drawn black by Windows.
@@ -1714,7 +1723,7 @@ class PluginSettingsView(QWidget):
 
     def _add_monitor_row(self, card):
         from PySide6.QtGui import QGuiApplication
-        combo = QComboBox()
+        combo = ChoiceBox()
         combo.setMinimumWidth(260)
         primary = QGuiApplication.primaryScreen()
         for index, screen in enumerate(QGuiApplication.screens()):
