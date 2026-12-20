@@ -139,7 +139,7 @@ WINDOWS_LEGACY_COMMANDS = [
         "arată desktopul", "minimizează toate ferestrele",
     )),
     built_in("Windows", "Время", "time", phrases=(
-        "сколько время", "сколько времени", "который час",
+        "сколько время", "сколько времени", "который час", "который сейчас час",
         "what time is it", "cât e ceasul",
     )),
 ]

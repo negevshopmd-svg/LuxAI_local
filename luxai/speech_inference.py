@@ -88,6 +88,10 @@ def _uncertain(text, segments, info, language):
     detected = language or getattr(info, "language", None)
     if language is None and getattr(info, "language_probability", 1.0) < .65:
         return True
+    # A malformed search verb can signal a lost consonant elsewhere in
+    # the query. Recheck the audio before normalising that verb.
+    if detected == "ru" and text.casefold().startswith("надей в "):
+        return True
     # Very short unsegmented output can be several words fused by a short
     # decoding window. Ask for the standard pass instead of guessing a verb.
     if len(text.split()) == 1 and len(text.strip(" .!?")) > 8:

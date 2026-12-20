@@ -18,6 +18,7 @@ import ctypes
 import hashlib
 import os
 import threading
+import time
 from pathlib import Path
 
 EVENT_MODIFY_STATE = 0x0002
@@ -29,6 +30,7 @@ EVENT_SDDL = "D:(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x100002;;;IU)S:(ML;;NW;;;ME)"
 _marker = None  # launch_windows' session log writer («=== Jarvis … closing: … ===»)
 _log_file = None  # the same open logs/fatal_error.log (for the exit watchdog's thread dump)
 EXIT_WATCHDOG_SECONDS = 20.0
+_closing_handle = None
 
 
 KINDS = ("quit", "show")  # 0.4.4z «show»: run_windows.bat opens the window of a Jarvis that already runs
@@ -36,7 +38,7 @@ KINDS = ("quit", "show")  # 0.4.4z «show»: run_windows.bat opens the window of
 
 def event_name(root, kind: str = "quit") -> str:
     """The same folder hash as the single-instance mutex in launch_windows.py."""
-    if kind not in KINDS:
+    if kind not in (*KINDS, "closing"):
         raise ValueError(kind)
     digest = hashlib.sha1(str(Path(root)).casefold().encode("utf-8")).hexdigest()[:16]
     return f"Local\\LuxAI-Jarvis-{kind}-" + digest
@@ -55,6 +57,23 @@ def exit_watchdog(seconds: float = EXIT_WATCHDOG_SECONDS) -> None:
     within ``seconds``, the stack of EVERY thread goes into logs/fatal_error.log (so the one that held it is
     named) and the process ends. A normal exit cancels nothing: the process is simply gone before the timer."""
     note("window closed - exiting")
+    _arm_watchdog(seconds)
+
+
+def begin_shutdown(root) -> None:
+    """Only for a real desktop quit. Cover native cleanup before app.exec() returns too."""
+    global _closing_handle
+    try:
+        # This marker exists until the OS releases the process's handles.
+        # A second launch can then distinguish closing from hiding to the tray.
+        _closing_handle = create(root, "closing")
+    except (AttributeError, OSError, ValueError):
+        _closing_handle = None
+    note("closing: waiting for audio and background workers")
+    _arm_watchdog(EXIT_WATCHDOG_SECONDS)
+
+
+def _arm_watchdog(seconds: float) -> None:
     log = _log_file
     if log is not None:
         try:
@@ -65,7 +84,6 @@ def exit_watchdog(seconds: float = EXIT_WATCHDOG_SECONDS) -> None:
             pass
 
     def stop_anyway():  # no log file (main.py started without the launcher): end without the dump
-        import time
         time.sleep(seconds)
         os._exit(1)
 
@@ -126,12 +144,35 @@ def create(root, kind: str = "quit"):
     return handle or None
 
 
+def _wait_for_previous_exit(kernel, root):
+    """Do not send a show request to a window which has already stopped listening."""
+    name = event_name(root, "closing")
+    end = time.monotonic() + EXIT_WATCHDOG_SECONDS + 3
+    waited = False
+    while time.monotonic() < end:
+        marker = kernel.OpenEventW(SYNCHRONIZE, 0, name)
+        if not marker:
+            if waited:
+                # Let Task Scheduler observe the exit before run_windows.bat restarts it.
+                time.sleep(.3)
+            return True
+        # Never hold the marker open across a wait: its lifetime signals exit.
+        kernel.CloseHandle(marker)
+        waited = True
+        time.sleep(.1)
+    return False
+
+
 def request(root, kind: str = "quit") -> bool:
     """Ask the Jarvis of ``root`` to close («quit») or to show its window («show»). False when none listens (not
     running, or a version before 0.4.4x / 0.4.4z)."""
     if os.name != "nt":
         return False
+    if kind not in KINDS:
+        raise ValueError(kind)
     kernel = _kernel()
+    if kind == "show" and not _wait_for_previous_exit(kernel, root):
+        return False
     handle = kernel.OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, 0, event_name(root, kind))
     if handle and kind == "show":
         try:  # the user clicked run_windows.bat: that click lets Jarvis come to the front

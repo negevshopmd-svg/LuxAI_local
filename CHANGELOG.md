@@ -1,3 +1,8 @@
+## 0.4.6z — Reliable quit and immediate relaunch (2026-12-20)
+
+- Exit the desktop event loop after both audio workers have stopped, including when the window was already hidden. Minimize to tray keeps listening. A quick relaunch waits for the previous instance to finish.
+- Recognize complete caption, meeting note and Discord microphone commands at the short pause. Recheck unclear Russian search requests and recognize another way of asking for the time.
+
 ## 0.4.6y — Faster listening, microphone recovery and timed key presses (2026-12-20)
 
 - Capture the first phrase while loading a cached recognizer. Retry unavailable and stalled inputs with backoff, keep the selected device and reuse the model. On Windows, re-enumerate late inputs in shared mode. Respect manual mute and push-to-talk.

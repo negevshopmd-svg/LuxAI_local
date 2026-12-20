@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6y — ACTUALIZARE 2026-12-20
+LUXAI LOCAL 0.4.6z — ACTUALIZARE 2026-12-20
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6z — La ieșire, Jarvis așteaptă oprirea microfonului și se închide complet chiar dacă fereastra e ascunsă. Dacă îl redeschizi imediat, pornește după încheierea sesiunii anterioare. Minimizarea în zona de notificări păstrează ascultarea. Comenzile pentru subtitrări, notițe și microfonul Discord răspund mai repede.
 
 0.4.6y — Jarvis recunoaște mai repede comenzile scurte și reconectează microfonul. Poți dezactiva „Răspuns rapid” în Setări → Intrare vocală. Spune „Apasă Enter peste 20 de minute” sau „Anulează apăsarea”. Dacă Jarvis cere numele tastei, îl poți spune sau poți alege una dintre tastele afișate. Bara de sus arată timpul rămas. Jarvis apasă tasta numai dacă aceeași fereastră este activă. Închiderea completă anulează programarea.
 

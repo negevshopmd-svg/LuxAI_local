@@ -45,6 +45,7 @@ _FIRST_WORD_FIXES = (
     (_re.compile(r"^копируй(?=\s|$)", _re.I), "Скопируй"),
     (_re.compile(r"^убей(?=\s+(?:звук|громкость)\b)", _re.I), "Убавь"),
     (_re.compile(r"^напомню(?=[\s,]+(?:через|в|завтра|мне)\b)", _re.I), "Напомни"),
+    (_re.compile(r"^надей(?=\s+в\s+(?:интернете|гугле|яндексе)\s+\S)", _re.I), "Найди"),
     (_re.compile(r"^найти(?=\s+(?:в|на|мне)\b)", _re.I), "Найди"),
 )
 
@@ -67,6 +68,8 @@ def fix_command_words(text: str) -> str:
                     r"\1калькулятор\2", value, flags=_re.I)
     value = _re.sub(r"^((?:închide|inchide|deschide)\s+)fere?asta([.?!]*)$",
                     r"\1fereastra\2", value, flags=_re.I)
+    value = _re.sub(r"^((?:(?:джарвис|jarvis)[,\s]+)?который сейчас)[–—-]час([.?!]*)$",
+                    r"\1 час\2", value, flags=_re.I)
     return _re.sub(r"^Как дело([?!])$", r"Как дела\1", value, flags=_re.I)
 
 
@@ -157,3 +160,32 @@ def speech_pause_seconds(configured: float | str | None) -> float:
     if not 1.2 <= value <= 4.0:
         return 2.3
     return value
+
+
+def caption_toggle(text: str) -> str | None:
+    """Pure matching shared by microphone endpoint detection and caption controls."""
+    phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
+    phrase = re.sub(r"^(?:джарвис|жарвис|jarvis)[,\s]+", "", phrase)
+    show = re.fullmatch(r"(?:покажи|включи|запусти|открой)\s+(?:живые\s+)?субтитры"
+                        r"|(?:show|turn\s+on|enable)\s+(?:the\s+)?(?:live\s+)?captions"
+                        r"|(?:arat[ăa]|porne[șs]te|activeaz[ăa])\s+subtitr[ăa]rile(?:\s+live)?", phrase)
+    hide = re.fullmatch(r"(?:скрой|спрячь|выключи|убери|закрой)\s+(?:живые\s+)?субтитры"
+                        r"|(?:hide|turn\s+off|disable)\s+(?:the\s+)?(?:live\s+)?captions"
+                        r"|(?:ascunde|opre[șs]te|dezactiveaz[ăa])\s+subtitr[ăa]rile(?:\s+live)?", phrase)
+    return "show" if show else "hide" if hide else None
+
+
+def meeting_toggle(text: str) -> str | None:
+    """Recognize complete requests only, without starting a meeting."""
+    phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
+    phrase = re.sub(r"^(?:джарвис|жарвис|jarvis)[,\s]+", "", phrase)
+    start = (r"(?:начни|включи|запусти|веди)\s+(?:запись\s+)?конспект\w*|запиши\s+(?:созвон|звонок|встречу)"
+             r"|(?:start|begin)\s+(?:the\s+)?(?:meeting\s+)?notes|(?:începe|pornește)\s+rezumatul|"
+             r"înregistrează\s+(?:apelul|ședința)")
+    stop = (r"(?:останови|закончи|выключи|заверши)\s+(?:запись\s+)?конспект\w*|(?:stop|end|finish)\s+(?:the\s+)?"
+            r"(?:meeting\s+)?notes|(?:oprește|termină)\s+rezumatul")
+    if re.fullmatch(start, phrase):
+        return "start"
+    if re.fullmatch(stop, phrase):
+        return "stop"
+    return None

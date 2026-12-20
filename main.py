@@ -790,6 +790,11 @@ class MainWindow(
             self.pending_confirmation_result = None
 
     def closeEvent(self, event):
+        if self._closed:
+            # A slow audio worker signals finished and asks us to close again.
+            # Settings, extensions and queued speech must only be stopped once.
+            self._finish_close(event)
+            return
         # Auto-save has a short debounce while typing. Flush before both a
         # real close and minimize-to-tray so the final change survives.
         if hasattr(self, "settings_panel"):
@@ -809,6 +814,9 @@ class MainWindow(
         if self.tray_icon:
             self.tray_icon.hide()
         self._closed = True
+        if getattr(self, "_owns_event_loop", False):
+            from luxai import quit_signal
+            quit_signal.begin_shutdown(BASE)
         self.delayed_key.clear()
         self._remove_foreground_hook()
         if getattr(self, "_local_ai_monitor", None) is not None:
@@ -828,6 +836,9 @@ class MainWindow(
             pass
         self._listener_restart_pending = False
         self.stop_listener()
+        self._finish_close(event)
+
+    def _finish_close(self, event):
         diagnostic_busy = self.audio_diagnostics_worker is not None and self.audio_diagnostics_worker.isRunning()
         if (self.worker is not None and self.worker.isRunning()) or diagnostic_busy:
             # Do not destroy a running Qt thread when closing the window.
@@ -835,8 +846,14 @@ class MainWindow(
             self.hide()
             event.ignore()
             return
+        self._pending_close = False
         self._window_state_writer.close()
         event.accept()
+        # Qt does not emit lastWindowClosed for an already hidden window.
+        # Exit explicitly for a tray quit or a deferred microphone shutdown,
+        # only when this window owns the desktop application's event loop.
+        if getattr(self, "_owns_event_loop", False):
+            QApplication.exit(0)
 
 def load_project_font():
     """Register the bundled assets/fonts faces before building the UI."""
@@ -876,6 +893,7 @@ def main():
     app.setFont(QFont("Onest", 10))
     app.setStyleSheet(build_styles())
     window = MainWindow()
+    window._owns_event_loop = True
     from luxai import window_state
     window_state.restore(window)  # 0.4.5a: where it was (only when that place is still on a screen)
     window.show()

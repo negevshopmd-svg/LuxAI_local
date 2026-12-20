@@ -273,7 +273,7 @@ class LocalAgent:
             return self._perform_file_action(text, file_intent, confirm_callback)
         if (
             any(x in t for x in ["what time", "time is it", "cat e ceasul", "cât e ceasul"])
-            or re.search(r"\b(?:сколько|скока)\s+(?:сейчас\s+)?врем(?:ени|я)\b|\bкоторый\s+час\b", t)
+            or re.search(r"\b(?:сколько|скока)\s+(?:сейчас\s+)?врем(?:ени|я)\b|\bкоторый\s+(?:сейчас\s+)?час\b", t)
         ):
             return self._say("Сейчас ", "Ora este ", "It's ", text) + datetime.datetime.now().strftime("%H:%M")
         if game_mentioned:

@@ -107,6 +107,7 @@ _VERB_GROUPS = {
     **{verb: (verb,) for verb in (
         "clone", "copy", "move", "rename", "send", "save", "stop", "pause", "play",
         "копируй", "перемести", "переименуй", "отправь", "сохрани", "останови",
+        "верни", "вернуть", "разверни", "развернуть", "включи", "выключи",
         "copiază", "copiaza", "mută", "muta", "trimite", "salvează", "salveaza", "oprește", "opreste",
     )},
 }

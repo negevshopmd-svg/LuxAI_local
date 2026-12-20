@@ -455,16 +455,10 @@ class CaptionsMixin:
         if target:
             self._caption_session_target = target
             return self.show_captions()
-        phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
-        phrase = re.sub(r"^(?:джарвис|жарвис|jarvis)[,\s]+", "", phrase)
-        show = re.fullmatch(r"(?:покажи|включи|запусти|открой)\s+(?:живые\s+)?субтитры"
-                            r"|(?:show|turn\s+on|enable)\s+(?:the\s+)?(?:live\s+)?captions"
-                            r"|(?:arat[ăa]|porne[șs]te|activeaz[ăa])\s+subtitr[ăa]rile(?:\s+live)?", phrase)
-        hide = re.fullmatch(r"(?:скрой|спрячь|выключи|убери|закрой)\s+(?:живые\s+)?субтитры"
-                            r"|(?:hide|turn\s+off|disable)\s+(?:the\s+)?(?:live\s+)?captions"
-                            r"|(?:ascunde|opre[șs]te|dezactiveaz[ăa])\s+subtitr[ăa]rile(?:\s+live)?", phrase)
-        if show:
+        from luxai.voice_rules import caption_toggle
+        operation = caption_toggle(text)
+        if operation == "show":
             return self.show_captions()
-        if hide:
+        if operation == "hide":
             return self.hide_captions()
         return None

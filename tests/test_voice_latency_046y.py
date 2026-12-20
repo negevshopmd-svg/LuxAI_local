@@ -76,6 +76,32 @@ class InferenceTests(unittest.TestCase):
             self.assertEqual(decode.call_args.args[2]["initial_prompt"], original)
             self.assertFalse(item._accepts_early("Энтер."))
 
+    def test_short_extension_commands_end_without_interrupting_longer_requests(self):
+        for text in ("Покажи субтитры.", "Arată subtitrările", "Hide live captions",
+                     "Начни конспект", "Pornește rezumatul", "Stop meeting notes",
+                     "Выключи микрофон в Discord.", "Mute my Discord mic", "Oprește microfonul pe Discord"):
+            self.assertTrue(early_command.complete(text), text)
+        for text in ("Не показывай субтитры.", "Покажи субтитры потом", "Не начинай конспект",
+                     "Как выключить микрофон в Discord?", "Start meeting notes and then",
+                     "Arată subtitrările și apoi"):
+            self.assertFalse(early_command.complete(text), text)
+
+    def test_similar_verbs_with_opposite_meanings_never_count_as_a_typo(self):
+        from luxai.command_registry import _recognition_score
+        for requested, saved in (("верни все окна", "сверни все окна"), ("сверни окно", "верни окно"),
+                                 ("вернуть все окна", "свернуть все окна")):
+            for paraphrases in (True, False):
+                score = _recognition_score({"phrases": [saved]}, requested, "Jarvis", 100, paraphrases)
+                self.assertEqual(score, 0, (requested, saved))
+
+    def test_recheck_clipped_search_before_correcting_the_verb(self):
+        self.model.outputs = [("Надей в интернете неясное слово.", -.2), ("Надей в интернете текст.", -.2)]
+        self.assertEqual(fix_command_words(self.run_model()), "Найди в интернете текст.")
+        self.assertEqual(self.model.encodes, [800, 3000])
+        self.assertEqual(fix_command_words("Надей шапку."), "Надей шапку.")
+        self.assertEqual(fix_command_words("Который сейчас-час?"), "Который сейчас час?")
+        self.assertEqual(fix_command_words("Напиши который сейчас-час."), "Напиши который сейчас-час.")
+
     def test_only_padding_trimmed_context_cleared_after_lazy_segments(self):
         self.assertEqual(self.run_model(None), "Salut Jarvis")
         self.assertEqual(self.model.encodes, [800])

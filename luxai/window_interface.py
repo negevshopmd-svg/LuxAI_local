@@ -380,6 +380,8 @@ class InterfaceMixin:
             self.tray_icon.show()
 
     def show_from_tray(self):
+        if self._closed:
+            return
         self._check_microphone(restored=True)
         self.showNormal()
         self.raise_()

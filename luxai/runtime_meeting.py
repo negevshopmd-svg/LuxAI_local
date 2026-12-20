@@ -581,16 +581,10 @@ class MeetingMixin:
         _close_writers(session)
 
     def handle_meeting_request(self, text: str) -> str | None:
-        import re
-        phrase = " ".join(str(text or "").casefold().replace("ё", "е").split()).strip(" .!?")
-        phrase = re.sub(r"^(?:джарвис|жарвис|jarvis)[,\s]+", "", phrase)
-        start = (r"(?:начни|включи|запусти|веди)\s+(?:запись\s+)?конспект\w*|запиши\s+(?:созвон|звонок|встречу)"
-                 r"|(?:start|begin)\s+(?:the\s+)?(?:meeting\s+)?notes|(?:începe|pornește)\s+rezumatul|"
-                 r"înregistrează\s+(?:apelul|ședința)")
-        stop = (r"(?:останови|закончи|выключи|заверши)\s+(?:запись\s+)?конспект\w*|(?:stop|end|finish)\s+(?:the\s+)?"
-                r"(?:meeting\s+)?notes|(?:oprește|termină)\s+rezumatul")
-        if re.fullmatch(start, phrase):
+        from luxai.voice_rules import meeting_toggle
+        operation = meeting_toggle(text)
+        if operation == "start":
             return self.start_meeting()
-        if re.fullmatch(stop, phrase):
+        if operation == "stop":
             return self.stop_meeting()
         return None

@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6y — UPDATE 2026-12-20
+LUXAI LOCAL (JARVIS) 0.4.6z — UPDATE 2026-12-20
+
+0.4.6z — Quitting Jarvis waits for the microphone to stop and exits even when the window is hidden. Reopening right away waits for the previous session to finish. Minimizing to the tray keeps listening. Captions, meeting notes and Discord microphone commands respond faster.
 
 0.4.6y — Jarvis recognizes short commands faster and reconnects the microphone. You can turn off Fast response in Settings → Voice input. Say “Press Enter in 20 minutes” or “Cancel key press”. If Jarvis asks which key, say its name or pick one in the bar at the top. The countdown appears in the same bar. Jarvis presses the key only if the same window is active. Quitting Jarvis cancels the request.
 
