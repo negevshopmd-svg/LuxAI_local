@@ -66,6 +66,7 @@ def listener(model, early_accept):
     item.microphone_device, item._device_info = 0, {"name": "bench", "default_samplerate": 16000}
     item.model = model
     item.early_accept = early_accept
+    item.fast_voice = early_accept is not None
     item.early_pause = voice.EARLY_PAUSE_SECONDS
     return item
 
@@ -101,10 +102,10 @@ def one(model, audio, early_accept):
 def main():
     folder, name = Path(sys.argv[1]), sys.argv[2]
     mode = sys.argv[3] if len(sys.argv) > 3 else "both"
-    from faster_whisper import WhisperModel
+    from luxai.speech_inference import load_recognizer
     from luxai.command_registry import CommandRegistry
     from luxai.early_command import complete
-    model = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=6, num_workers=1)
+    model = load_recognizer(name)
     registry = CommandRegistry(str(ROOT / ".bench_no_commands.json"))  # the shipped commands only
     items = [i for i in json.loads((folder / "commands.json").read_text(encoding="utf-8")) if i["language"] == "ru"]
     report = {}

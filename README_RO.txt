@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.6x — ACTUALIZARE 2026-12-19
+LUXAI LOCAL 0.4.6y — ACTUALIZARE 2026-12-20
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.6y — Jarvis recunoaște mai repede comenzile scurte și reconectează microfonul. Poți dezactiva „Răspuns rapid” în Setări → Intrare vocală. Spune „Apasă Enter peste 20 de minute” sau „Anulează apăsarea”. Dacă Jarvis cere numele tastei, îl poți spune sau poți alege una dintre tastele afișate. Bara de sus arată timpul rămas. Jarvis apasă tasta numai dacă aceeași fereastră este activă. Închiderea completă anulează programarea.
 
 0.4.6x — Casa inteligentă controlează luminile, prizele și scenele prin Home Assistant. În Extensii, introdu adresa locală și tokenul de lungă durată, apoi apasă „Verifică”. Poți adăuga nume scurte și spune „Acasă, setează birou la 40%”. Jarvis cere confirmare pe PC pentru prize și scene.
 

@@ -713,6 +713,25 @@ Open-Meteo работает без ключа Gemini. Этот город по �
 Доступно до 8 действий в одной команде.|||Up to 8 actions per command.|||Până la 8 acțiuni per comandă.
 Создание файлов, взаимодействие с клавиатурой и мышью требуют подтверждения. CMD и PowerShell не исполняются автоматически.|||File creation and keyboard/mouse interactions require confirmation. CMD and PowerShell are not run automatically.|||Crearea fișierelor și interacțiunile cu tastatura/mouse-ul necesită confirmare. CMD și PowerShell nu rulează automat.
 Отмена|||Cancel|||Anulează
+Время ответа истекло. Повторите команду целиком.|||The reply timed out. Please repeat the full command.|||A expirat timpul pentru răspuns. Repetă comanda completă.
+Выберите клавишу|||Choose a key|||Alege o tastă
+Пробел|||Space|||Spațiu
+Какую клавишу нажать через {time}? Скажите название клавиши.|||Which key should I press in {time}? Say the key name.|||Ce tastă să apăs peste {time}? Spune numele tastei.
+Отложенное нажатие отменено.|||Scheduled key press cancelled.|||Am anulat apăsarea programată.
+Укажите один интервал и одну клавишу. Например, «Через 20 минут нажми Enter».|||Give one delay and one key. For example, “Press Enter in 20 minutes”.|||Spune un interval și o singură tastă. De exemplu, „Apasă Enter peste 20 de minute”.
+Такого отложенного нажатия нет.|||No matching key press is scheduled.|||Nu există o astfel de apăsare programată.
+До нажатия {key} осталось {time}.|||{time} left until I press {key}.|||Mai sunt {time} până la apăsarea tastei {key}.
+Уже ожидается нажатие {key}. Для замены сначала отмените его.|||A press of {key} is already scheduled. Cancel it first to replace it.|||Tasta {key} este deja programată. Anulează apăsarea înainte de a programa alta.
+Нажать {key} через {time} в окне «{window}»?|||Press {key} in {time} in “{window}”?|||Apăs {key} peste {time} în fereastra „{window}”?
+Сначала завершите текущее подтверждение.|||Finish the current confirmation first.|||Încheie mai întâi confirmarea în curs.
+Нажатие {key} пропущено. Теперь требуется подтверждение.|||I skipped {key}. Confirmation is now required.|||Am omis apăsarea tastei {key}. Acum este necesară confirmarea.
+Выберите окно нужной программы и повторите команду.|||Select the target window and repeat the command.|||Selectează fereastra dorită și repetă comanda.
+Нажму {key} через {time}, если то же окно активно. Для отмены скажите «Отмени нажатие».|||I’ll press {key} in {time} if the same window is active. To cancel, say “Cancel key press”.|||Voi apăsa {key} peste {time} dacă aceeași fereastră este activă. Pentru anulare, spune „Anulează apăsarea”.
+Срок прошёл. Нажатие {key} пропущено.|||The time has passed. I skipped {key}.|||A trecut ora programată. Am omis apăsarea tastei {key}.
+Клавиша {key} нажата.|||Pressed {key}.|||Am apăsat {key}.
+Нажатие {key} пропущено. Проверьте активное окно и зажатые клавиши.|||I skipped {key}. Check the active window and any keys held down.|||Am omis apăsarea tastei {key}. Verifică fereastra activă și tastele ținute apăsat.
+Не удалось нажать {key}. Повторной попытки не будет.|||Couldn’t press {key}. I won’t retry.|||Nu am reușit să apăs {key}. Nu voi reîncerca.
+Управляйте отложенным нажатием с этого компьютера.|||Manage scheduled key presses on this computer.|||Gestionează apăsările programate de pe acest calculator.
 Сохранить команду|||Save command|||Salvează comanda
 Старая сохранённая команда Steam: действие сохранено без изменений|||Legacy Steam command: action unchanged|||Comandă Steam veche: acțiune nemodificată
 Настроить действие|||Configure action|||Configurează acțiunea
@@ -922,6 +941,9 @@ API-ключ|||API key|||Cheie API
 Ошибка распознавания|||Speech recognition error|||Eroare de recunoaștere vocală
 Проблема аудиопотока|||Audio stream problem|||Problemă cu fluxul audio
 Нет аудиоданных. Переподключите гарнитуру и перезапустите микрофон.|||No audio data. Reconnect the headset and restart the microphone.|||Nu sunt date audio. Reconectează căștile și repornește microfonul.
+Восстанавливаю подключение к микрофону…|||Reconnecting the microphone…|||Reconectez microfonul…
+Повтор через {seconds} с.|||Retrying in {seconds} s.|||Reîncerc peste {seconds} s.
+Для разговора удерживайте клавишу|||To speak, hold|||Pentru a vorbi, ține apăsat
 Микрофон не запущен|||Microphone could not start|||Microfonul nu a pornit
 Проверка микрофона: говорите в течение четырёх секунд…|||Testing microphone: speak for four seconds…|||Test microfon: vorbește timp de patru secunde…
 Ожидание завершения текущей загрузки или распознавания. Проверка начнётся после остановки микрофона.|||Waiting for the current download or transcription to finish. Testing will begin after the microphone stops.|||Se așteaptă terminarea încărcării sau recunoașterii curente. Testul începe după oprirea microfonului.
@@ -944,6 +966,8 @@ API-ключ|||API key|||Cheie API
 (Текст не обнаружен.)|||(No text detected.)|||(Nu s-a detectat text.)
 Распознавание текста недоступно или завершилось ошибкой:|||Text recognition is unavailable or failed:|||Recunoașterea textului este indisponibilă sau a eșuat:
 Изменения автоматически сохраняются на этом компьютере и применяются без кнопки сохранения.|||Changes are saved and applied automatically on this computer.|||Modificările sunt salvate și aplicate automat pe acest calculator.
+Быстрый ответ|||Fast response|||Răspuns rapid
+Распознавать короткие команды и вопросы раньше. Если ответ неточный, отключите этот режим.|||Recognize short commands and questions sooner. Turn this off if accuracy drops.|||Recunoaște mai repede comenzile și întrebările scurte. Dezactivează dacă scade precizia.
 Пауза перед распознаванием|||Pause before recognition|||Pauză înainte de recunoaștere
 Jarvis дождётся этой паузы после вашей речи (1,2–4,0 с). Если обрывает фразы, увеличьте до 3 секунд.|||Jarvis waits for this pause after your speech (1.2–4.0 s). If phrases are cut off, increase it to 3 seconds.|||Jarvis așteaptă această pauză după vorbire (1,2–4,0 s). Dacă frazele sunt întrerupte, mărește la 3 secunde.
 Для румынского языка рекомендуется Medium, если хватает памяти. Модель загружается при первом использовании.|||Medium is recommended for Romanian if enough RAM is available. Downloads on first use.|||Medium este recomandat pentru română dacă există suficientă memorie RAM. Modelul se descarcă la prima utilizare.

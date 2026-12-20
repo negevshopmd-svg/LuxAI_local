@@ -84,7 +84,7 @@ _SPECIAL_DURATIONS = {
 _NEGATIVE = re.compile(r"(?:[-−–]|(?<!\w)(?:minus|минус))\s*$", re.I)
 
 
-def parse_duration(text: str) -> int | None:
+def parse_duration(text: str, *, strict_limit: bool = False) -> int | None:
     """Total seconds from phrases like "1 час 20 минут", "полчаса", "90 sec"."""
     value = " " + str(text or "").casefold().replace("ё", "е") + " "
     total = 0
@@ -101,14 +101,14 @@ def parse_duration(text: str) -> int | None:
                 return None  # «-5 minutes» is not five minutes (audit #16)
             half = 0.5 if (match.group(2) or match.group(3)) else 0.0  # «2 ore și jumătate» (audit 6 #12)
             total += int(round((_number(match.group(1)) + half) * _FACTOR[unit]))
-    if total == 0:
+    if total == 0 and (not strict_limit or value.strip() in {"минуту", "час", "секунду"}):
         # A bare unit means one: «на минуту», «на час», «на секунду».
         bare = re.search(r"(?<!\w)(минуту|час|секунду)(?!\w)", value)
         if bare:
             if _NEGATIVE.search(value[:bare.start()]):
                 return None  # «таймер -час»
             total = {"минуту": 60, "час": 3600, "секунду": 1}[bare.group(1)]
-    if total <= 0:
+    if total <= 0 or (strict_limit and total > MAX_SECONDS):
         return None
     return min(total, MAX_SECONDS)
 
@@ -225,6 +225,25 @@ def _first_duration(text: str) -> tuple[str, str]:
         parts.append(("-" if negative else "") + match.group(0))
         end = match.end()
     return " ".join(parts), value[end:]
+
+
+def exact_duration(text: str) -> int | None:
+    """A complete interval for delayed actions. Never clamp, guess, or drop extra words."""
+    value = " ".join(str(text or "").casefold().split())
+    if not value or len(value) > 100:
+        return None
+    # Romanian uses «de» after twenty and larger numbers.
+    value = re.sub(r"\s+de\s+(?=(?:minute|secunde|ore)\b)", " ", value)
+    if value not in {"минуту", "секунду", "час"}:
+        if not _DURATION_PART.match(value):
+            return None
+        duration, tail = _first_duration(value)
+        if not duration or tail.strip() or "-" in duration:
+            return None
+    try:
+        return parse_duration(value, strict_limit=True)
+    except (ValueError, OverflowError):
+        return None
 
 
 def _clean_label(tail: str) -> str:
@@ -362,7 +381,8 @@ def format_duration(seconds: int, language: str = "ru") -> str:
         if language == "en":
             parts.append(f"{amount} {en[0] if amount == 1 else en[1]}")
         elif language == "ro":
-            parts.append(f"{amount} {ro[0] if amount == 1 else ro[1]}")
+            link = " de " if amount >= 20 and (amount % 100 == 0 or amount % 100 >= 20) else " "
+            parts.append(f"{amount}{link}{ro[0] if amount == 1 else ro[1]}")
         else:
             parts.append(f"{amount} {_plural_ru(amount, *ru)}")
     if not parts:

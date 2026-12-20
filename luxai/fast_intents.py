@@ -136,17 +136,23 @@ def quick_reply(text: str, language: str = "ru") -> str | None:
         "presence": {
             "ты тут", "ты здесь", "ты меня слышишь", "слышишь меня",
             "джарвис ты тут", "жарвис ты тут", "are you there",
-            "can you hear me", "esti aici", "ești aici",
+            "слышишь", "ты слышишь", "меня слышно", "меня слышишь", "ты меня слушаешь",
+            "can you hear me", "do you hear me", "are you listening", "esti aici", "ești aici",
+            "mă auzi", "ma auzi", "mă auzi bine", "ma auzi bine", "mă asculți", "ma asculti",
         },
         "wellbeing": {
             "как дела", "как ты", "как поживаешь", "how are you",
-            "ce faci", "cum ești", "cum esti",
+            "ce faci", "cum ești", "cum esti", "ce mai faci", "cum îți merge", "cum iti merge",
         },
         "farewell": {
             "пока", "до свидания", "увидимся", "до встречи",
             "bye", "goodbye", "la revedere",
         },
     }
+    # A greeting can introduce a check-in, e.g. «Привет, как ты?».
+    follow_up = re.sub(r"^(?:привет|здравствуй|hello|hi|salut|bună|buna)\s+", "", text)
+    if follow_up in groups["presence"] or follow_up in groups["wellbeing"]:
+        text = follow_up
     for category, phrases in groups.items():
         if text in phrases:
             return speech[category].get(language, speech[category]["ru"])

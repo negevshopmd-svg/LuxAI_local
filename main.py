@@ -563,12 +563,15 @@ class MainWindow(
                 self.tray_icon.show()
             else:
                 self.tray_icon.hide()
-        changed_audio = any(
-            old.get(k) != self.cfg.get(k)
-            for k in ("language", "microphone_device", "microphone_name", "microphone_hostapi",
-                      "microphone_sensitivity", "speech_pause_seconds",
-                      "whisper_beam_size", "whisper_model", "whisper_model_path")
-        )
+        # Older configurations omit defaults. Saving an unrelated switch must
+        # not reload Whisper or interrupt the first command after an upgrade.
+        audio_defaults = {
+            "language": "ru", "microphone_device": -1, "microphone_name": "", "microphone_hostapi": "",
+            "microphone_sensitivity": 1.0, "speech_pause_seconds": 2.3, "fast_voice": True,
+            "whisper_beam_size": 1, "whisper_model": "small", "whisper_model_path": "",
+        }
+        changed_audio = any(old.get(k, default) != self.cfg.get(k, default)
+                            for k, default in audio_defaults.items())
         enabled = self.cfg.get("microphone_enabled", True)
         if changed_audio or old.get("microphone_enabled", True) != enabled:
             if not enabled:
@@ -589,7 +592,7 @@ class MainWindow(
             self.worker.cfg.update({name: self.cfg.get(name, default) for name, default in (
                 ("listen_mode", "always"), ("listen_hotkey", "ctrl+space"),
                 ("command_stop_phrases", "стоп, stop, oprește"),
-                ("wake_prefix", "Jarvis"),
+                ("wake_prefix", "Jarvis"), ("prefix_enabled", False),
             )})
         self.mic_status.setText(tr("Настройки сохранены.") + " " + self._provider_status_text())
         self._on_audio_state(self._audio_event, self._audio_details)
@@ -806,6 +809,7 @@ class MainWindow(
         if self.tray_icon:
             self.tray_icon.hide()
         self._closed = True
+        self.delayed_key.clear()
         self._remove_foreground_hook()
         if getattr(self, "_local_ai_monitor", None) is not None:
             self._local_ai_monitor.close()

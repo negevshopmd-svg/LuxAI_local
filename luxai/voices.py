@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 VOICES_DIR = ROOT / "voices"
 CONFIG_PATH = ROOT / "config.json"
 ERROR_LOG = ROOT / "voice_error.log"
+# Only suppress microphone commands while there is sound or an output device
+# is draining. A model download, queued reply or synthesis can take seconds.
 playback_active = threading.Event()
 # Available only while the actual voice output is playing, not while Piper
 # downloads or Fish Audio synthesizes speech. The microphone may listen for
@@ -47,6 +49,14 @@ def _was_cancelled(token: int) -> bool:
 
 
 _active_stream = None  # streaming Fish playback, aborted by stop_speaking
+
+
+def _output_finished():
+    # A late close (e.g. after Stop) must not clear a newer player's echo guard.
+    with _cancel_lock:
+        if _active_stream is None and _sapi_process is None:
+            barge_in_ready.clear()
+            playback_active.clear()
 
 
 def stop_speaking() -> None:
@@ -206,6 +216,7 @@ class _ArrayPlayer:
             if not cancelled:
                 self._stream = stream
                 _active_stream = self
+                playback_active.set()
                 self._live.set()  # from now on the callback gives the reply (a Stop now aborts this stream)
                 barge_in_ready.set()
         if cancelled:  # «stop» came while the device was starting
@@ -238,11 +249,14 @@ class _ArrayPlayer:
         with _cancel_lock:
             if _active_stream is self:
                 _active_stream = None
+                barge_in_ready.clear()
             stream, self._stream = self._stream, None
-        barge_in_ready.clear()
         if stream is not None:
-            _release_stream(stream, abort=self._aborted.is_set() or not self.finished.is_set(),
-                            log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            try:
+                _release_stream(stream, abort=self._aborted.is_set() or not self.finished.is_set(),
+                                log=VoiceManager._log, seconds=self.RELEASE_SECONDS)
+            finally:
+                _output_finished()
 
 
 def _play_array(audio, sample_rate, cancel_token) -> bool:
@@ -547,6 +561,7 @@ class VoiceManager:
             with _cancel_lock:
                 _sapi_process = process
                 if cancel_token == _cancel_generation:
+                    playback_active.set()
                     barge_in_ready.set()
                 else:
                     process.terminate()
@@ -571,7 +586,7 @@ class VoiceManager:
             with _cancel_lock:
                 if 'process' in locals() and _sapi_process is process:
                     _sapi_process = None
-                barge_in_ready.clear()
+            _output_finished()
         return False
 
     def _play_wav(self, wav_data: bytes, cancel_token: int) -> bool:
@@ -751,8 +766,6 @@ class VoiceManager:
             if not _was_cancelled(cancel_token):
                 self._log(f"Fish Audio playback failed ({type(exc).__name__}).")
                 self._fish_failed("network")
-        finally:
-            barge_in_ready.clear()
         return False
 
     def speak(self, text: str, language: str | None = None, cancel_token: int = 0,
@@ -886,6 +899,7 @@ class _PCMStreamPlayer:
             if not cancelled:
                 self._stream = stream
                 _active_stream = self
+                playback_active.set()
                 barge_in_ready.set()
         if cancelled:  # «stop» came while the device was starting
             self._aborted.set()
@@ -961,10 +975,13 @@ class _PCMStreamPlayer:
         with _cancel_lock:
             if _active_stream is self:
                 _active_stream = None
+                barge_in_ready.clear()
             stream, self._stream = self._stream, None  # taken once: never released by two threads
-        barge_in_ready.clear()
         if stream is not None:
-            self._release(stream, abort=self._aborted.is_set())
+            try:
+                self._release(stream, abort=self._aborted.is_set())
+            finally:
+                _output_finished()
 
     def _release(self, stream, *, abort: bool) -> bool:
         """Stop (or abort) and close the device on a helper thread and wait at most ``RELEASE_SECONDS``
@@ -1030,14 +1047,9 @@ def speak(text: str, enabled: bool = True, language: str | None = None, *, allow
     if not enabled:
         return False
     token = _cancel_token()
-    playback_active.set()
-    try:
-        if _was_cancelled(token):
-            return False
-        return _manager.speak(text, language=language, cancel_token=token, allow_fallback=allow_fallback)
-    finally:
-        barge_in_ready.clear()
-        playback_active.clear()
+    if _was_cancelled(token):
+        return False
+    return _manager.speak(text, language=language, cancel_token=token, allow_fallback=allow_fallback)
 
 
 def available_voices() -> list[dict]:

@@ -110,10 +110,12 @@ Patch external effects in the module that uses them. For example, patch
 
 ## Module map (`luxai/`)
 - **Voice in/out:** `voice.py` (microphone loop, VAD, «stop» barge-in `_BargeInDetector`),
+  `speech_inference.py` (short utterances), `windows_microphone.py` (reconnect),
   `voice_rules.py`, `audio_devices.py`, `listening_controls.py`, `voices.py` (Piper/Windows/Fish,
   prefetch), `fish_tts.py`, `voice_presets.py`.
 - **Understanding commands:** `fast_intents.py`, `task_intents.py`, `intent_routing.py`, `voice_desktop.py`,
   `voice_actions.py`, `voice_files.py`, `voice_shortcuts.py`, `response_language.py`.
+- **Timed key presses** use `delayed_keys.py` and `ui_delayed_key.py`. They stay in memory for the current session.
 - **Command library:** `command_registry.py` (validated, allow-listed; `fingerprint()` for caching),
   `default_commands.py`, `command_triggers.py` (hotkeys, schedules, events), `command_transfer.py`,
   `command_wizard.py`, `command_recording.py`, `action_catalog.py`, `desktop_actions.py`, `macro_planner.py`,

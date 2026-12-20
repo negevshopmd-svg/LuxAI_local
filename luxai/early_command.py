@@ -6,8 +6,8 @@ short pause and asks ``complete(text)``. Yes → Jarvis acts at once; no → it 
 
 Only text checks that are instant and touch nothing are used here (this runs on the microphone thread): a
 saved command of the library, and the deterministic local intents (volume, a named game, a website, an app,
-a timer / alarm / reminder, Discord microphone). A question for the AI, a dictated message or anything with
-«and then» always waits for the whole pause — the user may still be speaking.
+a timer / alarm / reminder, Discord microphone). Short questions have a separate, longer guard.
+Dictated messages and chains always wait for the whole pause.
 """
 from __future__ import annotations
 
@@ -20,15 +20,31 @@ _CONTINUES = re.compile(r"(?:\b(?:и затем|потом|после этого
 MAX_WORDS = 9  # longer phrases are sentences, not quick commands
 
 
-def _strip_name(text: str, prefix: str) -> str:
-    value = " ".join(str(text or "").split()).strip(" .!?")
-    names = {name for name in (prefix, "Jarvis", "Джарвис", "Жарвис") if name}
-    pattern = r"^(?:%s)[,\s]+" % "|".join(re.escape(name) for name in names)
-    return re.sub(pattern, "", value, flags=re.I)
+_UNFINISHED = re.compile(
+    r"\b(?:и|или|но|а|что|когда|если|на|для|с|в|к|из|чтобы|to|and|or|but|with|if|for|of|the|a|"
+    r"și|si|sau|dar|dacă|daca|pentru|la|cu|de|să|sa)\s*[?.,!]*$", re.I,
+)
+
+
+def short_question(text: str, prefix: str = "Jarvis") -> bool:
+    """Conversational turns with a definite ending, never a message or unfinished chain."""
+    from luxai.fast_intents import quick_reply, strip_wake_name
+    value = strip_wake_name(str(text or ""), prefix).strip()
+    if not value or len(value.split()) > 12 or _CONTINUES.search(value):
+        return False
+    if _UNFINISHED.search(value):
+        return False
+    if quick_reply(value):
+        return True
+    return bool(re.match(r"^(?:как|како[йе]|какая|какие|сколько|кто|где|когда|что|"
+                         r"what|who|how|where|when|can you|are you|"
+                         r"cum|care|cine|unde|ce|c[âa]t[ăaei]?|c[âa]nd|m[ăa] auzi)\b", value, re.I)
+                and value.endswith("?") and len(value.split()) >= 2)
 
 
 def detectors():
     from luxai.chat_translate import caption_request
+    from luxai.fast_intents import quick_reply
     from luxai.quick_actions import parse as quick_action
     from luxai.steam_games import local_game_request
     from luxai.task_intents import direct_app_request, system_volume_request
@@ -37,7 +53,7 @@ def detectors():
     from luxai.websites import website_plan
     from luxai.task_intents import screenshot_request
     from luxai.weather_service import is_weather_question
-    return (caption_request, quick_action, system_volume_request, local_game_request, website_plan, direct_app_request, parse_request,
+    return (quick_reply, caption_request, quick_action, system_volume_request, local_game_request, website_plan, direct_app_request, parse_request,
             wants_discord_mic_mute, screenshot_request, is_weather_question)
 
 
@@ -47,12 +63,21 @@ def complete(text: str, registry=None, prefix: str = "Jarvis", match_options: di
     value = " ".join(str(text or "").split())
     if not value:
         return False
-    if prefix_required and not re.match(r"^(?:%s)\b" % re.escape(prefix or "Jarvis"), value, re.I) \
-            and not re.match(r"^(?:jarvis|джарвис|жарвис)\b", value, re.I):
-        return False  # prefix mode: phrases without the name are ignored anyway — no need to hurry
-    command = _strip_name(value, prefix)
-    if not command or len(command.split()) > MAX_WORDS or _CONTINUES.search(command):
+    from luxai.fast_intents import strip_wake_name
+    if prefix_required and strip_wake_name(value, prefix, strip_trailing=False) == value:
         return False
+    command = strip_wake_name(value, prefix).strip(" .!?")
+    if not command or len(command.split()) > MAX_WORDS or _CONTINUES.search(command) or _UNFINISHED.search(command):
+        return False
+    from luxai.delayed_keys import parse_request as delayed_key
+    timed = delayed_key(command, prefix)
+    if timed is not None:
+        # An omitted key is often only a thinking pause. Give the speaker
+        # the full configured interval before asking for clarification.
+        return timed.kind in ("press", "cancel", "status")
+    from luxai.voice_rules import is_stop_speech_command
+    if is_stop_speech_command(command):
+        return True
     if registry is not None:
         try:
             if registry.match(value, prefix, **(match_options or {})) is not None:

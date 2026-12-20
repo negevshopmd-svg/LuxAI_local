@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.6x — UPDATE 2026-12-19
+LUXAI LOCAL (JARVIS) 0.4.6y — UPDATE 2026-12-20
+
+0.4.6y — Jarvis recognizes short commands faster and reconnects the microphone. You can turn off Fast response in Settings → Voice input. Say “Press Enter in 20 minutes” or “Cancel key press”. If Jarvis asks which key, say its name or pick one in the bar at the top. The countdown appears in the same bar. Jarvis presses the key only if the same window is active. Quitting Jarvis cancels the request.
 
 0.4.6x — Smart home controls lights, switches and scenes through Home Assistant. In Extensions, enter the local server address and long-lived token, then click Check connection. Assign short names and say “Smart home, set desk to 40%”. Switches and scenes require confirmation on this PC.
 

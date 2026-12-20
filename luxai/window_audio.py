@@ -3,6 +3,7 @@
 import json
 import queue
 import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QThread, QTimer, Signal
@@ -32,6 +33,21 @@ class VoiceWorker(QThread):
         self.cfg = cfg
         self.registry = registry  # 0.4.4c: a whole known command is run at the first short pause
         self.listener = None
+        self.retryable = False
+        self.stopping = False
+        self.refreshing = False
+        self.recovering = False
+        self.fresh_input = False
+        self.reuse_model = None
+        self.started_at = None
+        self.fast_voice = bool(self.cfg.get("fast_voice", True))
+
+    def _state(self, event, details):
+        if event == "listening" and self.started_at is None:
+            self.started_at = time.monotonic()
+            if self.recovering:
+                details = dict(details or {}, recovered=True)
+        self.state.emit(event, details)
 
     def _early_accept(self, text):
         if not self.cfg.get("early_commands", True):
@@ -41,6 +57,7 @@ class VoiceWorker(QThread):
                         prefix_required=bool(self.cfg.get("prefix_enabled", False)))
 
     def stop_capture(self):
+        self.stopping = True
         if self.listener is not None:
             self.listener.stop()
 
@@ -54,43 +71,53 @@ class VoiceWorker(QThread):
             params = {
                 "prefix_enabled": self.cfg.get("prefix_enabled", False),
                 "prefix": self.cfg.get("wake_prefix", "Jarvis"),
-                "language": self.cfg.get("language", "auto"),
+                "language": self.cfg.get("language", "ru"),
                 "microphone_device": self.cfg.get("microphone_device", -1),
                 "beam_size": self.cfg.get("whisper_beam_size", 1),
                 "microphone_name": self.cfg.get("microphone_name", ""),
                 "microphone_hostapi": self.cfg.get("microphone_hostapi", ""),
                 "sensitivity": self.cfg.get("microphone_sensitivity", 1.0),
                 "speech_pause": self.cfg.get("speech_pause_seconds", 2.3),
-                "status_callback": lambda event, details: self.state.emit(event, details),
+                "status_callback": self._state,
+                "loaded_model": self.reuse_model,
+                "fast_voice": self.fast_voice,
+                "defer_load": self.fast_voice,
+                "fresh_input": self.fresh_input,
                 "level_callback": self.level.emit,
                 # Smart dictation closes this gate: dictated words are not commands.
-                "capture_allowed": lambda: capture_allowed(self.cfg) and not DICTATION_ACTIVE.is_set(),
+                "capture_allowed": lambda: capture_allowed(self.cfg),
+                "suspend_capture": DICTATION_ACTIVE.is_set,
                 "preserve_interrupt_text": True,
-                "early_accept": self._early_accept,
+                "early_accept": self._early_accept if self.cfg.get("early_commands", True) else None,
                 "interrupt_predicate": lambda text: (
                     is_stop_speech_command(text) or mode_control(text, self.cfg) == "stop"
                 ),
             }
-            try:
-                self.listener = VoiceListener(model_path=model_choice, **params)
-            except ModelLoadError as exc:
-                if str(model_choice) == "small" or self.isInterruptionRequested():
-                    raise
-                self.status.emit(
-                    f"Whisper {model_choice} unavailable ({type(exc).__name__}); trying small..."
-                )
-                self.listener = VoiceListener(model_path="small", **params)
-            if self.isInterruptionRequested():
-                self.listener.stop()
-                return
-            for text in self.listener.listen():
-                if self.isInterruptionRequested():
+            for choice in dict.fromkeys((model_choice, "small")):
+                try:
+                    self.listener = VoiceListener(model_path=choice, **params)
+                    if self.isInterruptionRequested():
+                        return
+                    self.reuse_model = None
+                    for text in self.listener.listen():
+                        if self.isInterruptionRequested() or self.refreshing:
+                            break
+                        if text:
+                            self.transcript.emit(text)
                     break
-                if text:
-                    self.transcript.emit(text)
+                except ModelLoadError as exc:
+                    if choice == "small" or self.isInterruptionRequested():
+                        raise
+                    self.status.emit(
+                        f"Whisper {choice} unavailable ({type(exc).__name__}); trying small..."
+                    )
+            # A capture iterator normally ends only on stop_capture().
+            self.retryable = not self.isInterruptionRequested()
         except Exception as e:
             failed = True
-            self.status.emit(f"Microfon/Whisper: {e}")
+            from luxai.voice import ModelLoadError
+            self.retryable = not isinstance(e, (ModelLoadError, ImportError, MemoryError))
+            self.status.emit(tr("Микрофон не запущен") + f": {e}")
             self.state.emit("error", {"message": str(e)})
         finally:
             if self.listener:
@@ -142,6 +169,67 @@ class AudioMixin:
         self._audio_event = "stopped"
         self._audio_details = {}
         self._last_microphone_probe = None
+        self._listener_restart_pending = False
+        self._mic_retry_count = 0
+        self._mic_retry_model = None
+        self._mic_retry = QTimer(self)
+        self._mic_retry.setSingleShot(True)
+        self._mic_retry.timeout.connect(self._retry_microphone)
+        self._silent_retry_used = False
+        self._mic_last_tick = time.monotonic()
+        self._mic_watch = QTimer(self)
+        self._mic_watch.setInterval(1500)
+        self._mic_watch.timeout.connect(self._check_microphone)
+        self._mic_watch.start()
+
+    def _can_listen(self):
+        return (not self._closed and self.cfg.get("microphone_enabled", True)
+                and self._pending_microphone_test is None and not getattr(self, "_pending_close", False)
+                and not (self.audio_diagnostics_worker and self.audio_diagnostics_worker.isRunning()
+                         and getattr(self.audio_diagnostics_worker, "probe", True)))
+
+    def _retry_microphone(self):
+        if self._can_listen() and self.worker is None:
+            self.start_listener()
+
+    def _check_microphone(self, *, restored=False):
+        """A sleeping PC may keep an apparently active PortAudio handle with stale input."""
+        now = time.monotonic()
+        resumed = now - self._mic_last_tick > 8.0
+        self._mic_last_tick = now
+        if not self._can_listen():
+            return
+        if self._mic_retry.isActive() and (resumed or restored):
+            self._mic_retry.start(150)
+            return
+        worker = self.worker
+        if not worker or not worker.isRunning() or worker.isInterruptionRequested():
+            return
+        listener = worker.listener
+        silent = self._audio_event == "input_silent" and not self._silent_retry_used
+        if listener and worker.started_at is not None and not worker.refreshing and (resumed or silent):
+            # Reopen once for a run of digital zeros. Repeatedly restarting a
+            # physically muted headset would only hide the mute hint.
+            self._silent_retry_used = silent
+            worker.refreshing = True
+            listener.stop()
+
+    def _schedule_mic_retry(self, worker):
+        if not self._can_listen():
+            return
+        if worker.started_at is not None and time.monotonic() - worker.started_at >= 20:
+            self._mic_retry_count = 0
+        # Reuse the loaded recognizer after a driver restart. Never keep the old stream.
+        model = getattr(worker.listener, "model", None)
+        if model is None:
+            model = worker.reuse_model
+        if model is not None:
+            self._mic_retry_model = (worker.cfg.get("whisper_model_path") or worker.cfg.get("whisper_model") or "small", model)
+        delay = (1, 2, 4, 8, 15)[min(4, self._mic_retry_count)]
+        self._mic_retry_count += 1
+        self._mic_retry.start(delay * 1000)
+        self._on_audio_state("reconnecting", {"seconds": delay})
+
 
     def _on_audio_level(self, rms):
         import math
@@ -174,6 +262,9 @@ class AudioMixin:
             "transcription_error": "Ошибка распознавания",
             "input_warning": "Проблема аудиопотока",
             "input_stalled": "Нет аудиоданных. Переподключите гарнитуру и перезапустите микрофон.",
+            "reconnecting": "Восстанавливаю подключение к микрофону…",
+            "waiting_for_key": "Для разговора удерживайте клавишу",
+            "ignored_hallucination": "Речь не распознана. Проверьте язык и уровень сигнала.",
             "input_silent": "Звука нет. Проверьте вход Headset / Hands-Free, кнопку Mute и разрешения Windows.",
             "error": "Микрофон не запущен",
             "testing": "Проверка микрофона: говорите в течение четырёх секунд…",
@@ -182,7 +273,13 @@ class AudioMixin:
             "probe_silent": "Звука нет. Проверьте вход Headset / Hands-Free, кнопку Mute и разрешения Windows.",
             "probe_clipped": "Сигнал перегружен. Уменьшите усиление микрофона в Windows.",
         }
+        if event == "listening" and self.cfg.get("listen_mode") == "hold":
+            event = "waiting_for_key"
         message = tr(messages.get(event, "Проблема аудиопотока"))
+        if event == "waiting_for_key":
+            message += " " + str(self.cfg.get("listen_hotkey", "ctrl+space")).upper()
+        if event == "reconnecting":
+            message += " " + tr("Повтор через {seconds} с.").format(seconds=self._audio_details.get("seconds", 1))
         detail = self._audio_details.get("message", "") if event in ("error", "transcription_error", "input_warning") else ""
         if detail:
             message += ": " + str(detail)[:400]
@@ -192,11 +289,12 @@ class AudioMixin:
         self.settings_panel.audio_status.setText(message)
         if event in ("no_speech", "transcription_error", "error", "input_warning", "input_stalled", "input_silent", "probe_ok", "probe_silent", "probe_clipped"):
             self.settings_panel.audio_feedback.setText(message)
-        elif event in ("speech_started", "testing"):
+        elif event in ("speech_started", "testing") or (
+                event in ("listening", "waiting_for_key") and self._audio_details.get("recovered")):
             self.settings_panel.audio_feedback.clear()
         live = event in ("listening", "speech_started", "transcribing", "no_speech", "transcription_error", "input_warning")
         error = event in ("error", "input_stalled", "input_silent", "probe_silent", "probe_clipped")
-        waiting = event in ("loading_model", "model_ready", "testing", "waiting_for_capture")
+        waiting = event in ("reconnecting", "waiting_for_key", "loading_model", "model_ready", "testing", "waiting_for_capture")
         glyph = "circle-alert" if error else "audio-lines" if event in ("speech_started", "transcribing") else "mic" if live else "loader-circle" if waiting else "mic-off"
         role = "danger" if error else "success" if live else "warning" if waiting else "muted"
         set_button_icon(self.header_mic_button, glyph, size=21, role=role)
@@ -204,7 +302,7 @@ class AudioMixin:
             set_label_icon(self.settings_panel.audio_status_icon, glyph, size=18, role=role)
         self.header_mic_button.setToolTip(message)
         self.header_mic_button.setAccessibleName(message)
-        if event in ("stopped", "error", "input_stalled"):
+        if event in ("stopped", "error", "input_stalled", "reconnecting"):
             self._on_audio_level(0)
 
     def restart_microphone(self):
@@ -230,7 +328,8 @@ class AudioMixin:
         if self._closed or self._pending_microphone_test is not None or (self.audio_diagnostics_worker and self.audio_diagnostics_worker.isRunning()):
             return
         self._pending_microphone_test = self.settings_panel.collect()
-        self._probe_resume_listener = bool(self.worker and self.worker.isRunning())
+        self._probe_resume_listener = bool((self.worker and self.worker.isRunning()) or self._mic_retry.isActive())
+        self._mic_retry.stop()
         self._listener_restart_pending = False
         self._set_diagnostic_controls(False)
         if self.worker and self.worker.isRunning():
@@ -336,17 +435,19 @@ class AudioMixin:
             self.mic_status.setText(tr("●  Микрофон выключен"))
 
     def start_listener(self):
-        if self._closed:
+        if self._closed or getattr(self, "_pending_close", False) or self._pending_microphone_test is not None:
             return
         if self.audio_diagnostics_worker and self.audio_diagnostics_worker.isRunning():
             self._probe_resume_listener = True
             return
-        if self.worker and self.worker.isRunning():
-            self._listener_restart_pending = True
+        if self.worker is not None:
+            # Do not replace a QThread until its queued finished signal has been handled.
+            if not self.worker.isRunning() or self.worker.isInterruptionRequested():
+                self._listener_restart_pending = True
             return
-        if self.save_settings() is False:
-            return
-        # Always pass the latest saved prefix settings to a newly started listener.
+        self._mic_retry.stop()
+        # Callers apply changes first. Startup and driver recovery must not save the
+        # settings form or replace a disconnected input with a default selection.
         if not self.cfg.get("microphone_enabled", True):
             self._listener_restart_pending = False
             self._probe_resume_listener = False
@@ -354,41 +455,67 @@ class AudioMixin:
             return
         self._listener_restart_pending = False
         self.worker = VoiceWorker(dict(self.cfg), getattr(self, "command_registry", None))
+        cached, self._mic_retry_model = self._mic_retry_model, None
+        choice = self.cfg.get("whisper_model_path") or self.cfg.get("whisper_model") or "small"
+        if cached and cached[0] == choice:
+            self.worker.reuse_model = cached[1]
+        self.worker.recovering = self._mic_retry_count > 0
+        # Retry the normal driver first, then alternate with a fresh Windows
+        # enumeration for devices attached after PortAudio initialised.
+        self.worker.fresh_input = self._mic_retry_count > 0 and self._mic_retry_count % 2 == 0
         self.worker.finished.connect(self._on_listener_finished)
         self.worker.transcript.connect(self._on_voice_transcript)
         self.worker.status.connect(self._on_voice_status)
         self.worker.state.connect(self._on_voice_state)
         self.worker.level.connect(self._on_voice_level)
-        self._on_audio_state("loading_model", {})
+        self._on_audio_state("model_ready" if self.worker.reuse_model is not None else "loading_model", {})
         self.worker.start()
 
-    def _on_voice_transcript(self, text):
+    def _current_voice_worker(self):
+        # Qt clears the interruption request when a thread finishes, even if
+        # its queued signals are still waiting on the GUI thread.
         worker = self.sender()
-        if (not self._closed and worker is not None and worker is self.worker and not worker.isInterruptionRequested()
-                and self.cfg.get("microphone_enabled", True)):
+        if (not self._closed and worker is not None and worker is self.worker
+                and not worker.stopping and not worker.refreshing and not worker.isInterruptionRequested()):
+            return worker
+        return None
+
+    def _on_voice_transcript(self, text):
+        if self._current_voice_worker() and self.cfg.get("microphone_enabled", True):
             self.handle_voice(text)
 
     def _on_voice_status(self, message):
-        worker = self.sender()
-        if not self._closed and worker is not None and worker is self.worker and not worker.isInterruptionRequested():
+        if self._current_voice_worker():
             self.mic_status.setText(message)
 
     def _on_voice_state(self, event, details):
-        worker = self.sender()
-        if worker is not None and worker is self.worker and not worker.isInterruptionRequested():
+        worker = self._current_voice_worker()
+        if worker:
+            if event == "listening" and (details or {}).get("recovered") and worker.recovering:
+                worker.recovering = False
+                self.mic_status.setText(self._provider_status_text())
             self._on_audio_state(event, details)
 
     def _on_voice_level(self, rms):
-        worker = self.sender()
-        if worker is not None and worker is self.worker and not worker.isInterruptionRequested():
+        if self._current_voice_worker():
+            if rms > .00001:
+                self._silent_retry_used = False
             self._on_audio_level(rms)
 
     def stop_listener(self):
         """Request safe stop; never terminate a thread inside PortAudio / CTranslate2."""
+        self._mic_retry.stop()
+        self._mic_retry_model = None
+        self._mic_retry_count = 0
+        self._silent_retry_used = False
+        if self._closed:
+            self._mic_watch.stop()
         diagnostic = self.audio_diagnostics_worker
         if diagnostic and diagnostic.isRunning():
             diagnostic.stop_capture()
         worker = self.worker
+        if worker:
+            worker.stopping = True
         if worker and worker.isRunning():
             worker.requestInterruption()
             worker.stop_capture()
@@ -413,7 +540,13 @@ class AudioMixin:
             return
         if getattr(self, "_listener_restart_pending", False) and not self._closed:
             self._listener_restart_pending = False
+            # A new device, language or pause needs a fresh listener only.
+            model = getattr(worker.listener, "model", None)
+            if model is not None:
+                self._mic_retry_model = (getattr(worker.listener, "_model_path", None), model)
             QTimer.singleShot(0, self.start_listener)
+        elif worker.retryable and not worker.stopping and not worker.isInterruptionRequested():
+            self._schedule_mic_retry(worker)
 
     def stop_speaking(self):
         """Stop current voice and discard queued replies without killing threads."""

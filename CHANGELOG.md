@@ -1,3 +1,9 @@
+## 0.4.6y — Faster listening, microphone recovery and timed key presses (2026-12-20)
+
+- Capture the first phrase while loading a cached recognizer. Retry unavailable and stalled inputs with backoff, keep the selected device and reuse the model. On Windows, re-enumerate late inputs in shared mode. Respect manual mute and push-to-talk.
+- Add Fast response in Voice input. Short turns use less encoder padding and an uncertainty check. Keep complete requests together, discard stale guesses and allow listening during speech synthesis while excluding actual playback.
+- Handle “Press Enter in 20 minutes” locally in Russian, Romanian and English. Show the countdown and allow cancellation. Accept a missing key by voice or button for 30 seconds. Respect confirmation settings, verify the destination again before dispatch and discard missed or closed-session actions.
+
 ## 0.4.6x — Smart home with Home Assistant (2026-12-19)
 
 - Enable the last extension with a local device picker, brightness controls, scene activation, exact names and custom aliases in Russian, Romanian and English.

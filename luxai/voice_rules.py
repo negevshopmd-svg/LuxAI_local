@@ -14,7 +14,8 @@ _ROMANIAN_PROMPT_043 = (
 ROMANIAN_PROMPT = (
     "Comenzi vocale în limba română pentru Jarvis. Deschide YouTube. Închide fereastra. "
     "Pornește Steam. Oprește sunetul. Dă mai tare, dă mai încet. Arată, ascunde. "
-    "Pune un cronometru. Fă o captură de ecran. Caută pe internet."
+    "Pune un cronometru. Fă o captură de ecran. Caută pe internet. "
+    "Apasă Enter, Tab, spațiu sau Escape. Anulează apăsarea."
 )
 # Auto still detects the language acoustically. Context helps short commands
 # containing English app/key names without forcing the result into one language.
@@ -23,7 +24,8 @@ ROMANIAN_PROMPT = (
 # «Делай»). General command vocabulary only, never a fixed list of the user's commands.
 RUSSIAN_PROMPT = (
     "Разговор с голосовым помощником Джарвис. Открой YouTube, Discord, Steam, Telegram, калькулятор. "
-    "Сделай громче, сделай тише. Поставь таймер. Сделай скриншот. Закрой окно."
+    "Сделай громче, сделай тише. Поставь таймер. Сделай скриншот. Закрой окно. "
+    "Сверни все окна. Разверни окно. Покажи рабочий стол."
 )
 
 # 0.4.4e: English had no prompt. A SHORT one (fewer tokens to read on every pass) measured on 118 English commands
@@ -57,8 +59,15 @@ def fix_command_words(text: str) -> str:
             fixed = verb + stripped[match.end():]
             if verb == "Напомни":
                 fixed = _re.sub(r"^Напомни,\s*", "Напомни ", fixed)
-            return fixed
-    return value
+            value = fixed
+            break
+    # Only repair an unambiguous whole request, never a message, dictation
+    # fragment or an instruction to do something with another window.
+    value = _re.sub(r"^((?:(?:джарвис|jarvis)[,\s]+)?(?:открой|запусти)\s+)ка[клп]кулятор([.?!]*)$",
+                    r"\1калькулятор\2", value, flags=_re.I)
+    value = _re.sub(r"^((?:închide|inchide|deschide)\s+)fere?asta([.?!]*)$",
+                    r"\1fereastra\2", value, flags=_re.I)
+    return _re.sub(r"^Как дело([?!])$", r"Как дела\1", value, flags=_re.I)
 
 
 AUTO_PROMPT = _ROMANIAN_PROMPT_043 + (

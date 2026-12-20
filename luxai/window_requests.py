@@ -127,6 +127,9 @@ class RequestMixin:
                             or self.pending_confirmation_dialog
                             or getattr(self, "_attachment_active", None)
                             or self.command_wizard.active)
+        delayed = getattr(self, "delayed_key", None)
+        if delayed is not None:
+            had_commands = delayed.clear() or had_commands
         extensions = getattr(self, "extensions_runtime", None)
         cancel_search = getattr(extensions, "cancel_document_search", None)
         if callable(cancel_search):
@@ -271,6 +274,37 @@ class RequestMixin:
             return True
         return False
 
+    def _dispatch_delayed_key(self, text):
+        """A complete timed key command stays local and never holds up another task."""
+        from luxai.delayed_keys import parse_request
+        prefix = self.cfg.get("wake_prefix", "Jarvis")
+        request = parse_request(text, prefix)
+        remote = isinstance(getattr(self, "_remote_text_replies", None), list)
+        bar = getattr(self, "delayed_key", None)
+        if request is None and bar is not None and not remote:
+            request = bar.take_answer(text, prefix)
+        if request is None:
+            return False
+        language = reply_language(self.cfg, text)
+        if remote:
+            self.append_message("Jarvis", tr("Управляйте отложенным нажатием с этого компьютера.", language),
+                                "#a5b9dc")
+            return True
+        from luxai.command_registry import phrase_matches
+        options = _command_match_options(self.cfg)
+        if self.command_registry.disabled_match(text, prefix, **options):
+            answer = tr("Эта команда отключена в библиотеке команд.", language)
+        else:
+            saved = self.command_registry.match(text, prefix, **options)
+            if saved and not saved.get("learned") and phrase_matches(saved, text, prefix):
+                return False
+            answer = self.delayed_key.handle(request, language)
+        self.append_message("Jarvis", answer, "#a5b9dc")
+        self.mic_status.setText(answer)
+        if self.cfg.get("tts_enabled", True):
+            self._queue_speech(answer, language)
+        return True
+
     def _dispatch_text_extension(self, text):
         """Give enabled extensions the first turn for their own commands."""
         # Timers and alarms (extension). Saved commands with the same phrase win.
@@ -302,6 +336,8 @@ class RequestMixin:
         if not text:
             return
         if RequestMixin._consume_command_mode(self, text):
+            return
+        if RequestMixin._dispatch_delayed_key(self, text):
             return
         # 0.4.4i: «микро в дс» = «микрофон в дискорде». Only here, after dictation, a Discord message being
         # composed and answers to Jarvis's questions, so text that is sent or typed as it is stays untouched.

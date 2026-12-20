@@ -27,8 +27,8 @@ KEY_WORDS = {
     "я": "z", "ч": "x", "с": "c", "м": "v", "и": "b",
     "т": "n", "ь": "m",
 }
-_PRESS = r"(?:нажми|нажимай|нажать|нажмите|жми|press|hit|tap|apasă|apasa|apeși|apesi|apăsați|apasati)"
-KEY_START = re.compile(r"^" + _PRESS + r"\s+", re.I)
+PRESS_VERB = r"(?:нажми|нажимай|нажать|нажмите|жми|press|hit|tap|apasă|apasa|apeși|apesi|apăsați|apasati)"
+KEY_START = re.compile(r"^" + PRESS_VERB + r"\s+", re.I)
 MOUSE_CLICK = re.compile(r"^(?:нажми|нажать|кликни|кликнуть|щелкни|щелкнуть|сделай|выполни|click|apasă|apasa)\s+(.+)$", re.I)
 CHAIN_SPLIT = re.compile(r"\s*(?:[,;]\s*(?=(?:потом|затем|после этого|нажми|нажать|кликни|подожди|перемести|прокрути|введи|apasă|apasa|apeși|apesi|așteaptă|asteapta|mută|muta|derulează|deruleaza|scrie|press|click|wait|move|type)\b)|\b(?:а затем|и затем|и потом|затем|потом|после этого|and then|then|after that|și apoi|si apoi|apoi|după aceea|dupa aceea|după asta|dupa asta)\b)\s*", re.I)
 
@@ -41,13 +41,14 @@ def parse_action(text: str) -> dict | None:
     # A spoken compact sequence is NOT text dictation. Actually press each
     # key (useful for hotkeys in games and apps such as Q,W,E,R,D).
     sequence = re.fullmatch(
-        _PRESS + r"(?:\s+pe)?"
+        PRESS_VERB + r"(?:\s+pe)?"
         r"(?:\s+(?:по\s+очереди|последовательно|клавиши|кнопки|"
         r"keys|the\s+keys|tastele|literele|pe\s+rând|pe\s+rand))*"
         r"\s+([a-z0-9]{2,24}|[a-z0-9](?:\s+[a-z0-9]){1,23})",
         phrase, flags=re.I,
     )
-    if sequence and sequence.group(1) not in SINGLE_KEYS | {"ctrl", "shift", "alt", "win"}:
+    if (sequence and sequence.group(1) not in KEY_WORDS
+            and sequence.group(1) not in SINGLE_KEYS | {"ctrl", "shift", "alt", "win"}):
         try:
             return validate_step({"action": "key_sequence", "target": sequence.group(1)})
         except ValueError:

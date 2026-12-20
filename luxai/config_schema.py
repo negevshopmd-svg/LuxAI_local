@@ -11,7 +11,7 @@ from __future__ import annotations
 # applies), and the original file is copied aside once, with the corrected keys named.
 _BOOL_FIELDS = (
     "check_updates_automatically",
-    "tts_enabled", "microphone_enabled", "prefix_enabled", "online_agent_enabled", "run_as_admin",
+    "tts_enabled", "microphone_enabled", "fast_voice", "prefix_enabled", "online_agent_enabled", "run_as_admin",
     "minimize_to_tray", "autostart_windows", "ui_animations", "always_on_top", "confirm_all_actions",
     "understand_paraphrases", "local_llm_fallback_enabled", "ui_sidebar_collapsed",
 )

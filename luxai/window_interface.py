@@ -65,6 +65,9 @@ class InterfaceMixin:
         self.header_mic_button.clicked.connect(self.toggle_microphone_from_header)
         self.window_header = WindowHeader(self, self.header_title, self.header_mic_button, content)
         content_layout.addWidget(self.window_header)
+        from luxai.ui_delayed_key import DelayedKeyBar
+        self.delayed_key = DelayedKeyBar(self, content)
+        content_layout.addWidget(self.delayed_key)
 
         page_area = QWidget()
         page_area.setObjectName("PageArea")
@@ -112,6 +115,8 @@ class InterfaceMixin:
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
             self._remember_window_state()
+            if not self.isMinimized() and hasattr(self, "_mic_retry"):
+                self._check_microphone(restored=True)
 
     def _save_window_state(self, *, now: bool = False):
         if self.isVisible() and not self.isMinimized():
@@ -375,6 +380,7 @@ class InterfaceMixin:
             self.tray_icon.show()
 
     def show_from_tray(self):
+        self._check_microphone(restored=True)
         self.showNormal()
         self.raise_()
         self.activateWindow()

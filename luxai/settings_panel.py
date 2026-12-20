@@ -169,7 +169,7 @@ class SettingsPanel(QWidget):
         controls = (
             "mic", "prefix", "prefix_text", "recognition_quality",
             "whisper_model", "language", "mic_device", "mic_sensitivity",
-            "speech_pause", "tts", "voice_id", "response_language",
+            "speech_pause", "fast_voice", "tts", "voice_id", "response_language",
             "voice_volume", "voice_engine", "voice_speed", "confirm",
             "confirm_yes", "confirm_no", "confirm_timeout", "chain_words",
             "ui_language", "theme", "accent", "background", "transparency",
@@ -473,6 +473,10 @@ class SettingsPanel(QWidget):
         self._row(panel, "Чувствительность микрофона",
                   "100% — обычная; увеличьте для тихого микрофона. Это не меняет громкость Windows.",
                   sensitivity_control)
+        self.fast_voice = self._toggle(self.cfg.get("fast_voice", True))
+        self._row(panel, "Быстрый ответ",
+                  "Распознавать короткие команды и вопросы раньше. Если ответ неточный, отключите этот режим.",
+                  self.fast_voice)
         self.speech_pause = self._slider(
             round(float(self.cfg.get("speech_pause_seconds", 2.3)) * 10), 12, 40,
         )
@@ -1489,6 +1493,7 @@ class SettingsPanel(QWidget):
             "microphone_hostapi": self._selected_microphone_metadata().get("hostapi", ""),
             "microphone_sensitivity": self.mic_sensitivity.value() / 100.0,
             "speech_pause_seconds": self.speech_pause.value() / 10.0,
+            "fast_voice": self.fast_voice.isChecked(),
             "tts_enabled": self.tts.isChecked(),
             "voice_id": self.voice_id.currentData(),
             "response_language": self.response_language.currentData(),
