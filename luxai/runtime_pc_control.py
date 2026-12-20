@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import threading
+import time
 
 from luxai.runtime_common import _tr3
 
@@ -10,6 +11,8 @@ class PCControlMixin:
     def _pc_control_init(self):
         self._bot = None
         self._bot_token = ""
+        self._pc_screenshot = None
+        self._pc_last_shot = None
         self._pc_applied_once = False
         self._bot_generation = 0  # audit 2 #40: signals of an old bot are ignored
         self.pc_state = ("stopped", {})
@@ -30,6 +33,9 @@ class PCControlMixin:
         first = not self._pc_applied_once
         self._pc_applied_once = True
         settings = self.settings("pc_control")
+        pending = self._pc_screenshot
+        if pending and (not settings.get("screenshots") or str(pending.owner) != settings.get("owner_id")):
+            self._cancel_pc_screenshot()
         was_enabled = getattr(self, "_pc_was_enabled", False)
         if not self.enabled("pc_control"):
             self._pc_was_enabled = False
@@ -70,7 +76,14 @@ class PCControlMixin:
         self._set_pc_status("connecting", {})
         self._bot.start()
 
+    def _cancel_pc_screenshot(self):
+        if self._pc_screenshot is not None:
+            self._pc_screenshot.cancelled.set()
+            self._pc_screenshot = None
+
     def _stop_bot(self):
+        self._cancel_pc_screenshot()
+        self._pc_last_shot = None
         if self._bot is not None:
             self._bot_generation += 1
             self._bot.stop()
@@ -91,6 +104,19 @@ class PCControlMixin:
             return
         check = details.pop("_check_gen", None)
         if check is not None and check != getattr(self, "_pc_check_generation", 0):
+            return
+        if state == "screenshot":
+            from luxai import telegram_control as tg
+            request = details.get("request")
+            if request is None or request is not self._pc_screenshot:
+                return
+            result = details["result"]
+            if result != "screen_sending":
+                self._pc_screenshot = None
+            if result != "done":
+                self._notify(tg.t(result, self.language))
+                if result != "screen_sending":
+                    self._bot_send("sendMessage", {"chat_id": request.owner, "text": tg.t(result, self.language)})
             return
         if state == "undelivered":
             # A reply to the phone was lost: say so here, so the command is not sent twice blindly (audit #24).
@@ -157,7 +183,8 @@ class PCControlMixin:
         mode = settings.get("ui_mode", "inline")
         folders = tg.command_folders(self._registry_entries(), self.language)
         if folder is None:
-            markup = tg.main_menu(folders, self.language, mode, self._menu_state)
+            show_screen = settings.get("screenshots") is True and str(chat_id) == settings.get("owner_id")
+            markup = tg.main_menu(folders, self.language, mode, self._menu_state, screenshots=show_screen)
             body = text_message or tg.t("menu", self.language)
         else:
             entries = dict(folders).get(folder, [])
@@ -168,6 +195,41 @@ class PCControlMixin:
                                                "reply_markup": markup})
         else:
             self._bot_send("sendMessage", {"chat_id": chat_id, "text": body, "reply_markup": markup})
+
+    def _request_pc_screenshot(self, update):
+        """No AI, folders, recipient arguments, forwarded requests or group replies."""
+        from luxai import telegram_control as tg
+        from luxai.telegram_screenshot import Request
+        settings = self.settings("pc_control")
+        query = update.get("callback_query") or {}
+        message = query.get("message") if query else update.get("message")
+        sender = (query or message).get("from") or {}
+        chat = message.get("chat") or {}
+        owner = settings.get("owner_id")
+        if (not tg.valid_owner(owner) or chat.get("type") != "private" or type(chat.get("id")) is not int
+                or str(chat["id"]) != owner or sender.get("id") != chat["id"] or sender.get("is_bot")
+                or any(k in message for k in ("forward_origin", "forward_date", "via_bot", "sender_chat",
+                                              "is_automatic_forward", "business_connection_id"))):
+            return
+        identifier = update.get("update_id")
+        if type(identifier) is not int or identifier == self._pc_last_shot:
+            return
+        self._pc_last_shot = identifier
+        # A callback refers to the date of the menu, not the moment it was tapped.
+        sent = message.get("date")
+        if settings.get("screenshots") is not True:
+            problem = "screen_off"
+        elif not query and (type(sent) is not int or abs(time.time() - sent) > 60):
+            problem = "screen_stale"
+        elif self._pc_screenshot is not None:
+            problem = "busy"
+        else:
+            request = Request(chat["id"])
+            self._pc_screenshot = request
+            if self._bot.send("sendPhoto", request) is False:
+                self._cancel_pc_screenshot()
+            return
+        self._bot_send("sendMessage", {"chat_id": chat["id"], "text": tg.t(problem, self.language)})
 
     def _on_pc_update(self, update):
         """Handle one Telegram update on the GUI thread."""
@@ -204,6 +266,8 @@ class PCControlMixin:
                 self._send_menu(chat, edit_message=message_id, folder=value)
             elif kind in ("m", "r"):
                 self._send_menu(chat, edit_message=message_id)
+            elif kind == "s":
+                self._request_pc_screenshot(update)
             elif kind == "c":
                 self._request_run(chat, value)
             elif kind == "y":
@@ -213,6 +277,10 @@ class PCControlMixin:
             return
         text_value = str(message.get("text") or "").strip()
         if not text_value:
+            return
+        from luxai.telegram_screenshot import requested
+        if text_value in tg.T["screen"] or requested(text_value, self._bot.me.get("username", "")):
+            self._request_pc_screenshot(update)
             return
         lowered = text_value.casefold()
         if lowered in ("/start", "/menu", "/help") or lowered == tg.t("refresh", language).casefold() \

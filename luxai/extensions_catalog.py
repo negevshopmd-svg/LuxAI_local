@@ -981,14 +981,21 @@ PLUGINS: tuple[Plugin, ...] = (
                         "Butoane sub mesajul botului sau tastatură jos în chat."),
                  options=(("inline", L("Под сообщением", "Under message", "Sub mesaj")),
                           ("keyboard", L("Клавиатура", "Keyboard", "Tastatură")))),
+         Setting("screenshots", "bool", L("Снимки экрана", "Screenshots", "Capturi de ecran"), False,
+                 hint=L("По команде /screenshot бот отправит снимок основного экрана только в ваш личный чат. "
+                        "На снимке будет виден и личный текст. На заблокированном ПК функция недоступна.",
+                        "With /screenshot the bot sends the primary screen only to your private chat. "
+                        "Private text on screen will be visible. Unavailable when the PC is locked.",
+                        "Cu /screenshot botul trimite ecranul principal doar în chatul tău privat. "
+                        "Textul personal de pe ecran va fi vizibil. Funcția este oprită cât timp PC-ul e blocat.")),
          Setting("free_text", "bool", L("Писать Jarvis своими словами", "Talk to Jarvis in your own words",
                                         "Scrie-i lui Jarvis cu cuvintele tale"), True,
                  hint=L("Сообщение, которого нет в меню, Jarvis выполнит как команду в своём чате: «звук 10%», "
-                        "«создай файл…», вопрос к ИИ. Шаги с ⚠ всё равно спрашивают на компьютере.",
+                        "«создай файл…», вопрос к ИИ. Для важных действий нужно подтверждение на ПК.",
                         "A message that is not in the menu is run by Jarvis like a command typed in its chat: "
-                        "“volume 10%”, “create a file…”, a question to the AI. ⚠ steps still ask on the PC.",
+                        "“volume 10%”, “create a file…”, a question to the AI. Sensitive actions still require confirmation on the PC.",
                         "Un mesaj care nu e în meniu e rulat de Jarvis ca o comandă scrisă în chatul lui: „volum 10%”, "
-                        "„creează un fișier…”, o întrebare pentru AI. Pașii cu ⚠ tot întreabă pe PC.")),
+                        "„creează un fișier…”, o întrebare pentru AI. Acțiunile sensibile cer confirmare pe PC.")),
          Setting("ignore_unknown", "bool", L("Игнорировать сообщения без команд", "Ignore messages without commands",
                                              "Ignoră mesajele fără comenzi"), False,
                  hint=L("Когда «своими словами» выключено: обычные сообщения не считаются командами.",
@@ -1353,7 +1360,7 @@ SECTIONS = {
         Section("menu", "layout-grid", L("Меню в Telegram", "Telegram menu", "Meniul în Telegram"),
                 L("Ваши папки команд становятся кнопками.", "Your command folders become buttons.",
                   "Dosarele tale de comenzi devin butoane."),
-                ("ui_mode", "free_text", "ignore_unknown", "confirm_sensitive")),
+                ("ui_mode", "screenshots", "free_text", "ignore_unknown", "confirm_sensitive")),
         Section("replies", "message-square", L("Ответы", "Replies", "Răspunsuri"),
                 L("Что бот пишет и что звучит на компьютере.", "What the bot writes and what plays on the PC.",
                   "Ce scrie botul și ce se aude pe PC."),

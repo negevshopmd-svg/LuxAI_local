@@ -1246,12 +1246,23 @@ class PluginSettingsView(QWidget):
             item = self.preview_menu.takeAt(0)
             if item.widget() is not None:
                 item.widget().deleteLater()
-        chips = [("ExtKeyChip", w("pc_main_menu", self.language))]
-        chips += [("ExtPreviewButton", folder) for folder in folders[:6]]
-        chips.append(("ExtPreviewButton", "⟳ " + w("pc_refresh", self.language)))
-        for name_, label_text in chips:
+        chips = [("ExtKeyChip", w("pc_main_menu", self.language), "")]
+        if "screenshots" in self.fields and self._raw("screenshots"):
+            from luxai.telegram_control import t
+            chips.append(("ExtPreviewButton", t("screen", self.language).removeprefix("📸 "), "camera"))
+        chips += [("ExtPreviewButton", folder, "") for folder in folders[:6]]
+        chips.append(("ExtPreviewButton", w("pc_refresh", self.language), "refresh-cw"))
+        for name_, label_text, glyph in chips:
             label = QLabel(label_text)
+            label.setTextFormat(Qt.TextFormat.PlainText)
             label.setObjectName(name_)
+            if glyph:
+                row = QHBoxLayout(label)
+                row.setContentsMargins(0, 0, 0, 0)
+                mark = QLabel()
+                set_label_icon(mark, glyph, size=14)
+                row.addWidget(mark)
+                row.addStretch()
             label.setAlignment(Qt.AlignmentFlag.AlignCenter if name_ != "ExtKeyChip" else Qt.AlignmentFlag.AlignLeft)
             label.setProperty("i18n_skip", True)
             if name_ == "ExtKeyChip":
@@ -2158,6 +2169,9 @@ class PluginSettingsView(QWidget):
             label, color = w("disabled", self.language), "#7c8696"
         self.status_label.setText(label)
         self.status_dot.set_color(color)
+        if self.plugin.id == "pc_control" and getattr(self, "_preview_screenshots", None) != draft.get("screenshots"):
+            self._preview_screenshots = draft.get("screenshots")
+            self._refresh_bot_preview()
         self._render_translate_status(draft)
         self._render_avatar_preview(draft)
         self._render_pet_preview(draft)

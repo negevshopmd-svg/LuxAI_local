@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import queue
 import socket
+import secrets
 import re
 import threading
 import urllib.error
@@ -29,6 +30,22 @@ TOKEN_RE = re.compile(r"^\d{5,12}:[A-Za-z0-9_-]{30,60}$")
 DEFAULT_FOLDER = {"ru": "Команды по умолчанию", "en": "Default commands", "ro": "Comenzi implicite"}
 
 T = {
+    "screen": ("📸 Снимок экрана", "📸 Screenshot", "📸 Captură de ecran"),
+    "screen_off": ("На ПК откройте Расширения → PC Control → Меню в Telegram и включите «Снимки экрана». Затем отправьте /screenshot.",
+                   "On your PC, open Extensions → PC Control → Telegram menu and enable Screenshots. Then send /screenshot.",
+                   "Pe PC, deschide Extensii → PC Control → Meniul în Telegram și activează „Capturi de ecran”. Apoi trimite /screenshot."),
+    "screen_locked": ("Экран недоступен. Разблокируйте компьютер и повторите запрос.",
+                      "Screen unavailable. Unlock the PC and try again.",
+                      "Ecran indisponibil. Deblochează calculatorul și încearcă din nou."),
+    "screen_stale": ("Запрос устарел. Повторите /screenshot.", "Request expired. Send /screenshot again.",
+                     "Cererea a expirat. Trimite din nou /screenshot."),
+    "screen_failed": ("Не удалось сделать снимок экрана.", "Could not capture the screen.", "Nu am putut face captura de ecran."),
+    "screen_unknown": ("Telegram не подтвердил доставку снимка. Автоматического повтора не будет.",
+                       "Telegram did not confirm photo delivery. There will be no automatic retry.",
+                       "Telegram nu a confirmat livrarea capturii. Nu o retrimit automat."),
+    "screen_sending": ("Отправляю снимок основного экрана владельцу в Telegram.",
+                       "Sending a screenshot of the primary display to the owner on Telegram.",
+                       "Trimit proprietarului o captură a ecranului principal prin Telegram."),
     "menu": ("Главное меню", "Main menu", "Meniul principal"),
     "refresh": ("🔄 Обновить", "🔄 Refresh", "🔄 Reîmprospătează"),
     "back": ("‹ Назад", "‹ Back", "‹ Înapoi"),
@@ -104,11 +121,15 @@ class MenuState:
         return self.tokens.get(str(data or ""))
 
 
-def main_menu(folders, language, mode, state: MenuState):
+def main_menu(folders, language, mode, state: MenuState, *, screenshots=False):
     if mode == "keyboard":
         rows = [[{"text": name}] for name, _ in folders] + [[{"text": t("refresh", language)}]]
+        if screenshots:
+            rows.insert(0, [{"text": t("screen", language)}])
         return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
     rows = [[{"text": "📁 " + name, "callback_data": state.token("f", name)}] for name, _ in folders]
+    if screenshots:
+        rows.insert(0, [{"text": t("screen", language), "callback_data": state.token("s", "")}])
     rows.append([{"text": t("refresh", language), "callback_data": state.token("r", "")}])
     return {"inline_keyboard": rows}
 
@@ -147,14 +168,31 @@ class TelegramNotSent(TelegramError):
     """
 
 
+def _photo_form(owner, photo):
+    """Single fixed destination and JPEG part, never a path, URL or arbitrary form fields."""
+    from luxai.telegram_screenshot import MAX_PHOTO
+    if type(owner) is not int or not valid_owner(owner) or not isinstance(photo, bytes) or not 0 < len(photo) <= MAX_PHOTO:
+        raise TelegramError("Invalid photo request")
+    boundary = secrets.token_hex(24)
+    body = (f'--{boundary}\r\nContent-Disposition: form-data; name="chat_id"\r\n\r\n{owner}\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="protect_content"\r\n\r\ntrue\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="screen.jpg"\r\n'
+            'Content-Type: image/jpeg\r\n\r\n').encode("ascii")
+    return body + photo + f"\r\n--{boundary}--\r\n".encode("ascii"), "multipart/form-data; boundary=" + boundary
+
+
 def call(token, method, params=None, timeout=15, opener=None):
     """POST one Bot API method. Errors never include the token."""
     if not valid_token(token):
         raise TelegramError("Неверный формат токена.")
+    if method == "sendPhoto":
+        data, mime = _photo_form(params["chat_id"], params["photo"])
+    else:
+        data = json.dumps(params or {}, ensure_ascii=False).encode("utf-8")
+        mime = "application/json"
     request = urllib.request.Request(
-        API.format(token=token, method=method),
-        data=json.dumps(params or {}, ensure_ascii=False).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "JarvisLocalAssistant/2.1"}, method="POST")
+        API.format(token=token, method=method), data=data,
+        headers={"Content-Type": mime, "User-Agent": "JarvisLocalAssistant/2.1"}, method="POST")
     opener = opener or urllib.request.build_opener(_NoRedirect())
     try:
         with opener.open(request, timeout=timeout) as response:
@@ -253,12 +291,54 @@ class TelegramBot:
         except Exception:
             pass
 
+    def _send_screenshot(self, request):
+        """Only the request is queued. Capture and upload once on the sender thread."""
+        from luxai import telegram_screenshot as screen
+
+        def report(result):
+            if not self._stop.is_set() and not request.cancelled.is_set():
+                self.on_status("screenshot", {"request": request, "result": result})
+
+        def ready():
+            if self._stop.is_set() or request.cancelled.is_set():
+                return False
+            if not request.fresh():
+                report("screen_stale")
+                return False
+            if not screen.unlocked():
+                report("screen_locked")
+                return False
+            return True
+
+        try:
+            if not ready():
+                return
+            photo = screen.capture_primary()
+            if not ready():
+                return
+        except Exception:
+            report("screen_failed")
+            return
+        report("screen_sending")
+        if self._stop.is_set() or request.cancelled.is_set():
+            return
+        try:
+            self.call(self.token, "sendPhoto", {"chat_id": request.owner, "photo": photo}, timeout=25)
+        except Exception:
+            # Even a lost response may mean delivery. Never repeat a capture/upload.
+            report("screen_unknown")
+            return
+        report("done")
+
     def _send_loop(self):
         while not self._stop.is_set():
             item = self.outbox.get()
             if item is None:
                 break
             method, params = item
+            if method == "sendPhoto":
+                self._send_screenshot(params)
+                continue
             for attempt in (1, 2):
                 try:
                     self.call(self.token, method, params, timeout=15)

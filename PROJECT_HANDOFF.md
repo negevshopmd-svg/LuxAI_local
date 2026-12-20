@@ -95,7 +95,8 @@ Keep the stage order in the dispatcher. Use the existing generation checks for l
 | `runtime_captions.py`, `runtime_film.py` | Live audio and translated overlay, browser bridge and playback timing |
 | `runtime_avatar.py`, `runtime_island.py`, `runtime_pet.py` | Desktop overlays |
 | `runtime_dictation.py`, `runtime_text.py` | Dictation, selection tools, document search, translation and reading |
-| `runtime_pc_control.py`, `runtime_notifications.py` | Telegram control and notification delivery |
+| `runtime_pc_control.py`, `telegram_control.py`, `telegram_screenshot.py` | Telegram owner checks, menus, transport and opt-in primary screen capture |
+| `runtime_notifications.py` | Notification delivery |
 | `runtime_meeting.py`, `runtime_streamer.py` | Meeting notes and streaming |
 | `runtime_conversion.py`, `runtime_files.py` | Conversion, screenshots and Downloads cleanup |
 | `runtime_home.py`, `runtime_secrets.py` | Home Assistant operations and shared extension credential handling |
