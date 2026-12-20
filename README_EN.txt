@@ -1,6 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.7a — UPDATE 2026-12-20
+LUXAI LOCAL (JARVIS) 0.4.7 — UPDATE 2026-12-20
 
-0.4.7a — In Extensions → PC Control → Telegram menu, enable Screenshots. In your private bot chat, send /screenshot or “Send me a screenshot”. Type /menu to show the Screenshot button. The bot sends the primary display only to the owner while the PC is unlocked. No copy is saved on the computer.
+0.4.7 — In Extensions → PC Control → Telegram menu, enable Screenshots. In your private bot chat, send /screenshot or “Send me a screenshot”. Type /menu to show the Screenshot button. The bot sends the primary display only to the owner while the PC is unlocked. No copy is saved on the computer.
 
 0.4.6z — Quitting Jarvis waits for the microphone to stop and exits even when the window is hidden. Reopening right away waits for the previous session to finish. Minimizing to the tray keeps listening. Captions, meeting notes and Discord microphone commands respond faster.
 

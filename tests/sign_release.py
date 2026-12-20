@@ -83,8 +83,13 @@ def main() -> int:
     if public != rs.PUBLIC_KEY_HEX:
         raise SystemExit("This key does not match the public key built into the updater.")
     version = (ROOT / "version.txt").read_text(encoding="utf-8").strip()
-    manifest = json.dumps({"format": 1, "version": version, "files": dict(sorted(staged_files().items()))},
-                          indent=1, ensure_ascii=False).encode("utf-8") + b"\n"
+    release = {"format": 1, "version": version, "files": dict(sorted(staged_files().items()))}
+    if version == "0.4.7":
+        # Reissue the same Telegram build under its corrected app label. Existing
+        # updaters compare the signed package number against the original label.
+        release["app_version"] = version
+        release["version"] = "0.4.7a"
+    manifest = json.dumps(release, indent=1, ensure_ascii=False).encode("utf-8") + b"\n"
     signature = rs.sign(secret, manifest)
     if not rs.verify(bytes.fromhex(public), manifest, signature):
         raise SystemExit("Self-check of the signature failed.")

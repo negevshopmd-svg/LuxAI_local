@@ -59,6 +59,10 @@ extensions silently only from the Chrome Web Store, so for a one-click install:
    store page («Add to Chrome»).
 
 ## Release signing
+Release numbering goes from `0.4.6z` to `0.4.7`, then `0.4.7a`. Always publish the bare number first after z.
+The Telegram screenshot release was originally labelled with the letter too early. Its signed
+package keeps the existing distribution number so installations can accept the corrected label.
+
 `tests/sign_release.py` builds the manifest from the git index and signs it with the private key
 (DPAPI-encrypted at `%USERPROFILE%\.luxai_release\signing_key.bin`; `--init` creates one). The public
 key is built into `Update.py` and `scripts/release_signature.py`. `.bat/.cmd` are hashed with LF ends.

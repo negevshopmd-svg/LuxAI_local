@@ -1,4 +1,4 @@
-## 0.4.7a — On-demand Telegram screenshots (2026-12-20)
+## 0.4.7 — On-demand Telegram screenshots (2026-12-20)
 
 - Add an opt-in Screenshots switch to PC Control. The configured owner can request a single primary-display photo from a private bot chat with /screenshot, a menu button or a direct Russian, Romanian or English request.
 - Check the desktop before capture and upload. Reject forwarded or expired requests, revoke pending work on settings changes and report activity on the PC. Encode in memory without saving a file, changing the clipboard or consulting AI.

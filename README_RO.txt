@@ -1,7 +1,7 @@
-LUXAI LOCAL 0.4.7a — ACTUALIZARE 2026-12-20
+LUXAI LOCAL 0.4.7 — ACTUALIZARE 2026-12-20
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
 
-0.4.7a — În Extensii → PC Control → Meniul în Telegram activează „Capturi de ecran”. În chatul privat cu botul scrie /screenshot sau „Trimite-mi o captură de ecran”. Comanda /menu afișează butonul „Captură de ecran”. Botul trimite imaginea ecranului principal doar proprietarului, când PC-ul este deblocat. Nu salvează o copie pe calculator.
+0.4.7 — În Extensii → PC Control → Meniul în Telegram activează „Capturi de ecran”. În chatul privat cu botul scrie /screenshot sau „Trimite-mi o captură de ecran”. Comanda /menu afișează butonul „Captură de ecran”. Botul trimite imaginea ecranului principal doar proprietarului, când PC-ul este deblocat. Nu salvează o copie pe calculator.
 
 0.4.6z — La ieșire, Jarvis așteaptă oprirea microfonului și se închide complet chiar dacă fereastra e ascunsă. Dacă îl redeschizi imediat, pornește după încheierea sesiunii anterioare. Minimizarea în zona de notificări păstrează ascultarea. Comenzile pentru subtitrări, notițe și microfonul Discord răspund mai repede.
 

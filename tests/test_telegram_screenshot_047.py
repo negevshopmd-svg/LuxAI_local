@@ -1,4 +1,4 @@
-"""0.4.7a: PC Control should return a photo on request, privately and without saving it."""
+"""0.4.7: PC Control should return a photo on request, privately and without saving it."""
 from email.parser import BytesParser
 from email.policy import default
 import json
