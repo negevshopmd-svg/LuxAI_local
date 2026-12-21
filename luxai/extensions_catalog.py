@@ -991,20 +991,28 @@ PLUGINS: tuple[Plugin, ...] = (
          Setting("free_text", "bool", L("Писать Jarvis своими словами", "Talk to Jarvis in your own words",
                                         "Scrie-i lui Jarvis cu cuvintele tale"), True,
                  hint=L("Сообщение, которого нет в меню, Jarvis выполнит как команду в своём чате: «звук 10%», "
-                        "«создай файл…», вопрос к ИИ. Для важных действий нужно подтверждение на ПК.",
+                        "«создай файл…», вопрос к ИИ. Некоторые действия потребуют подтверждения.",
                         "A message that is not in the menu is run by Jarvis like a command typed in its chat: "
-                        "“volume 10%”, “create a file…”, a question to the AI. Sensitive actions still require confirmation on the PC.",
+                        "“volume 10%”, “create a file…”, a question to the AI. Some actions require confirmation.",
                         "Un mesaj care nu e în meniu e rulat de Jarvis ca o comandă scrisă în chatul lui: „volum 10%”, "
-                        "„creează un fișier…”, o întrebare pentru AI. Acțiunile sensibile cer confirmare pe PC.")),
+                        "„creează un fișier…”, o întrebare pentru AI. Unele acțiuni cer confirmare.")),
          Setting("ignore_unknown", "bool", L("Игнорировать сообщения без команд", "Ignore messages without commands",
                                              "Ignoră mesajele fără comenzi"), False,
                  hint=L("Когда «своими словами» выключено: обычные сообщения не считаются командами.",
                         "When “own words” is off: ordinary messages are not treated as commands.",
                         "Când „cuvintele tale” e oprit: mesajele obișnuite nu sunt considerate comenzi.")),
+         Setting("phone_confirmations", "bool",
+                 L("Подтверждать действия в Telegram", "Confirm actions in Telegram", "Confirmă acțiuni în Telegram"), True,
+                 hint=L("Для команд из личного чата, например «Спящий режим», вопрос появится и на ПК, и в Telegram. "
+                        "Нажмите кнопку или напишите «да» или «нет». Для скриптов нужен ПК.",
+                        "For private chat commands such as sleep, the question appears on the PC and in Telegram. "
+                        "Tap a button or type yes or no. Scripts require the PC.",
+                        "Pentru comenzi din chatul privat, precum repausul, întrebarea apare pe PC și în Telegram. "
+                        "Apasă un buton sau scrie „da” sau „nu”. Scripturile se confirmă pe PC.")),
          Setting("confirm_sensitive", "bool", L("Подтверждать команды «спросить перед запуском»", "Confirm “ask before run” commands",
                                                 "Confirmă comenzile „întreabă înainte”"), True,
-                 hint=L("Кнопки «Выполнить / Отмена» прямо в Telegram.", "“Run / Cancel” buttons right in Telegram.",
-                        "Butoane „Rulează / Anulează” direct în Telegram.")),
+                 hint=L("Перед запуском сохранённой команды ответьте «да» или «нет» в чате.", "Reply yes or no in chat before running the saved command.",
+                        "Răspunde cu „da” sau „nu” în chat înainte de pornirea comenzii salvate.")),
          Setting("notify", "bool", L("Уведомления о выполнении команд", "Command result notifications", "Notificări despre comenzi"), True,
                  hint=L("Отправлять в Telegram текст об успехе, ошибке или недоступности команды. Независимо от голосовых ответов на ПК.",
                         "Send success, error or unavailability text to Telegram. Independent of spoken replies on the PC.",
@@ -1360,7 +1368,7 @@ SECTIONS = {
         Section("menu", "layout-grid", L("Меню в Telegram", "Telegram menu", "Meniul în Telegram"),
                 L("Ваши папки команд становятся кнопками.", "Your command folders become buttons.",
                   "Dosarele tale de comenzi devin butoane."),
-                ("ui_mode", "screenshots", "free_text", "ignore_unknown", "confirm_sensitive")),
+                ("ui_mode", "screenshots", "phone_confirmations", "free_text", "ignore_unknown", "confirm_sensitive")),
         Section("replies", "message-square", L("Ответы", "Replies", "Răspunsuri"),
                 L("Что бот пишет и что звучит на компьютере.", "What the bot writes and what plays on the PC.",
                   "Ce scrie botul și ce se aude pe PC."),

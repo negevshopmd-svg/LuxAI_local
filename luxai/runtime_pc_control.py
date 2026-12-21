@@ -5,10 +5,12 @@ import threading
 import time
 
 from luxai.runtime_common import _tr3
+from luxai.telegram_confirmations import TelegramConfirmationMixin, owner_message
 
 
-class PCControlMixin:
+class PCControlMixin(TelegramConfirmationMixin):
     def _pc_control_init(self):
+        self._init_pc_questions()
         self._bot = None
         self._bot_token = ""
         self._pc_screenshot = None
@@ -33,6 +35,10 @@ class PCControlMixin:
         first = not self._pc_applied_once
         self._pc_applied_once = True
         settings = self.settings("pc_control")
+        question = self._pc_pending
+        if question and (str(question.prompt["chat_id"]) != settings.get("owner_id")
+                         or (question.dialog is not None and not settings.get("phone_confirmations", True))):
+            self._cancel_pc_question()
         pending = self._pc_screenshot
         if pending and (not settings.get("screenshots") or str(pending.owner) != settings.get("owner_id")):
             self._cancel_pc_screenshot()
@@ -82,6 +88,7 @@ class PCControlMixin:
             self._pc_screenshot = None
 
     def _stop_bot(self):
+        self._cancel_pc_question()
         self._cancel_pc_screenshot()
         self._pc_last_shot = None
         if self._bot is not None:
@@ -104,6 +111,9 @@ class PCControlMixin:
             return
         check = details.pop("_check_gen", None)
         if check is not None and check != getattr(self, "_pc_check_generation", 0):
+            return
+        if state == "question_sent":
+            self._pc_question_sent(details["prompt"], details["message_id"])
             return
         if state == "screenshot":
             from luxai import telegram_control as tg
@@ -203,13 +213,8 @@ class PCControlMixin:
         settings = self.settings("pc_control")
         query = update.get("callback_query") or {}
         message = query.get("message") if query else update.get("message")
-        sender = (query or message).get("from") or {}
         chat = message.get("chat") or {}
-        owner = settings.get("owner_id")
-        if (not tg.valid_owner(owner) or chat.get("type") != "private" or type(chat.get("id")) is not int
-                or str(chat["id"]) != owner or sender.get("id") != chat["id"] or sender.get("is_bot")
-                or any(k in message for k in ("forward_origin", "forward_date", "via_bot", "sender_chat",
-                                              "is_automatic_forward", "business_connection_id"))):
+        if not owner_message(update, settings.get("owner_id")):
             return
         identifier = update.get("update_id")
         if type(identifier) is not int or identifier == self._pc_last_shot:
@@ -253,8 +258,10 @@ class PCControlMixin:
             if message:
                 self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("your_id", language, id=sender)})
             return
-        if str(sender) != owner:
-            return  # strangers get no answer at all
+        if not owner_message(update, owner):
+            return  # no shared chats, forwarded messages or other senders
+        if self._handle_pc_answer(chat, message, query):
+            return
         if query:
             resolved = self._menu_state.resolve(query.get("data"))
             message_id = (query.get("message") or {}).get("message_id")
@@ -270,10 +277,6 @@ class PCControlMixin:
                 self._request_pc_screenshot(update)
             elif kind == "c":
                 self._request_run(chat, value)
-            elif kind == "y":
-                self._run_remote(chat, value, confirmed=True)
-            elif kind == "n":
-                self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("cancelled", language)})
             return
         text_value = str(message.get("text") or "").strip()
         if not text_value:
@@ -313,16 +316,17 @@ class PCControlMixin:
     def _ask_jarvis(self, chat, text) -> bool:
         """0.4.4g: the owner's own words go to Jarvis exactly as if typed in its chat (fast commands, then the AI).
 
-        Only the owner gets here. Steps that Jarvis asks about before running (⚠) still ask on the PC: a message
-        from the phone does not count as that confirmation."""
+        Only the owner gets here. The command itself never counts as an answer to a later question."""
         from luxai import telegram_control as tg
         runner = getattr(self.host, "run_remote_text", None)
         if runner is None:
             return False
         settings = self.settings("pc_control")
         title = text if len(text) <= 60 else text[:59] + "…"
-        origin = {"telegram_chat": chat, "title": title, "speak": bool(settings.get("voice_replies", True)),
-                  "confirmed": False, "free_text": True}
+        # File and offline callers can supply a text runner without a live bot.
+        # They never receive the capability to approve an action on a phone.
+        origin = {"telegram_chat": chat, "telegram_generation": getattr(self, "_bot_generation", None),
+                  "title": title, "speak": bool(settings.get("voice_replies", True)), "confirmed": False, "free_text": True}
         # A truncated filename, quotation or code block can change the write.
         # Preserve the complete owner request for file operations only.
         command = text[:1000]
@@ -331,10 +335,11 @@ class PCControlMixin:
             prefix = getattr(self.host, "cfg", {}).get("wake_prefix", "Jarvis")
             if file_command(text, prefix) or file_command(command, prefix):
                 command = text
+        before = getattr(self, "_pc_questions_started", 0)
         accepted = runner(command, origin=origin)
         if accepted is False:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("busy", self.language)})
-        elif settings.get("notify", True):
+        elif settings.get("notify", True) and getattr(self, "_pc_questions_started", 0) == before:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("started", self.language, title=title)})
         return True
 
@@ -349,8 +354,7 @@ class PCControlMixin:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("gone", self.language)})
             return
         if entry.get("ask_before_run") and self.settings("pc_control").get("confirm_sensitive", True):
-            self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("confirm", self.language, title=entry["title"]),
-                                           "reply_markup": tg.confirm_menu(identifier, self.language, self._menu_state)})
+            self._ask_pc_entry(chat, entry)
             return
         self._run_remote(chat, identifier, confirmed=False)
 
@@ -361,21 +365,24 @@ class PCControlMixin:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("gone", self.language)})
             return
         settings = self.settings("pc_control")
-        origin = {"telegram_chat": chat, "title": entry["title"],
+        origin = {"telegram_chat": chat, "telegram_generation": self._bot_generation, "title": entry["title"],
                   "speak": bool(settings.get("voice_replies", True)), "confirmed": confirmed}
         runner = getattr(self.host, "run_command_entry", None)
         if runner is None:
             return
+        before = self._pc_questions_started
         accepted = runner(entry, origin=origin)
         if accepted is False:
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("busy", self.language)})
-        elif settings.get("notify", True):
+        elif self._pc_questions_started == before and settings.get("notify", True):
             self._bot_send("sendMessage", {"chat_id": chat, "text": tg.t("started", self.language, title=entry["title"])})
 
     def remote_command_finished(self, origin: dict, result: str, ok: bool):
         """Called by MainWindow when a Telegram-started command finishes."""
         from luxai import telegram_control as tg
         chat = origin.get("telegram_chat")
+        if "telegram_generation" in origin and not self._same_pc_owner(chat, origin["telegram_generation"]):
+            return
         if chat is None or not self.settings("pc_control").get("notify", True):
             return
         head = tg.t("done" if ok else "failed", self.language, title=origin.get("title", ""))

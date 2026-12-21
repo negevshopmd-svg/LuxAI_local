@@ -6,7 +6,7 @@ Three modes, kept in config.json as ``permission_mode``:
 - ``auto`` — the default: ordinary actions run at once, only risky ones (⚠: closing another program, emptying
   the Recycle Bin, scripts, sleep / shutdown, sending in Discord, cloud screenshots…) ask;
 - ``full`` — full access: nothing asks. Each action that would have asked is written into the chat instead.
-  Commands that come from Telegram (PC Control) keep asking on the PC for ⚠ steps, as that extension promises.
+  Telegram (PC Control) still requires approval for ⚠ steps, even when the owner answers on the phone.
 
 Turning on full access needs a confirmation in a card drawn over the window that lists what it allows.
 """
@@ -65,13 +65,13 @@ _DIALOG = {
           "Deschide site-uri, trimite mesaje în Discord, trimite capturi de ecran AI-ului cloud")),
     ),
     "risk": ("Это связано с рисками: ошибка распознавания или план облачного ИИ выполнятся сразу, без проверки. "
-             "Каждое такое действие записывается в чат. Команды из Telegram по-прежнему спрашивают на ПК. "
+             "Каждое такое действие записывается в чат. Для важных действий из Telegram всё равно нужно подтверждение. "
              "Полный доступ можно выключить здесь же.",
              "This carries risks: a misheard command or a cloud AI plan runs at once, unchecked. Each such action is "
-             "written into the chat. Commands from Telegram still ask on the PC. Full access can be turned off "
+             "written into the chat. Sensitive actions from Telegram still require confirmation. Full access can be turned off "
              "right here.",
              "Asta are riscuri: o comandă înțeleasă greșit sau un plan al AI-ului cloud rulează imediat, fără "
-             "verificare. Fiecare astfel de acțiune e scrisă în chat. Comenzile din Telegram tot întreabă pe PC. "
+             "verificare. Fiecare astfel de acțiune e scrisă în chat. Acțiunile sensibile din Telegram cer în continuare confirmare. "
              "Accesul complet se poate opri tot de aici."),
     "cancel": ("Отменить", "Cancel", "Anulează"),
     "confirm": ("Подтвердить", "Confirm", "Confirmă"),

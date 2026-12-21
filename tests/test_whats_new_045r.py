@@ -18,6 +18,17 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from luxai import whats_new
 from luxai.ui_i18n import get_ui_language, set_ui_language
 
+class RelabelTests(unittest.TestCase):
+    def test_screenshot_release_does_not_preempt_telegram_confirmation_release(self):
+        history = (b"123|2026-12-21|fix: 0.4.7a allow Telegram confirmation\n"
+                   b"12aa2fe|2026-12-21|fix: 0.4.7 correct the label\n"
+                   b"17b07ec5e3140bbe75eccaa53692fc802066ec63|2026-12-20|feat: 0.4.7a send screenshots\n")
+        with mock.patch.object(whats_new.subprocess, "check_output", return_value=history):
+            result = whats_new.dates_from_git()
+        self.assertEqual(result["0.4.7"], {"date": "2026-12-20", "kind": "feat"})
+        self.assertEqual(result["0.4.7a"], {"date": "2026-12-21", "kind": "fix"})
+
+
 README_RU = """LUXAI LOCAL (JARVIS) 0.4.5r — ОБНОВЛЕНИЕ 2026-12-10
 
 0.4.5r: «Что нового» теперь внутри Jarvis: карточки по версиям,

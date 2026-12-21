@@ -1,3 +1,10 @@
+## 0.4.7a — Confirm Telegram actions from the phone (2026-12-21)
+
+- Mirror supported PC confirmation dialogs, including Sleep, in the configured owner's private Telegram chat. Accept one reply by button, typed yes/no, PC click or local voice. Reject forwarded, stale, mismatched and duplicate answers, even when command notifications or free text are off.
+- Bind saved command approval to the unchanged entry. Revoke outstanding prompts when the bot or owner changes. Keep shell commands, private previews and cloud screenshot permission on the PC.
+- Attribute the earlier screenshot build to its corrected 0.4.7 label in What's New.
+- Not tested live: delivery over Telegram or a real power transition. The tests exercise the real modal, bot threads and command routing with a simulated Telegram endpoint and power worker.
+
 ## 0.4.7 — On-demand Telegram screenshots (2026-12-20)
 
 - Add an opt-in Screenshots switch to PC Control. The configured owner can request a single primary-display photo from a private bot chat with /screenshot, a menu button or a direct Russian, Romanian or English request.

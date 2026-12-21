@@ -135,7 +135,7 @@ class CommandEditorMixin:
 
         Every command group this text queues carries ``origin`` (its result is reported to Telegram when it ends).
         A reply given at once (timers, small talk, a question Jarvis asks) is collected and sent back right away.
-        ``remote_confirmed`` is never set here: ⚠ steps still ask on the PC.
+        ``remote_confirmed`` is never set here. A command cannot approve its own steps.
         """
         text = str(text or "").strip()
         if self._closed or not text:

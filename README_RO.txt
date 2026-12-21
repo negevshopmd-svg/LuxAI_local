@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.7 — ACTUALIZARE 2026-12-20
+LUXAI LOCAL 0.4.7a — ACTUALIZARE 2026-12-21
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.7a — Confirmă acțiunile din conversația privată cu botul. De exemplu, cere repausul, apoi apasă un buton sau scrie „da” ori „nu”. Poți răspunde și pe PC. Se acceptă doar primul răspuns. Poți dezactiva opțiunea în Extensii → PC Control → Meniul în Telegram. Scripturile și permisiunea de a trimite capturi către AI în cloud cer confirmare pe PC.
 
 0.4.7 — În Extensii → PC Control → Meniul în Telegram activează „Capturi de ecran”. În chatul privat cu botul scrie /screenshot sau „Trimite-mi o captură de ecran”. Comanda /menu afișează butonul „Captură de ecran”. Botul trimite imaginea ecranului principal doar proprietarului, când PC-ul este deblocat. Nu salvează o copie pe calculator.
 

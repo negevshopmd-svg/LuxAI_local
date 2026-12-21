@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.7 — UPDATE 2026-12-20
+LUXAI LOCAL (JARVIS) 0.4.7a — UPDATE 2026-12-21
+
+0.4.7a — Confirm actions in your private bot chat. For example, ask the PC to sleep, then tap a button or type yes or no. You can also answer on the PC. Only the first response counts. Turn this off in Extensions → PC Control → Telegram menu. Scripts and permission to send screenshots to cloud AI still require approval on the PC.
 
 0.4.7 — In Extensions → PC Control → Telegram menu, enable Screenshots. In your private bot chat, send /screenshot or “Send me a screenshot”. Type /menu to show the Screenshot button. The bot sends the primary display only to the owner while the PC is unlocked. No copy is saved on the computer.
 

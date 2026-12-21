@@ -757,6 +757,8 @@ class MainWindow(
             if mode == "full" and (risk or force):
                 self.append_message("Jarvis", ran_without_asking(description, reply_language(self.cfg)), "#e5a46b")
             return True
+        if getattr(self, "pending_confirmation_dialog", None) is not None:
+            return False  # do not replace a live decision inside its modal event loop
         dialog = QMessageBox(self)
         accent = theme_colors(self.cfg.get("ui_theme", "dark"), self.cfg.get("ui_accent", "#3978f6"))["accent"]
         dialog.setIconPixmap(icon("circle-alert" if risk else "circle-help", color="#e5bd69" if risk else accent).pixmap(40, 40))
@@ -776,18 +778,24 @@ class MainWindow(
         dialog.setDefaultButton(QMessageBox.StandardButton.No)
         self.pending_confirmation_dialog = dialog
         self.pending_confirmation_result = None
-        QTimer.singleShot(
-            max(5, min(180, int(self.cfg.get("confirmation_timeout", 30)))) * 1000,
-            lambda: dialog.reject() if dialog.isVisible() else None,
-        )
+        seconds = max(5, min(180, int(self.cfg.get("confirmation_timeout", 30))))
+        QTimer.singleShot(seconds * 1000, lambda: dialog.reject()
+                          if self.pending_confirmation_dialog is dialog and dialog.isVisible() else None)
+        runtime = getattr(self, "extensions_runtime", None)
+        question = None
+        approved = False
         try:
+            if remote and runtime is not None and getattr(self, "_processing", False):
+                question = runtime.ask_pc_action(queue[0], dialog, description, seconds)
             clicked = dialog.exec()
-            if self.pending_confirmation_result is not None:
-                return self.pending_confirmation_result
-            return clicked == QMessageBox.StandardButton.Yes
+            approved = (self.pending_confirmation_result if self.pending_confirmation_result is not None
+                        else clicked == QMessageBox.StandardButton.Yes)
+            return approved
         finally:
             self.pending_confirmation_dialog = None
             self.pending_confirmation_result = None
+            if question is not None:
+                runtime.finish_pc_question(question, approved)
 
     def closeEvent(self, event):
         if self._closed:

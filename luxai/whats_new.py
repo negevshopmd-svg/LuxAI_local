@@ -103,15 +103,19 @@ def releases(language: str, root: Path = ROOT, dates: dict | None = None) -> lis
 
 def dates_from_git(root: Path = ROOT) -> dict:
     """{version: {"date": "YYYY-MM-DD", "kind": "feat"|"fix"}} from the commit subjects («feat: 0.4.5n …»)."""
-    output = subprocess.check_output(["git", "log", "--format=%cs|%s"], cwd=root).decode("utf-8", "replace")
+    output = subprocess.check_output(["git", "log", "--format=%H|%cs|%s"], cwd=root).decode("utf-8", "replace")
     result: dict = {}
     for line in output.splitlines():
-        day, _, subject = line.partition("|")
+        commit, _, rest = line.partition("|")
+        day, _, subject = rest.partition("|")
         match = VERSION_IN_TEXT.search(subject)
         if not match:
             continue
         kind = "feat" if subject.startswith("feat") else "fix"
-        result[match.group(1)] = {"date": day, "kind": kind}  # the oldest commit of a version wins (log is newest first)
+        # The screenshot build was relabelled as 0.4.7. Do not give the new
+        # 0.4.7a release its predecessor's date and feature classification.
+        version = "0.4.7" if commit == "17b07ec5e3140bbe75eccaa53692fc802066ec63" else match.group(1)
+        result[version] = {"date": day, "kind": kind}  # oldest commit wins
     return result
 
 

@@ -102,12 +102,12 @@ class _Bot:
 
 
 def message(text, sender=111):
-    return {"update_id": 1, "message": {"text": text, "from": {"id": sender}, "chat": {"id": sender}}}
+    return {"update_id": 1, "message": {"text": text, "from": {"id": sender}, "chat": {"id": sender, "type": "private"}}}
 
 
 def callback(data, sender=111):
     return {"update_id": 2, "callback_query": {"id": "q", "data": data, "from": {"id": sender},
-                                               "message": {"message_id": 9, "chat": {"id": sender}}}}
+                                               "message": {"message_id": 9, "chat": {"id": sender, "type": "private"}}}}
 
 
 class RuntimeTests(unittest.TestCase):

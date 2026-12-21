@@ -8,10 +8,10 @@ Security model
 - Buttons run only *saved, enabled* commands from the command editor. Free text
   is first matched against their phrases/titles; since 0.4.4g other text from
   the owner goes to Jarvis as if typed in its chat (setting "free_text", on by
-  default): fast commands, then the AI. Its ⚠ steps still ask on the PC.
+  default): fast commands, then the AI. Supported PC prompts also appear in the private chat.
 - Updates queued before the bot started are skipped, so old messages never
   replay commands. Commands marked "ask before run" are confirmed with
-  buttons in Telegram; risky (⚠) steps still ask on the PC as usual.
+  buttons or a direct answer. Each subsequent action asks separately when required.
 - Network traffic goes only to https://api.telegram.org (no redirects).
 """
 from __future__ import annotations
@@ -22,6 +22,7 @@ import socket
 import secrets
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -56,6 +57,33 @@ T = {
     "your_id": ("Ваш Telegram ID: {id}\nВпишите его в Jarvis → Расширения → PC Control → «Telegram ID владельца» и сохраните.",
                 "Your Telegram ID: {id}\nEnter it in Jarvis → Extensions → PC Control → “Owner Telegram ID” and save.",
                 "ID-ul tău Telegram: {id}\nIntrodu-l în Jarvis → Extensii → PC Control → „ID Telegram proprietar” și salvează."),
+    "question": ("Подтвердите действие", "Confirm action", "Confirmă acțiunea"),
+    "reply": ("Ответьте «да» или «нет» в течение {seconds} с.", "Reply yes or no within {seconds} s.",
+              "Răspunde cu „da” sau „nu” în {seconds} s."),
+    "allow": ("✅ Да", "✅ Yes", "✅ Da"),
+    "deny": ("❌ Нет", "❌ No", "❌ Nu"),
+    "approved": ("Подтверждено.", "Confirmed.", "Confirmat."),
+    "expired": ("Время истекло. Действие отменено.", "Time expired. Action cancelled.", "Timpul a expirat. Acțiune anulată."),
+    "no_question": ("Нет активного запроса на подтверждение.", "No confirmation is pending.", "Nu există nicio confirmare în așteptare."),
+    "wrong_question": ("Используйте кнопки под последним вопросом.", "Use the buttons on the latest question.",
+                       "Folosește butoanele de la ultima întrebare."),
+    "answer_first": ("Сначала ответьте на вопрос выше: «да» или «нет».", "Answer the question above first with yes or no.",
+                     "Răspunde mai întâi la întrebarea de mai sus cu „da” sau „nu”."),
+    "pc_only": ("Это действие нужно подтвердить на компьютере.", "Confirm this action on the PC.",
+                "Această acțiune necesită confirmare pe calculator."),
+    "sleep_pc": ("Перевести компьютер в спящий режим?", "Put the PC to sleep?", "Pui calculatorul în repaus?"),
+    "lock_screen": ("Заблокировать компьютер?", "Lock the PC?", "Blochezi calculatorul?"),
+    "monitor_off": ("Выключить монитор?", "Turn off the monitor?", "Oprești monitorul?"),
+    "shutdown_pc": ("Выключить компьютер через 5 секунд? Несохранённые данные будут потеряны.",
+                    "Shut down the PC in 5 seconds? Unsaved work will be lost.",
+                    "Oprești calculatorul în 5 secunde? Vei pierde modificările nesalvate."),
+    "restart_pc": ("Перезагрузить компьютер через 5 секунд? Несохранённые данные будут потеряны.",
+                   "Restart the PC in 5 seconds? Unsaved work will be lost.",
+                   "Repornești calculatorul în 5 secunde? Vei pierde modificările nesalvate."),
+    "timer_off": ("Выключить компьютер через {minutes} мин?", "Shut down the PC in {minutes} min?",
+                  "Oprești calculatorul peste {minutes} min?"),
+    "timer_sleep": ("Перевести компьютер в сон через {minutes} мин?", "Put the PC to sleep in {minutes} min?",
+                    "Pui calculatorul în repaus peste {minutes} min?"),
     "confirm": ("Выполнить «{title}»?", "Run “{title}”?", "Rulez „{title}”?"),
     "yes": ("✅ Выполнить", "✅ Run", "✅ Rulează"),
     "no": ("✖ Отмена", "✖ Cancel", "✖ Anulează"),
@@ -144,9 +172,24 @@ def folder_menu(name, entries, language, mode, state: MenuState):
     return {"inline_keyboard": rows}
 
 
-def confirm_menu(identifier, language, state: MenuState):
-    return {"inline_keyboard": [[{"text": t("yes", language), "callback_data": state.token("y", identifier)},
-                                 {"text": t("no", language), "callback_data": state.token("n", identifier)}]]}
+class ConfirmationPrompt(dict):
+    """Only the public Bot API fields are serialized. No Qt widgets on the sender thread."""
+
+    def __init__(self, chat, question, seconds, language):
+        self.question = question
+        self.deadline = time.monotonic() + seconds
+        self.due = time.time() + seconds
+        self.message_id = None
+        self.closed = ""
+        prefix = "approval:" + secrets.token_urlsafe(16) + ":"
+        self.choices = {prefix + "yes": True, prefix + "no": False}
+        buttons = [{"text": t("allow" if answer else "deny", language), "callback_data": token}
+                   for token, answer in self.choices.items()]
+        body = t("question", language) + "\n\n" + question + "\n\n" + t("reply", language, seconds=seconds)
+        super().__init__(chat_id=chat, text=body, reply_markup={"inline_keyboard": [buttons]})
+
+    def expired(self):
+        return time.monotonic() >= self.deadline or time.time() >= self.due
 
 
 # --- HTTP ---------------------------------------------------------------------
@@ -341,7 +384,12 @@ class TelegramBot:
                 continue
             for attempt in (1, 2):
                 try:
-                    self.call(self.token, method, params, timeout=15)
+                    prompt = isinstance(params, ConfirmationPrompt)
+                    if prompt and (params.closed or params.expired()):
+                        break
+                    result = self.call(self.token, method, params, timeout=15)
+                    if prompt and isinstance(result, dict) and type(result.get("message_id")) is int:
+                        self.on_status("question_sent", {"prompt": params, "message_id": result["message_id"]})
                     break
                 except TelegramNotSent as error:
                     # The request never left: one retry cannot duplicate the message.
