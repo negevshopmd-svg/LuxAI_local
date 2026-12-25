@@ -194,12 +194,24 @@ def _address(value):
     return row, col
 
 
+_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"|«[^»]*»|„[^”"]*[”"]|“[^”]*”|‘[^’]*’|(?<!\w)\'(?:[^\']|\'\')*\'(?!\w)')
+_REFERENCE = re.compile(r"(?<![\w$])(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4})"
+                        r"(?:\s*:\s*(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4}))?(?!\w)")
+
+
+def has_cell_reference(request):
+    return bool(_REFERENCE.search(request[:12000]))
+
+
 def requested_cells(data, request):
     """A small, explicit A1 selection can be reviewed even when the whole workbook cannot."""
     from openpyxl import load_workbook
     from openpyxl.utils.cell import get_column_letter
 
-    references = re.findall(r"(?<![\w$])(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4})(?:\s*:\s*(\$?[A-Za-z]{1,3}\$?[1-9]\d{0,4}))?(?!\w)", request[:12000])
+    selection = _LITERAL.sub(" ", request[:12000])
+    if re.search(r"""["«»„“”‘’]|(?<!\w)'""", selection):
+        return None  # An unterminated literal cannot confer edit rights.
+    references = _REFERENCE.findall(selection)
     if not references or len(references) > 50:
         return None
     cells = set()
@@ -216,7 +228,7 @@ def requested_cells(data, request):
     try:
         sheets = [sheet for sheet in book.worksheets if sheet.sheet_state == "visible"]
         if len(book.worksheets) != 1:
-            sheets = [sheet for sheet in sheets if re.search(r"(?<!\w)" + re.escape(sheet.title) + r"(?!\w)", request, re.I)]
+            sheets = [sheet for sheet in sheets if re.search(r"(?<!\w)" + re.escape(sheet.title) + r"(?!\w)", selection, re.I)]
         if len(sheets) != 1:
             return None
         sheet = sheets[0]
@@ -238,35 +250,95 @@ def requested_cells(data, request):
         book.close()
 
 
+def _check_range(value, sheets):
+    if "!" in value:
+        sheet, value = value.rsplit("!", 1)
+        if sheet.startswith("'") and sheet.endswith("'"):
+            sheet = sheet[1:-1].replace("''", "'")
+        if sheet not in sheets or re.search(r"[\[\]:\\/!]", sheet):
+            raise ValueError("Only worksheets in this workbook are supported.")
+    cells = value.split(":")
+    if len(cells) > 2:
+        raise ValueError("Use a same-sheet range in the Excel formula.")
+    for address in cells:
+        _address(address.upper())
+
+
+def _check_arity(name, count):
+    exact = {"TODAY": 0, "ROUND": 2, "ROUNDUP": 2, "ROUNDDOWN": 2, "MOD": 2, "IFERROR": 2,
+             "SMALL": 2, "LARGE": 2, "COUNTIF": 2, "MID": 3, "DATE": 3}
+    if name in {"ABS", "INT", "LEN", "TRIM", "UPPER", "LOWER", "DAY", "MONTH", "YEAR", "NOT", "COUNTBLANK"}:
+        valid = count == 1
+    elif name in exact:
+        valid = count == exact[name]
+    elif name in {"IF", "MATCH", "SUMIF", "AVERAGEIF"}:
+        valid = count in (2, 3)
+    elif name in {"LEFT", "RIGHT"}:
+        valid = count in (1, 2)
+    elif name in {"VLOOKUP", "HLOOKUP"}:
+        valid = count in (3, 4)
+    elif name == "INDEX":
+        valid = 2 <= count <= 4
+    elif name == "COUNTIFS":
+        valid = count >= 2 and count % 2 == 0
+    elif name in {"SUMIFS", "AVERAGEIFS"}:
+        valid = count >= 3 and count % 2 == 1
+    else:
+        valid = count > 0
+    if not valid:
+        raise ValueError("Incorrect number of Excel function arguments.")
+
+
 def _formula(expression, sheets=()):
     from openpyxl.formula import Tokenizer
+    from openpyxl.formula.tokenizer import Token, TokenizerError
 
     _text(expression, 480)
     if not expression.startswith("="):
         raise ValueError("A formula starts with an equals sign.")
-    tokens = Tokenizer(expression).items
+    try:
+        tokens = [t for t in Tokenizer(expression).items if t.type != Token.WSPACE]
+    except (TokenizerError, ValueError, IndexError) as exc:
+        raise ValueError("Malformed Excel formula.") from exc
     if not tokens or len(tokens) > 80:
         raise ValueError("Excel formula is missing or too complex.")
+    stack = []
+    previous = None
+    need_value = True
     for token in tokens:
         kind, subtype, value = token.type, token.subtype, token.value
-        if kind == "FUNC" and subtype == "OPEN" and value[:-1].upper() not in _FUNCTIONS:
-            raise ValueError("The proposal contains a non-local or unsupported Excel function.")
-        if kind == "OPERAND" and subtype == "RANGE":
-            if "!" in value:
-                sheet, value = value.rsplit("!", 1)
-                if sheet.startswith("'") and sheet.endswith("'"):
-                    sheet = sheet[1:-1].replace("''", "'")
-                if sheet not in sheets or re.search(r"[\[\]:\\/!]", sheet):
-                    raise ValueError("Only worksheets in this workbook are supported.")
-            cells = value.split(":")
-            if len(cells) > 2:
-                raise ValueError("Use a same-sheet range in the Excel formula.")
-            for address in cells:
-                _address(address.upper())
-        if not (kind in {"FUNC", "PAREN", "WSPACE", "OP_PRE", "OP_IN", "OP_POST"}
-                or (kind == "SEP" and subtype == "ARG")
-                or (kind == "OPERAND" and subtype in {"RANGE", "NUMBER", "LOGICAL", "TEXT"})):
-            raise ValueError("The proposal contains unsupported Excel formula syntax.")
+        if kind in (Token.FUNC, Token.PAREN) and subtype == Token.OPEN and need_value:
+            name = value[:-1].upper() if kind == Token.FUNC else ""
+            if kind == Token.FUNC and name not in _FUNCTIONS:
+                raise ValueError("The proposal contains a non-local or unsupported Excel function.")
+            stack.append((kind, name, 0))
+        elif kind in (Token.FUNC, Token.PAREN) and subtype == Token.CLOSE:
+            if not stack or stack[-1][0] != kind:
+                raise ValueError("Unmatched closing parenthesis.")
+            _, name, separators = stack.pop()
+            if need_value and (name != "TODAY" or separators or previous is None or previous.subtype != Token.OPEN):
+                raise ValueError("Missing operand.")
+            if name:
+                _check_arity(name, 0 if need_value else separators + 1)
+            need_value = False
+        elif kind == Token.SEP and value == "," and not need_value and stack and stack[-1][0] == Token.FUNC:
+            group, name, count = stack[-1]
+            stack[-1] = (group, name, count + 1)
+            need_value = True
+        elif kind == Token.OPERAND and need_value and subtype in {"RANGE", "NUMBER", "LOGICAL", "TEXT"}:
+            if subtype == "RANGE":
+                _check_range(value, sheets)
+            if subtype == "NUMBER" and not math.isfinite(float(value)):
+                raise ValueError("Invalid numeric operand.")
+            need_value = False
+        elif (kind == Token.OP_IN and not need_value
+              and value in {"+", "-", "*", "/", "^", "&", "=", "<>", ">", "<", ">=", "<="}):
+            need_value = True
+        elif not ((kind == Token.OP_PRE and need_value) or (kind == Token.OP_POST and not need_value)):
+            raise ValueError("Unsupported or misplaced Excel formula token.")
+        previous = token
+    if stack or need_value:
+        raise ValueError("Incomplete Excel formula.")
     return expression
 
 
@@ -280,7 +352,15 @@ def _set_cell(cell, value):
     elif value is None or type(value) is bool:
         cell.value = value
     elif type(value) in {int, float} and abs(value) <= 1e100 and math.isfinite(value):
-        cell.value = value
+        # Excel numbers have 15 significant digits. Show preserved identifiers
+        # as quoted text in the preview, and store exactly that text.
+        exact = str(value)
+        if (type(value) is int and abs(value) >= 10**15) or float(format(value, ".15g")) != value:
+            cell.value = exact
+            cell.data_type = "s"
+            cell.number_format = "@"
+        else:
+            cell.value = value
     else:
         raise ValueError("Use text, a finite number, true/false, null or a validated formula.")
 
@@ -300,6 +380,7 @@ def _edit_workbook(data, edits):
 
     workbook = load_workbook(BytesIO(data), rich_text=True, keep_links=True)
     changes, seen = [], set()
+    expected = {}
     try:
         for edit in edits:
             _fields(edit, "sheet cell value")
@@ -317,8 +398,17 @@ def _edit_workbook(data, edits):
                 raise ValueError("Choose the first cell of the merged region.")
             before = _cell_display(cell.value)
             _set_cell(cell, edit["value"])
-            changes.append((f"{sheet} · {cell.coordinate}", before, _cell_display(cell.value)))
-        return _save(workbook), changes
+            expected[sheet, cell.coordinate] = None if cell.value == "" else cell.value
+            changes.append((f"{sheet} · {cell.coordinate}", before, _cell_display(expected[sheet, cell.coordinate])))
+        result = _save(workbook)
+        check = load_workbook(BytesIO(result), data_only=False, keep_links=False)
+        try:
+            for (sheet, address), intended in expected.items():
+                if check[sheet][address].value != intended:
+                    raise ValueError("The saved cell differs from its preview. Use text to keep the exact value.")
+        finally:
+            check.close()
+        return result, changes
     finally:
         workbook.close()
 

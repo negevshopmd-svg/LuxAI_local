@@ -101,7 +101,7 @@ class PersonalMemory:
             ranked.append((matches, {note["kind"]: body}))
         selected = []
         for _, note in sorted(ranked, key=lambda item: -item[0]):
-            if len(json.dumps(selected + [note], ensure_ascii=False)) <= 1200:
+            if len(json.dumps([*selected, note], ensure_ascii=False)) <= 1200:
                 selected.append(note)
             if len(selected) == 6:
                 break

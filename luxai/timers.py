@@ -100,7 +100,7 @@ def parse_duration(text: str, *, strict_limit: bool = False) -> int | None:
             if _NEGATIVE.search(value[:match.start()]):
                 return None  # «-5 minutes» is not five minutes (audit #16)
             half = 0.5 if (match.group(2) or match.group(3)) else 0.0  # «2 ore și jumătate» (audit 6 #12)
-            total += int(round((_number(match.group(1)) + half) * _FACTOR[unit]))
+            total += round((_number(match.group(1)) + half) * _FACTOR[unit])
     if total == 0 and (not strict_limit or value.strip() in {"минуту", "час", "секунду"}):
         # A bare unit means one: «на минуту», «на час», «на секунду».
         bare = re.search(r"(?<!\w)(минуту|час|секунду)(?!\w)", value)
@@ -410,7 +410,7 @@ class Timer:
 
     def remaining(self, now: float | None = None) -> int:
         now = dt.datetime.now().timestamp() if now is None else now
-        return max(0, int(round(self.due - now)))
+        return max(0, round(self.due - now))
 
 
 def new_timer(kind: str, due: float, label: str = "", duration: int = 0) -> Timer:
@@ -494,7 +494,7 @@ class TimerStore:
     def add(self, timer: Timer) -> Timer:
         if len(self.items) >= MAX_TIMERS:
             raise ValueError("too many timers")
-        self._commit(self.items + [timer])
+        self._commit([*self.items, timer])
         return timer
 
     def remove(self, identifier: str) -> bool:

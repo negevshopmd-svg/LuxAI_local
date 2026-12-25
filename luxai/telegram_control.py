@@ -50,6 +50,9 @@ T = {
     "menu": ("Главное меню", "Main menu", "Meniul principal"),
     "refresh": ("🔄 Обновить", "🔄 Refresh", "🔄 Reîmprospătează"),
     "back": ("‹ Назад", "‹ Back", "‹ Înapoi"),
+    "ambiguous": ("Несколько команд с таким названием. Выберите команду в нужной папке.",
+                  "Several commands have this name. Choose one in its folder.",
+                  "Mai multe comenzi au același nume. Alege comanda din dosarul dorit."),
     "folder": ("Папка: {name}", "Folder: {name}", "Dosar: {name}"),
     "empty": ("Здесь пока нет команд.", "No commands here yet.", "Încă nu sunt comenzi aici."),
     "not_found": ("Команда не найдена. Выберите в меню:", "Command not found. Pick one from the menu:",
@@ -125,7 +128,10 @@ def command_folders(entries, language="ru"):
             folders.setdefault(entry.get("category") or "Мои команды", []).append(entry)
     result = [(name, items) for name, items in folders.items()]
     if defaults:
-        result.insert(0, (DEFAULT_FOLDER.get(language, DEFAULT_FOLDER["ru"]), defaults))
+        label = DEFAULT_FOLDER.get(language, DEFAULT_FOLDER["ru"])
+        while label in folders:
+            label = "📦 " + label
+        result.insert(0, (label, defaults))
     return result
 
 
@@ -134,11 +140,12 @@ class MenuState:
 
     def __init__(self):
         self.tokens: dict[str, tuple] = {}
+        self._prefix = secrets.token_hex(3)
         self._counter = 0
 
     def token(self, kind, value):
-        self._counter = (self._counter + 1) % 100000
-        key = f"{kind}{self._counter}"
+        self._counter += 1
+        key = f"{kind}{self._prefix}-{self._counter}"
         self.tokens[key] = (kind, value)
         if len(self.tokens) > 2000:
             for old in list(self.tokens)[:1000]:
@@ -162,13 +169,42 @@ def main_menu(folders, language, mode, state: MenuState, *, screenshots=False):
     return {"inline_keyboard": rows}
 
 
-def folder_menu(name, entries, language, mode, state: MenuState):
+PAGE_SIZE = 60
+
+
+def page_bounds(count, page):
+    pages = max(1, (count + PAGE_SIZE - 1) // PAGE_SIZE)
+    return max(0, min(page, pages - 1)), pages
+
+
+def folder_menu(name, entries, language, mode, state: MenuState, *, page=0):
+    """Reply keyboards send plain strings. Bind each visible choice to its own short token."""
+    from collections import Counter
+    page, pages = page_bounds(len(entries), page)
+    titles = Counter(item["title"].strip().casefold() for item in entries)
+
+    def button(label, kind, value):
+        token = state.token(kind, value)
+        if mode == "keyboard":
+            return {"text": f"〔{token}〕 {label}"}
+        return {"text": label, "callback_data": token}
+
+    rows = []
+    start = page * PAGE_SIZE
+    for index, entry in enumerate(entries[start:start + PAGE_SIZE], start + 1):
+        title = entry["title"]
+        if titles[title.strip().casefold()] > 1:
+            hint = next(iter(entry.get("phrases") or []), "")
+            title = f"{index}. {title}" + (f" · {hint}" if isinstance(hint, str) and hint else "")
+        rows.append([button(title[:100], "c", entry["id"])])
+    navigation = [button(f"{arrow} {dest + 1}/{pages}", "p", (name, dest))
+                  for dest, arrow in ((page - 1, "◀"), (page + 1, "▶")) if 0 <= dest < pages]
+    if navigation:
+        rows.append(navigation)
     if mode == "keyboard":
-        rows = [[{"text": entry["title"]}] for entry in entries[:60]]
         rows.append([{"text": t("back", language)}])
         return {"keyboard": rows, "resize_keyboard": True, "is_persistent": True}
-    rows = [[{"text": entry["title"], "callback_data": state.token("c", entry["id"])}] for entry in entries[:60]]
-    rows.append([{"text": t("back", language), "callback_data": state.token("m", "")}])
+    rows.append([button(t("back", language), "m", "")])
     return {"inline_keyboard": rows}
 
 

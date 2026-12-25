@@ -150,4 +150,4 @@ def waves(index, resolution):
         x, y = 100 + 400 * t, 300 + 55 * sin(pi * 2 * t)
         lines.append(f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{63*scale:.2f}" ry="{166*scale:.2f}" '
                      f'transform="rotate({t*180:.2f} {x:.2f} {y:.2f})" opacity="{min(.82,60/resolution):.3f}"/>')
-    return lines + ["</g>"]
+    return [*lines, "</g>"]

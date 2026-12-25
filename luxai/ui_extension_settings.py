@@ -1523,7 +1523,8 @@ class PluginSettingsView(QWidget):
         clear = QPushButton(w("clip_clear", language))
         clear.setObjectName("ExtConfigure")
         set_button_icon(clear, "trash", size=15)
-        clear.clicked.connect(lambda: self.runtime.clear_clipboard())
+        if self.runtime is not None:
+            clear.clicked.connect(self.runtime.clear_clipboard)
         wipe = QPushButton(w("clip_wipe", language))
         wipe.setObjectName("ExtConfigure")
         wipe.clicked.connect(self._wipe_clipboard)
@@ -1669,7 +1670,8 @@ class PluginSettingsView(QWidget):
         button.setObjectName("ExtConfigure")
         set_button_icon(button, "folder-open", size=15)
         button.setEnabled(self.runtime is not None)
-        button.clicked.connect(lambda: self.runtime.open_browser_extension())
+        if self.runtime is not None:
+            button.clicked.connect(self.runtime.open_browser_extension)
         card.add_row(_row(w("browser_extension_title", self.language), w("browser_extension_hint", self.language), button))
 
     def _add_position_row(self, card):
@@ -1677,7 +1679,8 @@ class PluginSettingsView(QWidget):
         button.setObjectName("ExtConfigure")
         set_button_icon(button, "rotate-ccw", size=15)
         button.setEnabled(self.runtime is not None)
-        button.clicked.connect(lambda: self.runtime.reset_captions_position())
+        if self.runtime is not None:
+            button.clicked.connect(self.runtime.reset_captions_position)
         card.add_row(_row(w("position", self.language), w("position_hint", self.language), button))
 
     # -- visual avatar --

@@ -216,7 +216,7 @@ def refresh_icons(root, theme="dark", accent="#3978f6"):
         if name:
             role = str(action.property("jarvisIconRole") or "default")
             action.setIcon(icon(name, color=_color(role, root)))
-    for widget in [root] + root.findChildren(QWidget):
+    for widget in [root, *root.findChildren(QWidget)]:
         if widget.property("jarvisBrandMark"):
             widget.update()
         name = widget.property("jarvisIcon")
@@ -237,10 +237,10 @@ def refresh_icons(root, theme="dark", accent="#3978f6"):
             for index in range(widget.count()):
                 _refresh_item(widget.item(index), widget)
         elif isinstance(widget, QTreeWidget):
-            def visit(parent):
+            def visit(parent, tree):
                 for index in range(parent.childCount()):
                     child = parent.child(index)
-                    for column in range(widget.columnCount()):
-                        _refresh_item(child, widget, column=column)
-                    visit(child)
-            visit(widget.invisibleRootItem())
+                    for column in range(tree.columnCount()):
+                        _refresh_item(child, tree, column=column)
+                    visit(child, tree)
+            visit(widget.invisibleRootItem(), widget)

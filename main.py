@@ -224,7 +224,7 @@ class MainWindow(
 
     def _ocr_setup_worker(self):
         try:
-            binary, languages = ensure_tesseract(
+            binary, _languages = ensure_tesseract(
                 self.cfg.get("tesseract_path", "")
             )
             success, message = True, (

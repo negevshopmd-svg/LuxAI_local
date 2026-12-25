@@ -165,8 +165,8 @@ def _recognition_score(item, spoken, prefix, sensitivity, paraphrases, *, source
     best = 0.0
     for candidate in _phrase_candidates(phrase, item.get("optional_words", [])):
         actual = _canonical_trigger(candidate) if paraphrases else candidate.split()
-        for required in item.get("phrases", []):
-            required = normalize_phrase(required)
+        for phrase_text in item.get("phrases", []):
+            required = normalize_phrase(phrase_text)
             if _NEGATIONS.intersection(required.split()):
                 continue
             expected = _canonical_trigger(required) if paraphrases else required.split()
@@ -273,11 +273,11 @@ def checked_command(raw, builtin=False):
         if (not isinstance(value, str) or not 1 <= len(value.strip()) <= 40
                 or any(ord(char) < 32 for char in value) or not normalize_phrase(value)):
             raise ValueError("Некорректное необязательное слово.")
-        value = value.strip()
-        normalized = _spelling(value)
+        trimmed = value.strip()
+        normalized = _spelling(trimmed)
         if normalized not in seen_optional:
             seen_optional.add(normalized)
-            checked_optional.append(value)
+            checked_optional.append(trimmed)
     from luxai.command_triggers import normalize_hotkey, validate_schedule, validate_event
     hotkey = normalize_hotkey(raw.get("hotkey", ""))
     schedule = validate_schedule(raw.get("schedule", {}))

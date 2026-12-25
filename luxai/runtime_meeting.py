@@ -52,7 +52,7 @@ class MicTrack:
                                                       cfg.get("microphone_hostapi", ""), backend=self.sd)
         info = info or self.sd.query_devices(self.device, "input")
         self.rate = mn.RATE
-        for rate in dict.fromkeys((mn.RATE, int(round(float(info.get("default_samplerate", 48000)))), 48000, 44100)):
+        for rate in dict.fromkeys((mn.RATE, round(float(info.get("default_samplerate", 48000))), 48000, 44100)):
             try:
                 self.sd.check_input_settings(device=self.device, samplerate=rate, channels=1, dtype="float32")
                 self.rate = rate
@@ -86,9 +86,17 @@ DONE_MARK = "notes_written.txt"  # the notes exist; only audio that could not be
 
 def recovered_session(folder: Path, model_provider, language) -> dict | None:
     """A recording that was not finished: its tracks, and a Transcriber that goes on where the text stopped."""
-    sources = [source for source in ("system", "mic") if (folder / f"{source}.wav").exists()]
-    if not sources:
+    if folder.is_symlink() or any(item.is_symlink() for item in folder.iterdir()):
         return None
+    sources = [source for source in ("system", "mic") if (folder / f"{source}.wav").is_file()]
+    saved, damaged = mn.read_transcript(folder)
+    if not sources and not saved:
+        return None
+    missing = not sources or any(line.source not in sources for line in saved)
+    expected = {"transcript.jsonl", "system.wav", "mic.wav", mn.POSITION_FILE, mn.DEFERRED_FILE}
+    unknown = any(item.name not in expected or not item.is_file() for item in folder.iterdir())
+    if any(not mn.available_samples(folder / f"{source}.wav") for source in sources):
+        unknown = True
     try:
         started = _dt.datetime.strptime(folder.name[:15], "%Y%m%d-%H%M%S")
     except ValueError:
@@ -97,10 +105,20 @@ def recovered_session(folder: Path, model_provider, language) -> dict | None:
     # audit 8 re-check 6 #09: from the position confirmed on disk. Without one (a recording from before 0.4.4s, or
     # a disk that refused even the first position.json) the tracks are read again from the beginning (re-check 7):
     # the last saved line is no proof — a line before it may be missing. What was saved is not written twice.
-    transcriber.load_position()
-    transcriber.remember_saved(mn.load_lines(folder))
-    transcriber.load_deferred()  # pieces before that position that still had to be tried again
-    return {"folder": folder, "started": started, "sources": sources, "transcriber": transcriber}
+    transcriber.remember_saved(saved)
+    if not damaged:
+        transcriber.load_position()
+        transcriber.load_deferred()
+        if not saved and any(transcriber.position.values()) and not transcriber.deferred:
+            damaged = True  # Empty or missing journal after a checkpoint.
+    if damaged:
+        transcriber.replay_only = True
+        transcriber.deferred.clear()
+        for source in sources:
+            transcriber.done[source] = transcriber.position[source] = 0
+    return {"folder": folder, "started": started, "sources": sources, "transcriber": transcriber,
+            "saved": saved, "review": ("missing_audio" if missing else "damaged_log" if damaged
+                                        else "check_folder" if unknown else "")}
 
 
 def _close_writers(session) -> None:
@@ -157,6 +175,15 @@ class MeetingMixin:
             "ready": ("Конспект готов: {name}", "The notes are ready: {name}", "Rezumatul e gata: {name}"),
             "ready_plain": ("Расшифровка готова (без ИИ): {name}", "The transcript is ready (no AI): {name}",
                             "Transcrierea e gata (fără AI): {name}"),
+            "missing_audio": ("Не хватает аудио. Материалы сохранены в {folder}.",
+                              "Audio is missing. Original files are in {folder}.",
+                              "Lipsește sunetul. Fișierele originale sunt în {folder}."),
+            "damaged_log": ("Расшифровка повреждена. Исходные файлы сохранены в {folder}.",
+                            "Transcript incomplete. Original files are in {folder}.",
+                            "Transcriere incompletă. Fișierele originale sunt în {folder}."),
+            "check_folder": ("Проверьте папку записи. Файлы сохранены в {folder}.",
+                             "Check the recording folder. Files kept in {folder}.",
+                             "Verifică dosarul înregistrării. Fișierele sunt păstrate în {folder}."),
             "empty": ("В записи не было речи — конспект не создан.", "There was no speech — no notes were made.",
                       "Nu a fost vorbire — nu s-a făcut rezumat."),
             "failed": ("Не удалось начать запись: {error}", "Could not start recording: {error}",
@@ -229,7 +256,10 @@ class MeetingMixin:
         folder = Path(getattr(self, "meetings_dir", None) or DATA_DIR / "meetings") / started.strftime("%Y%m%d-%H%M%S")
         captures, writers = [], {}
         try:
-            folder.mkdir(parents=True, exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=False)
+        except OSError as error:
+            return self._mw("failed", error=type(error).__name__)
+        try:
             clock = time.monotonic()
             for source in sources:
                 writers[source] = mn.TrackWriter(folder / f"{source}.wav", clock)
@@ -322,15 +352,26 @@ class MeetingMixin:
     def _write_meeting_notes(self, session, seconds, settings, language, planner, agent) -> tuple[str, str]:
         transcriber = session["transcriber"]
         transcriber.finish()
-        lines = mn.drop_echo(mn.merge_lines(mn.load_lines(session["folder"]), transcriber.lines))
-        transcript = mn.transcript_text(lines, language, len(session["sources"]) > 1)
+        saved, damaged = mn.read_transcript(session["folder"])
+        review = session.get("review") or ("damaged_log" if damaged else "")
+        if review:
+            self._meeting_issue = (review, "", str(session["folder"]))
+        lines = mn.drop_echo(mn.merge_lines(session.get("saved", []), saved, transcriber.lines))
+        sources = list(dict.fromkeys([*session["sources"], *(line.source for line in lines)]))
+        transcript = mn.transcript_text(lines, language, len(sources) > 1)
         failed = list(getattr(transcriber, "failed", []))
         if not transcript.strip():
+            if review:
+                return "", "not_heard"
             if failed:
                 # Not «no speech»: the model could not read it. The recording stays for the next start (audit 8 #09).
                 self._meeting_issue = ("not_heard", failed[0][2], str(session["folder"]))
                 return "", "not_heard"
-            self._cleanup_meeting_folder(session, settings, keep=False)
+            if settings.get("keep_audio"):
+                (session["folder"] / DONE_MARK).write_text("silent", encoding="utf-8")
+                self._meeting_issue = ("check_folder", "", str(session["folder"]))
+            else:
+                self._cleanup_meeting_folder(session, settings, keep=False)
             return "", "empty"
         notes, made_by = None, ""
         source = str(settings.get("ai_source", "auto"))
@@ -353,11 +394,13 @@ class MeetingMixin:
             path = folder / mn.safe_name(session["started"], language).replace(".md", f" ({number}).md")
             number += 1
         text = mn.notes_markdown(notes, transcript, language=language, started=session["started"], seconds=seconds,
-                                 sources=session["sources"], made_by=made_by,
-                                 include_transcript=bool(settings.get("transcript", True)))
-        temporary = path.with_suffix(".md.tmp")
-        temporary.write_text(text, encoding="utf-8")
-        os.replace(temporary, path)  # a half-written file never takes the real name
+                                 sources=sources, made_by=made_by,
+                                 include_transcript=bool(review or settings.get("transcript", True)))
+        from luxai.atomic_io import create_verified
+        create_verified(path, text.encode("utf-8"))
+        if review:
+            (session["folder"] / DONE_MARK).write_text(str(path), encoding="utf-8")
+            return str(path), "recovered"
         left = self._cleanup_meeting_folder(session, settings, keep=bool(settings.get("keep_audio", False)) or bool(failed),
                                             target=path)
         if left:
@@ -369,7 +412,7 @@ class MeetingMixin:
     def _meeting_asker(self, who, planner, agent):
         from luxai import text_helper
         if who == "cloud" and text_helper.cloud_available(planner):
-            return lambda text, task: planner.rewrite_text(text, task)
+            return planner.rewrite_text
         if who == "local" and text_helper.local_available(agent):
             def ask(text, task):
                 llm = agent._load_llm()
@@ -398,7 +441,10 @@ class MeetingMixin:
                 if wav.exists():
                     suffix = {"mic": " — mic", "system": " — PC"}.get(source, "")
                     try:
-                        shutil.move(str(wav), str(target.with_name(target.stem + suffix + ".wav")))
+                        destination = target.with_name(target.stem + suffix + ".wav")
+                        if destination.exists() or destination.is_symlink():
+                            raise FileExistsError(destination.name)
+                        shutil.move(str(wav), str(destination))
                     except OSError as error:
                         problems.append(f"{wav.name}: {type(error).__name__}")
         if problems:
@@ -469,9 +515,11 @@ class MeetingMixin:
                 try:
                     session = recovered_session(folder, self._meeting_model(settings), self._meeting_language(settings))
                     if session is None:
-                        shutil.rmtree(folder, ignore_errors=True)
+                        results.append(("", "not_heard", ("check_folder", "", str(folder))))
                         continue
-                    seconds = max(mn.available_samples(folder / f"{s}.wav") for s in session["sources"]) / mn.RATE
+                    seconds = max((mn.available_samples(folder / f"{s}.wav") / mn.RATE
+                                   for s in session["sources"]), default=0)
+                    seconds = max(seconds, max((line.end for line in session["saved"]), default=0))
                     result = self._write_meeting_notes(session, seconds, settings, language, planner, agent)
                 except Exception as error:
                     result = ("", f"{folder.name}: {type(error).__name__}")
@@ -494,7 +542,7 @@ class MeetingMixin:
         if self._meeting_pill is None:
             self._meeting_pill = MeetingPill(self.language)
             self._meeting_pill.pause_clicked.connect(self.pause_meeting)
-            self._meeting_pill.stop_clicked.connect(lambda: self.stop_meeting())
+            self._meeting_pill.stop_clicked.connect(self.stop_meeting)
         self._meeting_pill.show_in_corner()
         self._tick_meeting()
 

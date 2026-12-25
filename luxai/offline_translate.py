@@ -203,7 +203,8 @@ def _pieces(text: str) -> list[str]:
         return []
     sentences = re.split(r"(?<=[.!?…؟।])\s+|(?<=[。！？])\s*", value)
     pieces = []
-    for sentence in sentences:
+    for original in sentences:
+        sentence = original
         while len(sentence) > MAX_PIECE:
             cut = sentence.rfind(" ", 0, MAX_PIECE + 1)
             cut = cut if cut > 0 else MAX_PIECE
@@ -234,7 +235,7 @@ class OfflineTranslator:
         # NLLB source = <lang> tokens </s>; the tokenizer adds </s> but its language token
         # is fixed at build time, so the right one is set here.
         tokens = self.tokenizer.encode(text, add_special_tokens=False).tokens
-        return [CODES[source]] + tokens + ["</s>"]
+        return [CODES[source], *tokens, "</s>"]
 
     def translate(self, text: str, source: str, target: str) -> str:
         return self.translate_many([text], source, target)[0]

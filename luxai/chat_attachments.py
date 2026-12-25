@@ -587,6 +587,8 @@ def apply_text_edit(proposal: EditProposal, *, confirmed: bool = False,
             applied, _ = _read_file(attachment.path)
             if hashlib.sha256(applied).hexdigest() != hashlib.sha256(proposal.new_content).hexdigest():
                 raise AttachmentError("The file changed while the edit was being verified. The original backup is retained.")
+            if backup_directory == BACKUP_ROOT:
+                record(backup, proposal, status="applied")
         finally:
             temporary.unlink(missing_ok=True)
     except (AttachmentError, InterruptedError):

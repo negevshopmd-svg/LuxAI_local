@@ -250,7 +250,7 @@ class PetSenses:
                     automation = self._safe(self._automation, None)
                 if bin_name is None:
                     bin_name = self._safe(recycle_bin_name, "")
-                bin_rect = self._safe(lambda: find_recycle_bin(automation, bin_name), None) if automation else None
+                bin_rect = self._safe(lambda ui=automation, name=bin_name: find_recycle_bin(ui, name), None) if automation else None
             if want["music"]:
                 if ticks % 10 == 0:
                     if loop is None:
@@ -259,7 +259,7 @@ class PetSenses:
                 if self._playing:
                     if meter is None or ticks % 300 == 0:
                         meter = self._safe(self._meter, None)
-                    peak = self._safe(lambda: float(meter.GetPeakValue()), 0.0) if meter is not None else 0.0
+                    peak = self._safe(lambda current=meter: float(current.GetPeakValue()), 0.0) if meter is not None else 0.0
                     if beat.push(peak, now):
                         self._publish(beats=beat.beats)
                 music = self._playing and now - beat.last_loud < 2.5

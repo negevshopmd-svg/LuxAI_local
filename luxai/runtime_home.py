@@ -43,7 +43,7 @@ class HomeMixin:
         if previous == config:
             return
         if (not previous or self._home_op or previous[1].get("url") != config[1].get("url")
-                or previous[0] and not config[0]):
+                or (previous[0] and not config[0])):
             self.reset_home()
         else:
             self.home_changed.emit()
@@ -131,7 +131,7 @@ class HomeMixin:
                         elif not op.device.available:
                             op.code = "unavailable"
                         elif ((op.action == "scene") != (op.device.domain == "scene")
-                              or op.action == "dim" and not op.device.dimmable):
+                              or (op.action == "dim" and not op.device.dimmable)):
                             op.code = "unsupported"
                         else:
                             op.code = "confirm"

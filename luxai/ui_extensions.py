@@ -201,7 +201,7 @@ class ConnectionCard(QFrame):
     def __init__(self, connection, parent=None):
         super().__init__(parent)
         self.connection = connection
-        identifier, icon_name, _, users, _ = connection
+        _identifier, icon_name, _, users, _ = connection
         self.setObjectName("ExtRow")
         self.setProperty("i18n_skip", True)
         layout = QHBoxLayout(self)
@@ -375,7 +375,7 @@ class ExtensionsPage(QWidget):
         self.search.setObjectName("ExtSearch")
         self.search.setClearButtonEnabled(True)
         self.search.addAction(icon("search", color="#94a3b8"), QLineEdit.ActionPosition.LeadingPosition)
-        self.search.textChanged.connect(lambda: self.rebuild())
+        self.search.textChanged.connect(self.rebuild)
         self.search.setProperty("i18n_skip", True)
         side_layout.addWidget(self.search)
         side_layout.addSpacing(10)
@@ -394,7 +394,7 @@ class ExtensionsPage(QWidget):
         side_layout.addStretch()
         self.only_enabled = QCheckBox()
         self.only_enabled.setProperty("i18n_skip", True)
-        self.only_enabled.toggled.connect(lambda: self.rebuild())
+        self.only_enabled.toggled.connect(self.rebuild)
         side_layout.addWidget(self.only_enabled)
         self.counter = QLabel()
         self.counter.setObjectName("ExtCounter")

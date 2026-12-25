@@ -172,9 +172,9 @@ class CommandEditorMixin:
         self._trigger_timer.timeout.connect(self._poll_command_triggers)
         self._last_trigger_errors = ()
         self.commands_page.changed.connect(self._configure_command_triggers)
-        self._configure_command_triggers()
+        self._configure_command_triggers(startup=True)
 
-    def _configure_command_triggers(self):
+    def _configure_command_triggers(self, *, startup=False):
         entries = self.command_registry.entries()
         self._hotkey_listener.sync(entries)
         active = any(item.get("enabled") and any(item.get(key) for key in ("hotkey", "schedule", "event"))
@@ -183,7 +183,7 @@ class CommandEditorMixin:
         # events (audit 2 #26). One check still runs now to report hotkeys that could not be registered.
         polled = any(item.get("enabled") and any(item.get(key) for key in ("schedule", "event")) for item in entries)
         self._trigger_timer.start() if polled else self._trigger_timer.stop()
-        if active:
+        if active or startup:
             self._poll_command_triggers()
         runtime = getattr(self, "extensions_runtime", None)
         if runtime is not None:

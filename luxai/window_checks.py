@@ -1,5 +1,6 @@
 """Cloud, local model and voice availability, previews and connection tests."""
 
+from typing import ClassVar
 import hashlib
 import json
 import queue
@@ -131,7 +132,7 @@ class ServiceChecksMixin:
             self._start_cloud_check()
         self._start_local_ai_check()
 
-    _LOCAL_AI_RECHECK_STATES = {"available", "success", "error"}
+    _LOCAL_AI_RECHECK_STATES = frozenset({"available", "success", "error"})
 
     def _start_local_ai_check(self, force=False):
         if self._closed or self._local_ai_probe_running:
@@ -443,7 +444,7 @@ class ServiceChecksMixin:
         }[language]
         return example, language
 
-    _VOICE_CHECK_STATES = {
+    _VOICE_CHECK_STATES: ClassVar[dict] = {
         "idle": ("Голос не проверен", "Воспроизведите короткий пример выбранным голосом.", "#c6a35f"),
         "checking": ("Проверка голоса…", "Готовлю и воспроизвожу пример.", "#6f9df5"),
         "success": ("Пример воспроизведён", "Если звука не слышно, проверьте устройство вывода Windows.", "#32b87a"),

@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.7a — ACTUALIZARE 2026-12-21
+LUXAI LOCAL 0.4.7b — ACTUALIZARE 2026-12-26
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.7b — Jarvis păstrează originalele când recuperarea unei ședințe e incertă și protejează istoricul sarcinilor. Meniurile Telegram au pagini și disting comenzile cu nume identice. Am corectat salvarea și anularea editărilor, formulele și numerele lungi din Excel, căutarea în documente și regulile automate.
 
 0.4.7a — Confirmă acțiunile din conversația privată cu botul. De exemplu, cere repausul, apoi apasă un buton sau scrie „da” ori „nu”. Poți răspunde și pe PC. Se acceptă doar primul răspuns. Poți dezactiva opțiunea în Extensii → PC Control → Meniul în Telegram. Scripturile și permisiunea de a trimite capturi către AI în cloud cer confirmare pe PC.
 

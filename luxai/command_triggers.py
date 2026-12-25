@@ -110,8 +110,8 @@ def _due_times(schedule, previous, now):
         due = now.replace(year=day.year, month=day.month, day=day.day, hour=hours, minute=minutes,
                           second=0, microsecond=0)
         eligible = (schedule["mode"] == "daily"
-                    or schedule["mode"] == "once" and schedule["date"] == day.isoformat()
-                    or schedule["mode"] == "weekly" and day.weekday() in schedule["weekdays"])
+                    or (schedule["mode"] == "once" and schedule["date"] == day.isoformat())
+                    or (schedule["mode"] == "weekly" and day.weekday() in schedule["weekdays"]))
         if eligible and previous < due <= now:
             result.append(due)
     return result
@@ -172,10 +172,9 @@ def headphones_connected():
 
 def _legacy_event(event) -> bool:
     """The two events of 0.3.9 keep their own probe (known app keys, headphones by name)."""
-    if "cooldown" in event:  # saved by the 0.4.5k editor: the new probe and «не чаще, чем»
-        return False
     return (event.get("type") == "headphones_connected"
-            or event.get("type") == "app_started" and event.get("app") in APP_PROCESSES)
+            or ("cooldown" not in event and event.get("type") == "app_started"
+                and event.get("app") in APP_PROCESSES))
 
 
 LAST_CHECK_KEY = "__last_check__"  # in the state file next to the fired keys
@@ -207,7 +206,7 @@ class CommandTriggerEngine:
         self._probe_thread = None
         self._state = None            # the previous look at the PC for the 0.4.5k events
         self._event_times = {}        # command id -> monotonic time of its last event run («не чаще, чем»)
-        self._started_seen = set()    # «Jarvis started» fires once per start, per command
+        self._startup_pending = True
         from luxai.command_events import EventProbe
         self._event_probe = EventProbe()
         if self.state_path:
@@ -307,6 +306,7 @@ class CommandTriggerEngine:
 
     def poll(self, now=None, *, apps=None, headphones=None, state=None):
         now = now or datetime.now().astimezone()
+        startup, self._startup_pending = getattr(self, "_startup_pending", False), False
         entries = self._entries()
         legacy = [entry for entry in entries if _legacy_event(entry.get("event", {}))]
         needs_apps = any(entry["event"]["type"] == "app_started" for entry in legacy)
@@ -314,7 +314,7 @@ class CommandTriggerEngine:
         from luxai.command_events import needed_probes
         needs = needed_probes([entry["event"] for entry in entries
                                if entry.get("event") and entry not in legacy])
-        if needs_apps and apps is None or needs_headphones and headphones is None or needs and state is None:
+        if (needs_apps and apps is None) or (needs_headphones and headphones is None) or (needs and state is None):
             cached = self._probe_inputs(needs_apps and apps is None, needs_headphones and headphones is None,
                                         frozenset(needs) if state is None else frozenset())
             if needs_apps and apps is None:
@@ -350,14 +350,18 @@ class CommandTriggerEngine:
                         self._remember(key, now)
                         dispatch_once(entry)
             event = entry.get("event", {})
-            if not _legacy_event(event):
+            if event.get("type") == "jarvis_started":
+                if startup:
+                    dispatch_once(entry)
+            elif not _legacy_event(event):
                 if event and self._event_happened(entry, event, state):
                     dispatch_once(entry)
             elif event.get("type") == "app_started" and self._apps is not None and apps is not None:
                 if event["app"] in apps - self._apps:
                     dispatch_once(entry)
             elif event.get("type") == "headphones_connected" and self._headphones is False and headphones is True:
-                dispatch_once(entry)
+                if self._cooldown_ready(entry, event):
+                    dispatch_once(entry)
         if state is not None:
             self._state = dict(state)
         self._last_poll = now
@@ -371,13 +375,11 @@ class CommandTriggerEngine:
     def _event_happened(self, entry, event, state):
         """A 0.4.5k event: compared with the previous look; «не чаще, чем раз в N сек» per command."""
         from luxai.command_events import happened
-        if event["type"] == "jarvis_started":
-            if entry["id"] in self._started_seen:
-                return False
-            self._started_seen.add(entry["id"])
-            return True
         if state is None or self._state is None or not happened(event, self._state, state):
             return False
+        return self._cooldown_ready(entry, event)
+
+    def _cooldown_ready(self, entry, event):
         moment = time.monotonic()
         last = self._event_times.get(entry["id"])
         if last is not None and moment - last < event.get("cooldown", 0):

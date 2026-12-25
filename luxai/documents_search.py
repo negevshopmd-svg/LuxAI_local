@@ -94,7 +94,7 @@ def query_terms(query: str) -> tuple[str, ...]:
 
 def _matched(query: tuple[str, ...], words: set[str]) -> set[str]:
     return {term for term in query if term in words or (
-        len(term) >= 5 and any(
+        not term.isnumeric() and len(term) >= 5 and any(
             abs(len(term) - len(word)) <= 4 and len(word) >= 5
             and (word.startswith(term) or term.startswith(word)) for word in words
         )
@@ -104,12 +104,17 @@ def _matched(query: tuple[str, ...], words: set[str]) -> set[str]:
 def _candidate_files(roots, recursive, suffixes, size_limit, file_limit, *, cancelled):
     """Collect bounded file metadata for the ranking and reading stages."""
     pending = deque(roots)
+    seen_folders = set()
     candidates = []
     missed = 0
     large = 0
     visited = 0
     while pending and not cancelled() and visited < MAX_ENTRIES:
         directory = pending.popleft()
+        key = os.path.normcase(os.path.abspath(directory))
+        if key in seen_folders:
+            continue
+        seen_folders.add(key)
         try:
             with os.scandir(directory) as entries:
                 for entry in entries:
@@ -139,14 +144,15 @@ def _candidate_files(roots, recursive, suffixes, size_limit, file_limit, *, canc
                             candidates.append((path, info.st_size, info.st_mtime))
         except OSError:
             missed += 1
-    capped = cancelled() or visited >= MAX_ENTRIES or bool(pending) or len(candidates) > file_limit
+    capped = cancelled() or visited >= MAX_ENTRIES or bool(pending)
     return candidates, missed, large, capped
 
 
 def _rank_document(query, path, content):
     # Keep evidence contiguous and use overlap so a phrase crossing a block
     # boundary can still land in the winning excerpt.
-    title = _matched(query, set(_terms(path.stem)))
+    title_words = set(_terms(path.stem))
+    title = _matched(query, title_words)
     body = " ".join(content.split())
     best = None
     for offset in range(0, len(body), SNIPPET_SIZE - 100):
@@ -161,13 +167,15 @@ def _rank_document(query, path, content):
             if boundary >= 0:
                 end = boundary
         chunk = body[start:end].strip()
-        matches = _matched(query, set(_terms(chunk)))
+        words = set(_terms(chunk))
+        matches = _matched(query, words)
         coverage = len(title | matches)
         if not coverage:
             if end >= len(body):
                 break
             continue
-        score = 12 * coverage + 4 * len(title) + 2 * len(matches)
+        exact = len(set(query) & (title_words | words))
+        score = 12 * coverage + 6 * exact + 4 * len(title) + 2 * len(matches)
         if best is None or score > best.score:
             excerpt = ("… " if start else "") + chunk + (" …" if end < len(body) else "")
             best = DocumentHit(path, excerpt, score)
@@ -214,6 +222,7 @@ def search_documents(query, roots, settings, *, cancelled=lambda: False):
     capped |= len(sources) > MAX_ROOTS
     unique = {os.path.normcase(os.path.abspath(path)): (path, size, changed)
               for path, size, changed in candidates}
+    capped |= len(unique) > file_limit
     ranked = sorted(unique.values(), key=lambda entry: (
         -len(_matched(terms, set(_terms(entry[0].stem)))), -entry[2], str(entry[0]).casefold(),
     ))

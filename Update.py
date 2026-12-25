@@ -1172,8 +1172,8 @@ def _freeze() -> str | None:
 def _package_lines(freeze: str) -> dict[str, str]:
     """Normalized package name → its exact freeze line (== pins AND «name @ url» lines; audit 2 #4)."""
     lines = {}
-    for line in (freeze or "").splitlines():
-        line = line.strip()
+    for raw in (freeze or "").splitlines():
+        line = raw.strip()
         if not line or line.startswith(("#", "-")):
             continue
         name = re.split(r"\s*(?:==|@)\s*", line, maxsplit=1)[0]
@@ -1333,7 +1333,8 @@ def upgrade_dependencies() -> bool:
         commands = [
             [str(python), "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary",
              "--retries", "2", "--timeout", "30", "-r", str(requirements)],
-        ] + check
+            *check,
+        ]
     for command in commands:
         try:
             result = run_streamed(command, timeout=480)

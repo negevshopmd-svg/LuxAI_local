@@ -748,7 +748,8 @@ class CaptionBar(QWidget):
         if self.partial or self.partial_translation:
             lines.append((self.partial, self.partial_translation))
             cuts.append(self.reveal.get(self.partial))
-        for (original, translation), cut in list(zip(lines, cuts))[-self.max_lines:]:
+        for pair, cut in list(zip(lines, cuts))[-self.max_lines:]:
+            original, translation = pair
             parts = []
             if translation == PENDING:
                 if self.show_original:

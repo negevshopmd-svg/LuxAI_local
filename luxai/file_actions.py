@@ -125,14 +125,19 @@ def safe_name(name: str, is_folder=False) -> str:
     return value
 
 
-def _unique_name(directory: Path, name: str) -> Path:
+def _unique_name(directory: Path, name: str, *, is_folder=False) -> Path:
     target = directory / name
     if not target.exists():
         return target
     # Never replace an existing file or folder.
     root, suffix = (target.stem, target.suffix) if target.suffix else (target.name, "")
     for n in range(2, 1000):
-        candidate = directory / f"{root} ({n}){suffix}"
+        tail = f" ({n}){suffix}"
+        if len(tail) >= 100 and is_folder:
+            tail = f" ({n})"
+            root = target.name
+        stem = root[:100 - len(tail)].rstrip(" .")
+        candidate = directory / safe_name(stem + tail, is_folder=is_folder)
         if not candidate.exists():
             return candidate
     raise FileExistsError("Too many similarly named files")
@@ -146,7 +151,7 @@ def creation_limit(name: str, *, local_page=False) -> int:
     return 4096
 
 
-def create_user_item(action: str, name: str = "", location="desktop", content="", home=None, *, local_page=False) -> Path:
+def create_user_item(action: str, name: str = "", location="desktop", content="", home=None, *, local_page=False, cancelled=None) -> Path:
     if action not in {"create_file", "create_folder"}:
         raise ValueError("Unsupported file operation")
     directory = user_folder(location, home=home)
@@ -155,7 +160,7 @@ def create_user_item(action: str, name: str = "", location="desktop", content=""
     valid_name = safe_name(name, is_folder=action == "create_folder")
     if directory.is_symlink():
         raise ValueError("Destination is a symlink")
-    target = _unique_name(directory, valid_name)
+    target = _unique_name(directory, valid_name, is_folder=action == "create_folder")
     if target.is_symlink():
         raise ValueError("Target is a symlink")
     if action == "create_folder":
@@ -164,14 +169,8 @@ def create_user_item(action: str, name: str = "", location="desktop", content=""
         content = str(content or "")
         if len(content) > creation_limit(valid_name, local_page=local_page):
             raise ValueError("Text is too long")
-        data = content.encode("utf-8")
-        with target.open("xb") as output:
-            output.write(data)
-        if target.is_symlink() or not target.is_file():
-            raise OSError("File creation could not be verified")
-        with target.open("rb") as check:
-            if check.read(len(data) + 1) != data:
-                raise OSError("File content could not be verified")
+        from luxai.atomic_io import create_verified
+        create_verified(target, content.encode("utf-8"), cancelled=cancelled)
     return target
 
 

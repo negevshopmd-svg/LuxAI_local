@@ -411,8 +411,8 @@ _GENERAL_ACTIONS = {
     "open_recycle_bin": _do_open_recycle_bin, "empty_recycle_bin": _do_empty_recycle_bin,
     "visual_click": _do_visual_click, "noop": lambda action, target: "",
     "open_website": _do_open_website, "search_web": _do_search, "open_first_result": _do_search,
-    "run_cmd": lambda action, target: _launch_user_script(action, target),
-    "run_powershell": lambda action, target: _launch_user_script(action, target),
+    "run_cmd": _launch_user_script,
+    "run_powershell": _launch_user_script,
     "run_file": _do_run_file, "speak_text": _do_speak, "speak_ready": _do_speak, "speak_done": _do_speak,
     "voice_male": lambda action, target: target,  # Jarvis's normal response TTS reads this at macro completion.
     "voice_female": _do_voice_female, "play_mp3": _do_play, "play_wav": _do_play,

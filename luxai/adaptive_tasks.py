@@ -77,7 +77,7 @@ def _validate_diagnostic(value: str) -> list[str]:
         "ipconfig": ("ipconfig.exe", ("", "/all")),
     }
     if head in command:
-        executable, variants = command[head]
+        executable, _variants = command[head]
         tail = tuple(x.casefold() for x in words[1:])
         if tail not in ((), ("/all",)) or (head != "ipconfig" and tail):
             raise ValueError("Unsupported diagnostic arguments")

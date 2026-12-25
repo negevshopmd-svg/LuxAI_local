@@ -6,6 +6,7 @@ Voice failures are written to voice_error.log because the app uses pythonw.exe.
 """
 from __future__ import annotations
 
+from typing import ClassVar
 import base64
 import hashlib
 import io
@@ -636,7 +637,7 @@ class VoiceManager:
         language = (language or config.get("language", "ru") or "ru").lower()
         # Audit 7 #28: the voice and its speed are part of the key — a piece prepared before the user
         # changed them is never played with the old voice.
-        key = (text, language) + _fish_voice_identity(config) + (_cancel_generation,)
+        key = (text, language, *_fish_voice_identity(config), _cancel_generation)
         with _prefetch_lock:
             if key in _prefetched:
                 return
@@ -669,7 +670,7 @@ class VoiceManager:
 
     def _take_prefetched(self, text: str, language: str, cancel_token: int):
         config = getattr(self, "config", None) or {}
-        key = (text, language) + _fish_voice_identity(config) + (cancel_token,)
+        key = (text, language, *_fish_voice_identity(config), cancel_token)
         with _prefetch_lock:
             slot = _prefetched.pop(key, None)
         if slot is None:
@@ -684,7 +685,7 @@ class VoiceManager:
 
     # How long Fish Audio is skipped after a failure (None = until the key changes). Meanwhile the local
     # Piper voice speaks, so a refused or empty key never makes Jarvis silent.
-    FISH_PAUSE = {"auth": None, "payment": None, "rate_limit": 60.0, "unavailable": 60.0, "timeout": 30.0,
+    FISH_PAUSE: ClassVar[dict] = {"auth": None, "payment": None, "rate_limit": 60.0, "unavailable": 60.0, "timeout": 30.0,
                   "response": 30.0, "network": 30.0}
 
     @staticmethod

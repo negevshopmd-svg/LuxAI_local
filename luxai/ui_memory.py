@@ -297,6 +297,12 @@ class MemoryCenter(QWidget):
         selected = self.history[previous]["id"] if previous >= 0 else ""
         try:
             records = self.tasks.list_tasks(limit=50)
+            recovery = getattr(self.tasks, "last_recovery", None)
+            issues = getattr(self.tasks, "read_issues", 0)
+            if issues or recovery:
+                self.status.setText(t("Повреждённые записи в истории: ", "Damaged history entries: ",
+                                      "Înregistrări deteriorate în istoric: ") + str(issues or recovery[0])
+                                    + ("" if issues else " · " + recovery[1]))
         except (ValueError, OSError):
             self.error()
             records = []

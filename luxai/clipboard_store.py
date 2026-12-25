@@ -68,8 +68,8 @@ def excluded_app(app: str, names) -> bool:
     app = _norm(app)
     if not app:
         return False
-    for name in names:
-        name = _norm(name)
+    for raw in names:
+        name = _norm(raw)
         if name and (app == name or (len(name) >= 5 and app.startswith(name))):
             return True
     return False

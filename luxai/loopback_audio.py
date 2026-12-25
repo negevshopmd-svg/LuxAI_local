@@ -12,6 +12,7 @@ Windows converts the audio to 16 kHz mono 16-bit PCM for us
 """
 from __future__ import annotations
 
+from typing import ClassVar
 import ctypes
 import os
 from pathlib import Path
@@ -37,7 +38,7 @@ if sys.platform == "win32":
 
     class IAudioCaptureClient(IUnknown):
         _iid_ = GUID("{C8ADBD64-E71E-48a0-A4DE-185C395CD317}")
-        _methods_ = [
+        _methods_: ClassVar[list] = [
             COMMETHOD([], HRESULT, "GetBuffer", (["out"], POINTER(POINTER(ctypes.c_byte)), "data"),
                       (["out"], POINTER(ctypes.c_uint32), "frames"), (["out"], POINTER(wintypes.DWORD), "flags"),
                       (["out"], POINTER(ctypes.c_uint64), "position"), (["out"], POINTER(ctypes.c_uint64), "qpc")),
@@ -47,7 +48,7 @@ if sys.platform == "win32":
 
     class IAudioClient(IUnknown):
         _iid_ = GUID("{1CB9AD4C-DBFA-4c32-B178-C2F568A703B2}")
-        _methods_ = [
+        _methods_: ClassVar[list] = [
             COMMETHOD([], HRESULT, "Initialize", (["in"], ctypes.c_int, "mode"), (["in"], wintypes.DWORD, "flags"),
                       (["in"], REFERENCE_TIME, "duration"), (["in"], REFERENCE_TIME, "period"),
                       (["in"], POINTER(WAVEFORMATEX), "format"), (["in"], POINTER(GUID), "session")),
@@ -68,24 +69,24 @@ if sys.platform == "win32":
 
     class IActivateAudioInterfaceAsyncOperation(IUnknown):
         _iid_ = GUID("{72A22D78-CDE4-431D-B8CC-843A71199B6D}")
-        _methods_ = [
+        _methods_: ClassVar[list] = [
             COMMETHOD([], HRESULT, "GetActivateResult", (["out"], POINTER(HRESULT), "result"),
                       (["out"], POINTER(POINTER(IUnknown)), "interface")),
         ]
 
     class IActivateAudioInterfaceCompletionHandler(IUnknown):
         _iid_ = GUID("{41D949AB-9862-444A-80F6-C261334DA5EB}")
-        _methods_ = [
+        _methods_: ClassVar[list] = [
             COMMETHOD([], HRESULT, "ActivateCompleted",
                       (["in"], POINTER(IActivateAudioInterfaceAsyncOperation), "operation")),
         ]
 
     class IAgileObject(IUnknown):
         _iid_ = GUID("{94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90}")
-        _methods_ = []
+        _methods_: ClassVar[list] = []
 
     class _Handler(COMObject):
-        _com_interfaces_ = [IActivateAudioInterfaceCompletionHandler, IAgileObject]
+        _com_interfaces_: ClassVar[list] = [IActivateAudioInterfaceCompletionHandler, IAgileObject]
 
         def __init__(self):
             super().__init__()

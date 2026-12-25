@@ -30,7 +30,7 @@ def _rgb(value: str) -> tuple[int, int, int]:
 
 def _mix(color, other, amount: float) -> tuple[int, int, int]:
     a, b = _rgb(color) if isinstance(color, str) else color, _rgb(other) if isinstance(other, str) else other
-    return tuple(int(round(x + (y - x) * amount)) for x, y in zip(a, b))
+    return tuple(round(x + (y - x) * amount) for x, y in zip(a, b))
 
 
 def _accent(main: str) -> tuple[int, int, int]:
@@ -175,8 +175,8 @@ def _eyes(pen: Pen, layout: dict, pose: Pose, ink: str = "k"):
     ey, left = layout["ey"], layout["ex"]
     look = pose.look if pose.look in (-1, 0, 1) else 0
     up = -1 if pose.look == -2 else 0
-    for x0 in (left, 30 - left):
-        x0 += look
+    for base_x in (left, 30 - left):
+        x0 = base_x + look
         y0 = ey + up
         if pose.eyes in ("open", "focus"):
             rows = range(y0 + 1, y0 + 3) if pose.eyes == "focus" else range(y0, y0 + 3)
@@ -580,7 +580,8 @@ def render(character: str, pose: Pose, main: str) -> dict:
     colors = palette(character, main)
     alpha = max(0, min(255, int(pose.alpha)))
     pixels = {}
-    for (x, y), key in canvas.px.items():
+    for point, key in canvas.px.items():
+        x, y = point
         color = colors.get(key)
         if color is None:
             continue
@@ -716,7 +717,7 @@ class _Ctx:
 
 
 def _with(acc: tuple, extra: str) -> tuple:
-    return tuple(dict.fromkeys(tuple(acc) + (extra,)))
+    return tuple(dict.fromkeys((*tuple(acc), extra)))
 
 
 def _pose_move(base, s, c):

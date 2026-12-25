@@ -452,7 +452,7 @@ class FilmMixin:
     def _film_tick(self):
         film = self._film
         bar = self._captions_bar
-        if film is not None and (film[3].stopped and film[3].failed or film[1].gone()):
+        if film is not None and ((film[3].stopped and film[3].failed) or film[1].gone()):
             self._drop_film()  # failed (wait before retrying) or the browser stopped reporting (audit 3 #11, #14)
             film = None
         if film is None or bar is None or not film[1].alive():

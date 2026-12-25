@@ -1,6 +1,7 @@
 """Notification filtering, translation and spoken delivery."""
 from __future__ import annotations
 
+from typing import ClassVar
 import datetime as _dt
 import time
 
@@ -29,7 +30,7 @@ class NotificationMixin:
         self.seen_notification_apps: set[str] = set()
 
     # -- notification reader --
-    NOTIFICATION_SAMPLE = {
+    NOTIFICATION_SAMPLE: ClassVar[dict] = {
         "ru": "Telegram: Мама — Купи хлеба по дороге домой, пожалуйста. И молоко, если будет.",
         "en": "Telegram: Mom — Please grab some bread on the way home. And milk, if they have it.",
         "ro": "Telegram: Mama — Te rog, ia pâine în drum spre casă. Și lapte, dacă găsești.",

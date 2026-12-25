@@ -210,6 +210,6 @@ class HomeClient:
             except HomeError:
                 break
             if result and result.entity_id == key and result.state == ("off" if action == "off" else "on"):
-                if action != "dim" or result.brightness is not None and abs(result.brightness - level) <= 1:
+                if action != "dim" or (result.brightness is not None and abs(result.brightness - level) <= 1):
                     return result
         raise HomeError("unconfirmed")

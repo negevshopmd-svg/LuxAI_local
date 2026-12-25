@@ -104,8 +104,8 @@ def study_guide(language):
 
 class _VisibleCopy(HTMLParser):
     """If the model ignored the format, salvage visible copy, never executable markup or attributes."""
-    _hidden = {"script", "style", "noscript", "template", "svg", "iframe"}
-    _blocks = {"h1", "h2", "p", "li", "div", "br", "main", "section", "article", "body"}
+    _hidden = frozenset({"script", "style", "noscript", "template", "svg", "iframe"})
+    _blocks = frozenset({"h1", "h2", "p", "li", "div", "br", "main", "section", "article", "body"})
 
     def __init__(self):
         super().__init__()

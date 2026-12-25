@@ -1,3 +1,11 @@
+## 0.4.7b — Recovery, command menus and Office corrections (2026-12-26)
+
+- Keep the original meeting files when a track is missing or the transcript is damaged. Salvage valid lines, replay uncertain audio without duplicating speech, and flag material for review. Isolate malformed task events and back up partially readable history before changing it.
+- Stage and check newly created files before publishing a unique name. Preserve text encodings through undo and offer restoration alone for cancelled edits.
+- Validate formula structure and arguments, store long Excel identifiers as text, verify saved edits and exclude quoted literals from cell selections.
+- Paginate both Telegram menu modes and distinguish commands with the same name. Respect headphone cooldowns and run startup rules only at launch. Match numeric document identifiers exactly and count overlapping folders once.
+- Split the speech, agent, command editor and style code into smaller parts. Cover the December 26 audit with regression tests.
+
 ## 0.4.7a — Confirm Telegram actions from the phone (2026-12-21)
 
 - Mirror supported PC confirmation dialogs, including Sleep, in the configured owner's private Telegram chat. Accept one reply by button, typed yes/no, PC click or local voice. Reject forwarded, stale, mismatched and duplicate answers, even when command notifications or free text are off.

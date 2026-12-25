@@ -1910,8 +1910,8 @@ def _validate_tags(setting: Setting, value):
     if not isinstance(value, str):
         raise ValueError("text expected")
     names = []
-    for name in value.replace(",", "\n").splitlines():
-        name = " ".join(name.split())[:60]
+    for line in value.replace(",", "\n").splitlines():
+        name = " ".join(line.split())[:60]
         if name and "\x00" not in name and name.casefold() not in {item.casefold() for item in names}:
             names.append(name)
     value = "\n".join(names)

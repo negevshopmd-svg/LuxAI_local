@@ -313,7 +313,8 @@ class TextToolsMixin:
 
         def work():
             failed = False
-            for piece in chunks:
+            for chunk in chunks:
+                piece = chunk
                 if generation != self._reading_generation:
                     return  # stopped by a second press or a new reading
                 language = target

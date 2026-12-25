@@ -61,7 +61,7 @@ def split_chunks(text: str, limit: int = 450, first_limit: int = 180) -> list[st
     pieces = _split(text, limit)
     if pieces and len(pieces[0]) > first_limit:
         head = _split(pieces[0], first_limit)
-        pieces = [head[0]] + _split(" ".join(head[1:] + pieces[1:]), limit) if len(head) > 1 else pieces
+        pieces = [head[0], *_split(" ".join(head[1:] + pieces[1:]), limit)] if len(head) > 1 else pieces
     return pieces
 
 
@@ -71,7 +71,8 @@ def _split(text: str, limit: int) -> list[str]:
         return []
     sentences = re.split(r"(?<=[.!?…])\s+", value)
     chunks, current = [], ""
-    for sentence in sentences:
+    for original in sentences:
+        sentence = original
         while len(sentence) > limit:  # a very long sentence: cut at a word
             head = sentence[:limit].rsplit(" ", 1)[0] or sentence[:limit]
             if current:

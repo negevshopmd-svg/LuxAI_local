@@ -129,7 +129,7 @@ def _capitalize_sentences(value: str) -> str:
 def resample(audio: np.ndarray, source_rate: int, target_rate: int = SAMPLE_RATE) -> np.ndarray:
     if source_rate == target_rate or not len(audio):
         return audio.astype(np.float32, copy=False)
-    count = int(round(len(audio) * target_rate / source_rate))
+    count = round(len(audio) * target_rate / source_rate)
     positions = np.linspace(0, len(audio), num=count, endpoint=False)
     return np.interp(positions, np.arange(len(audio)), audio).astype(np.float32)
 
@@ -148,7 +148,7 @@ class Recorder:
             cfg.get("microphone_hostapi", ""), backend=self.sd)
         info = info or self.sd.query_devices(self.device, "input")
         self.rate = SAMPLE_RATE
-        for rate in dict.fromkeys((SAMPLE_RATE, int(round(float(info.get("default_samplerate", 48000)))), 48000, 44100)):
+        for rate in dict.fromkeys((SAMPLE_RATE, round(float(info.get("default_samplerate", 48000))), 48000, 44100)):
             try:
                 self.sd.check_input_settings(device=self.device, samplerate=rate, channels=1, dtype="float32")
                 self.rate = rate

@@ -387,7 +387,7 @@ def ensure_tesseract(configured_path: str = "", *, allow_download=True) -> tuple
             raise OCRInstallError(
                 "Автоустановка Tesseract поддерживается только на Windows."
             )
-        if not candidates or broken and len(broken) == len(candidates):
+        if not candidates or (broken and len(broken) == len(candidates)):
             installed = _install_binary()  # every candidate found was broken (or none exists)
             if installed not in candidates:
                 candidates.append(installed)

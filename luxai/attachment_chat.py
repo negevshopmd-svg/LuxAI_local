@@ -138,16 +138,20 @@ def _context(attachments, *, local=False, request=""):
                 original = ""
                 notes.append(str(exc))
         scope = None
-        if (item.kind == "xlsx" and request and (item.truncated or len(original) > remaining or
-                (local and len(original.encode("utf-8")) > byte_remaining))):
-            from luxai.office_files import requested_cells
-            try:
-                section = requested_cells(item.content, request)
-            except (ValueError, OSError, KeyError, TypeError):
-                section = None
-            if section:
-                original, scope = section
-                notes = ["Focused view of requested cells only. Other rows are not shown."]
+        ambiguous = False
+        if item.kind == "xlsx" and request:
+            from luxai.office_files import has_cell_reference, requested_cells
+            if has_cell_reference(request):
+                try:
+                    section = requested_cells(item.content, request)
+                except (ValueError, OSError, KeyError, TypeError):
+                    section = None
+                if section:
+                    original, scope = section
+                    notes = ["Focused view of requested cells only. Other rows are not shown."]
+                else:
+                    ambiguous = True
+                    notes.append("Ask for exact worksheet and unquoted target addresses before editing.")
         supplied = original[:remaining]
         if byte_remaining is not None:
             supplied = supplied.encode("utf-8")[:byte_remaining].decode("utf-8", errors="ignore")
@@ -157,7 +161,7 @@ def _context(attachments, *, local=False, request=""):
         if scope and not truncated:
             allowed.cells[item.id] = scope
         office_edit = item.kind in {"xlsx", "pptx"} and getattr(item, "editable", False)
-        can_edit = not truncated and (bool(scope) or office_edit or
+        can_edit = not ambiguous and not truncated and (bool(scope) or office_edit or
                    (item.kind in {"text", "docx", "pdf"} and (bool(original) or item.kind == "text")))
         if can_edit:
             allowed.add(item.id)

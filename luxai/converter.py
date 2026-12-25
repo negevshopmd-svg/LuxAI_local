@@ -184,7 +184,7 @@ def image_rotate(source, how: str, *, quality=85, out_dir=None) -> Path:
 def image_crop(source, box, *, quality=85, out_dir=None) -> Path:
     """``box`` = (left, top, right, bottom) in image pixels."""
     image = _open_image(source)
-    left, top, right, bottom = (int(round(value)) for value in box)
+    left, top, right, bottom = (round(value) for value in box)
     left, top = max(0, left), max(0, top)
     right, bottom = min(image.width, right), min(image.height, bottom)
     if right - left < 2 or bottom - top < 2:
@@ -348,7 +348,7 @@ def video_convert(source, *, mode="mp4", out_dir=None, progress=None) -> Path:
                         _progress_from(inp, vin, frame, progress)
                         image = _upright(frame, rotation).reformat(width=width, height=height, format="yuv420p")
                         seconds = (frame.time if frame.time is not None else 0.0) - start
-                        pts = max(0, int(round(seconds / float(video_base))))
+                        pts = max(0, round(seconds / float(video_base)))
                         if last_pts is not None and pts <= last_pts:
                             pts = last_pts + 1  # the encoder needs strictly growing times
                         last_pts = pts
@@ -358,7 +358,7 @@ def video_convert(source, *, mode="mp4", out_dir=None, progress=None) -> Path:
                             out.mux(packet)
                     elif aout is not None:
                         offset = (frame.time if frame.time is not None else start) - start
-                        expected = max(0, int(round(offset * 48000)))
+                        expected = max(0, round(offset * 48000))
                         if audio_next is None or expected - audio_next > 2400:
                             # The first frame AND every later gap (> 50 ms) follow the source's own
                             # timeline, so a track with pauses stays in sync (audit 2 #13).
@@ -399,7 +399,7 @@ def _video_rotation(path) -> int:
             if not probe.streams.video:
                 return 0
             for frame in probe.decode(probe.streams.video[0]):
-                value = int(round(float(getattr(frame, "rotation", 0) or 0)))
+                value = round(float(getattr(frame, "rotation", 0) or 0))
                 return value % 360 if value % 90 == 0 else 0
     except Exception:
         return 0
@@ -497,8 +497,8 @@ def _video_to_gif(source, target, progress=None, fps=12, max_side=480):
         raise ValueError("Не удалось прочитать кадры.")
     # Each kept frame stays until the NEXT kept frame (audit 2 #12): pauses keep their length
     # instead of a fixed 80 ms per frame (a 1 s clip became 160 ms).
-    durations = [max(20, int(round((after - moment) * 1000)))
-                 for moment, after in zip(moments, moments[1:] + [max(end, moments[-1] + 1.0 / fps)])]
+    durations = [max(20, round((after - moment) * 1000))
+                 for moment, after in zip(moments, [*moments[1:], max(end, moments[-1] + 1.0 / fps)])]
     try:
         frames[0].save(target, "GIF", save_all=True, append_images=frames[1:], duration=durations,
                        loop=0, optimize=True, disposal=2)

@@ -295,6 +295,7 @@ class Transcriber:
         self.lines_unsaved = 0          # of those, the transcript lines (they exist only in memory)
         self._size_failed: set[str] = set()  # tracks whose size could not be read at the end (reported once)
         self.position = {source: 0 for source in sources}  # confirmed on disk (see POSITION_FILE)
+        self.replay_only = False
         self._deferred_read_only = False
         self._position_held: set[str] = set()  # a piece was passed unconfirmed: the position stays before it
         self._unconfirmed = False
@@ -363,6 +364,8 @@ class Transcriber:
         """Move the confirmed position of ``source`` to where the transcription is, and write it. A piece passed
         unconfirmed (its text and the list that brings it back are both only in memory) holds the position of that
         track before it for good: a recovery then reads it again (a doubled line at worst, never a gap)."""
+        if self.replay_only:
+            return False
         if source is not None:
             if not confirmed:
                 self._position_held.add(source)
@@ -396,7 +399,7 @@ class Transcriber:
         """The pieces still to try again (and those still missing) are kept next to the tracks: a recording
         recovered after a crash goes on from the last saved line, so without this file a piece before that line
         was skipped for good."""
-        if self._deferred_read_only:
+        if self.replay_only or self._deferred_read_only:
             return False
         path = self.folder / DEFERRED_FILE
         pieces = self.deferred + self.kept
@@ -573,6 +576,8 @@ class Transcriber:
         return None
 
     def _save_line(self, line: Line):
+        if self.replay_only:
+            return  # Never append new JSON to an incomplete or unreadable last line.
         try:
             with open(self.folder / "transcript.jsonl", "a", encoding="utf-8") as handle:
                 handle.write(json.dumps(line.__dict__, ensure_ascii=False) + "\n")
@@ -594,21 +599,36 @@ def merge_lines(*groups) -> list[Line]:
     return sorted(merged, key=lambda item: (item.start, item.source))
 
 
-def load_lines(folder: Path) -> list[Line]:
-    """The transcript written so far (also after a crash)."""
+def read_transcript(folder: Path) -> tuple[list[Line], bool]:
+    """Decode each record independently. The flag distinguishes damage from silence."""
     lines = []
+    damaged = False
     try:
-        for row in (Path(folder) / "transcript.jsonl").read_text(encoding="utf-8").splitlines():
-            try:
-                data = json.loads(row)
-                line = finite_line(data["start"], data["end"], data["source"], data["text"])
-            except (ValueError, KeyError, TypeError, OverflowError):
-                continue
-            if line is not None:
-                lines.append(line)
+        with (Path(folder) / "transcript.jsonl").open("rb") as source:
+            for row in source:
+                try:
+                    data = json.loads(row.decode("utf-8"))
+                    if (data["source"] not in ("mic", "system") or not isinstance(data["text"], str)
+                            or not data["text"].strip()):
+                        raise ValueError("Invalid transcript entry")
+                    data["text"].encode("utf-8")
+                    line = finite_line(data["start"], data["end"], data["source"], data["text"])
+                    if line is None:
+                        raise ValueError("Invalid times")
+                    lines.append(line)
+                    if not row.endswith(b"\n"):
+                        damaged = True
+                except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+                    damaged = True
+    except FileNotFoundError:
+        pass  # Silent recordings may never create a transcript.
     except OSError:
-        pass
-    return lines
+        damaged = True
+    return lines, damaged
+
+
+def load_lines(folder: Path) -> list[Line]:
+    return read_transcript(folder)[0]
 
 
 # --- the notes ---------------------------------------------------------------------------------------

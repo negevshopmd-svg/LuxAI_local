@@ -137,6 +137,8 @@ class RoutingMixin:
             # previous Discord message or unsafe keyboard actions.
             from luxai.windows_apps import launch_installed_app
             ok, result = launch_installed_app("discord")
+            if not ok:
+                self._command_queue[0]["outcome_status"] = "failed"
             self._current_route = "Discord: проверка видимого окна"
             self._resolved_command(text, result)
             return True

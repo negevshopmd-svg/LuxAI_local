@@ -1,5 +1,6 @@
 """Microphone capture, diagnostics and queued voice output."""
 
+from typing import ClassVar
 import json
 import queue
 import threading
@@ -669,7 +670,7 @@ class AudioMixin:
             # Report in text only: a failed voice must not enqueue itself again.
             self.append_message("Jarvis", message, "#a5b9dc")
 
-    VOICE_NOTICES = {
+    VOICE_NOTICES: ClassVar[dict] = {
         "fish_auth": ("Fish Audio отклонил ключ API (неверный или истёк). Говорю локальным голосом; новый ключ — "
                       "в Настройки → Синтез речи.",
                       "Fish Audio rejected the API key (wrong or expired). Speaking with the local voice; a new key "

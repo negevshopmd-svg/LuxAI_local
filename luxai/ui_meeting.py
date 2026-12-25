@@ -5,6 +5,7 @@ Always on top, never takes the focus, can be dragged; the red dot breathes with 
 """
 from __future__ import annotations
 
+from typing import ClassVar
 import math
 import time
 
@@ -69,8 +70,8 @@ class MeetingPill(QWidget):
             self.tracks = list(tracks)
         self._update_tooltip()
 
-    TRACK_TAGS = {"system": "PC", "mic": "MIC"}
-    TRACK_COLORS = {"on": "#30d158", "wait": "#8e8e93", "fail": "#ff453a"}
+    TRACK_TAGS: ClassVar[dict] = {"system": "PC", "mic": "MIC"}
+    TRACK_COLORS: ClassVar[dict] = {"on": "#30d158", "wait": "#8e8e93", "fail": "#ff453a"}
 
     @property
     def status(self) -> str:

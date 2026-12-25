@@ -493,7 +493,7 @@ def decode_audio(container, stream, start: float, end: float) -> tuple[np.ndarra
                 break
             if begin is None:
                 begin = moment
-            expected = int(round((moment - begin) * 16000))
+            expected = round((moment - begin) * 16000)
             if expected - written > 800:  # a gap of more than 50 ms in the track: silence keeps the timeline
                 parts.append(np.zeros(expected - written, dtype=np.float32))
                 written = expected
@@ -801,7 +801,8 @@ class FilmTranscriber:
         reached = begin + len(audio) / 16000
         next_start = reached
         committed = max(start, begin)
-        for text, words, first, last in _word_phrases(segments):
+        for phrase in _word_phrases(segments):
+            text, words, first, last = phrase
             if self.stopped or left_behind():
                 return committed
             if not text or lone_filler(text):

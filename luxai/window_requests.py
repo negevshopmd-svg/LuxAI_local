@@ -382,9 +382,7 @@ class RequestMixin:
         if office_draft_kind(text, self.cfg.get("wake_prefix", "Jarvis")):
             connectors = []
         elif isinstance(self.command_registry, CommandRegistry):
-            chain_words = list(dict.fromkeys(connectors + [
-                "и затем", "потом", "и", "and then", "then", "and", "și apoi", "si apoi", "apoi", "și", "si",
-            ]))
+            chain_words = list(dict.fromkeys([*connectors, "и затем", "потом", "и", "and then", "then", "and", "și apoi", "si apoi", "apoi", "și", "si"]))
             prefix = self.cfg.get("wake_prefix", "Jarvis")
             matching = _command_match_options(self.cfg)
             if self.command_registry.chain_blocked(text, prefix, chain_words, **matching):

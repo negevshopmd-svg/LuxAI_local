@@ -160,7 +160,7 @@ def run_action(text: str, action: str, *, planner=None, agent=None, source: str 
     if not value:
         raise TextHelperError("no_text")
     value = value[:MAX_CHARS]
-    if action not in ACTIONS + ("custom",):
+    if action not in (*ACTIONS, "custom"):
         raise ValueError(f"unknown action {action}")
     if action == "translate" and translate is not None:
         result = translate(value, target)

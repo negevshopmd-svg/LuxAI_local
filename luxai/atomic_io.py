@@ -14,6 +14,28 @@ import time
 from pathlib import Path
 
 
+def create_verified(path: Path, data: bytes, *, cancelled=None) -> None:
+    """Publish a complete sibling only if the destination still does not exist."""
+    handle, name = tempfile.mkstemp(prefix=".luxai-new-", suffix=".tmp", dir=path.parent)
+    temp = Path(name)
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            if stream.write(data) != len(data):
+                raise OSError("Incomplete file write")
+            stream.flush()
+            os.fsync(stream.fileno())
+        if temp.is_symlink() or temp.read_bytes() != data:
+            raise OSError("File verification failed")
+        if cancelled and cancelled():
+            raise InterruptedError("File creation cancelled")
+        if os.name == "nt":
+            os.rename(temp, path)  # On Windows rename never replaces an existing file.
+        else:
+            os.link(temp, path)  # POSIX rename would overwrite a concurrent creator.
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def atomic_write_bytes(path, data: bytes, attempts: int = 10) -> None:
     attempts = max(1, int(attempts))  # at least one real try: never «saved» without writing (audit 6 #13)
     path = Path(path)

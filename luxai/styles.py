@@ -72,11 +72,7 @@ def theme_colors(theme="dark", accent="#3978f6", background=None) -> dict:
     return palette
 
 
-def build_styles(theme="dark", accent="#3978f6", background=None, *, font_family="Onest"):
-    p = theme_colors(theme, accent, background)
-    accent = p["accent"]
-
-    css = """
+_BASE_STYLE = """\
 QWidget {
     background: $bg;
     color: $text;
@@ -124,6 +120,9 @@ QFrame#ChatHistoryFrame {
     border: none;
     border-radius: 17px;
 }
+"""
+
+_CHAT_STYLE = """\
 QTextEdit#ChatTranscript {
     background: transparent;
     border: none;
@@ -286,6 +285,9 @@ QLabel#SlashHint {
     padding: 6px 10px;
     font-size: 12px;
 }
+"""
+
+_ATTACHMENT_AND_PERMISSION_MENUS_STYLE = """\
 QFrame#AttachMenu {
     background: $surface;
     border: 1px solid $border;
@@ -413,6 +415,9 @@ QWidget#SettingsMainView {
 QScrollArea#NewsScroll > QWidget#qt_scrollarea_viewport {
     background: transparent;
 }
+"""
+
+_NEWS_AND_MESSAGES_STYLE = """\
 QFrame#NewsCard {
     /* 0.4.5r: «Что нового» — one card per version, like a game's news in Steam */
     background: $surface;
@@ -502,6 +507,9 @@ QLabel#SidebarBeta {
     font-weight: 700;
     letter-spacing: 1px;
 }
+"""
+
+_NAVIGATION_AND_HOME_STYLE = """\
 QPushButton#Nav {
     background: transparent;
     border: none;
@@ -602,6 +610,9 @@ QLabel#ResetWarningIcon {
     background: $selection;
     border-radius: 12px;
 }
+"""
+
+_PREFERENCES_STYLE = """\
 QWidget#ApiKeyControls, QWidget#FishKeyControls, QWidget#FishVoiceControls {
     background: transparent;
     border: none;
@@ -674,6 +685,9 @@ QLabel#PageTitle {
 QLabel#Muted {
     color: $muted;
 }
+"""
+
+_ACTION_PICKER_STYLE = """\
 QLabel#PickerSubtitle, QLabel#ActionHint, QLabel#PickerGroup, QLabel#TileDescription {
     color: $muted;
     background: transparent;
@@ -818,6 +832,9 @@ QPushButton:hover {
     background: $hover;
     border-color: $accent;
 }
+"""
+
+_SETTINGS_STYLE = """\
 QPushButton#Primary {
     background: $accent;
     color: white;
@@ -871,6 +888,9 @@ QDateEdit::down-arrow {
     width: 14px;
     height: 14px;
 }
+"""
+
+_CALENDAR_AND_LISTS_STYLE = """\
 QCalendarWidget QWidget {
     alternate-background-color: $surface;
 }
@@ -980,6 +1000,9 @@ QComboBox::down-arrow {
     width: 14px;
     height: 14px;
 }
+"""
+
+_NUMBER_FIELDS_STYLE = """\
 QSpinBox, QDoubleSpinBox, QTimeEdit {
     padding-right: 25px;
     padding-left: 10px;
@@ -1033,6 +1056,9 @@ QCheckBox::indicator:checked {
     border: 1px solid $accent;
     border-radius: 8px;
 }
+"""
+
+_SLIDERS_AND_SCROLLBARS_STYLE = """\
 QSlider {
     background: transparent;
     border: none;
@@ -1132,6 +1158,9 @@ QPushButton#HeaderMic:checked {
     border-color: $accent;
     color: $accent;
 }
+"""
+
+_WINDOW_CONTROLS_STYLE = """\
 QPushButton#WindowControl, QPushButton#WindowClose {
     background: transparent;
     border: none;
@@ -1168,6 +1197,9 @@ QPushButton#ExtTab[selected="true"] {
     border-color: $accent;
     color: white;
 }
+"""
+
+_EXTENSIONS_STYLE = """\
 QFrame#ExtCard, QFrame#ExtRow {
     background: $surface;
     border: 1px solid $border;
@@ -1387,6 +1419,27 @@ QLabel#ExtCounter {
     color: $text;
 }
 """
+
+
+def build_styles(theme="dark", accent="#3978f6", background=None, *, font_family="Onest"):
+    p = theme_colors(theme, accent, background)
+    accent = p["accent"]
+
+    css = "\n" + "".join((
+        _BASE_STYLE,
+        _CHAT_STYLE,
+        _ATTACHMENT_AND_PERMISSION_MENUS_STYLE,
+        _NEWS_AND_MESSAGES_STYLE,
+        _NAVIGATION_AND_HOME_STYLE,
+        _PREFERENCES_STYLE,
+        _ACTION_PICKER_STYLE,
+        _SETTINGS_STYLE,
+        _CALENDAR_AND_LISTS_STYLE,
+        _NUMBER_FIELDS_STYLE,
+        _SLIDERS_AND_SCROLLBARS_STYLE,
+        _WINDOW_CONTROLS_STYLE,
+        _EXTENSIONS_STYLE,
+    ))
     # A clearly visible scroll handle (the old one was nearly invisible).
     css = css.replace("$barhandle", mix_colors(p["control"], p["muted"], 0.45))
     # 0.4.5e: the chat bar's buttons show the mouse (a lighter rounded square), like chat assistants do. Replaced

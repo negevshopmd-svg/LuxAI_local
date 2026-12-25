@@ -218,7 +218,7 @@ def microphone_probe(device=None, duration=3.0, level_callback=None, stop_event=
         try:
             sd.check_input_settings(device=selected, samplerate=rate, channels=1, dtype="float32")
         except Exception:
-            rate = int(round(float(info["default_samplerate"])))
+            rate = round(float(info["default_samplerate"]))
             if rate < 8000 or rate > 384000:
                 raise ValueError("The selected device has an invalid sample rate.")
             sd.check_input_settings(device=selected, samplerate=rate, channels=1, dtype="float32")

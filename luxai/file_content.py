@@ -315,7 +315,7 @@ def _page_excerpts(current, task):
 
 class _PageGuard(HTMLParser):
     """Keep structure, executable content and embedded frames unchanged in partial edits."""
-    protected = {"html", "head", "body", "script", "iframe", "object", "embed", "base", "meta"}
+    protected = frozenset({"html", "head", "body", "script", "iframe", "object", "embed", "base", "meta"})
 
     def __init__(self, page):
         super().__init__()

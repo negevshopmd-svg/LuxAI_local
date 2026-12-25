@@ -170,7 +170,7 @@ def call_discord_user(planner, username: str, *, cancelled=None) -> str:
     checked_identity = []
     open_discord_contact(
         planner, username,
-        confirm_candidate=lambda said, shown: exact_voice_transliteration(said, shown),
+        confirm_candidate=exact_voice_transliteration,
         verified_identity=checked_identity.append,
         cancelled=cancelled,
     )

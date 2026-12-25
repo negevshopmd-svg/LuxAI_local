@@ -468,7 +468,7 @@ class ClipboardMixin:
         popup.removed.connect(self._remove_clip)
         popup.ai_requested.connect(self._clip_ai)
         self.clipboard_changed.connect(popup.refresh_from_runtime)
-        popup.runtime_items = lambda: self.clip_history.ordered()
+        popup.runtime_items = self.clip_history.ordered
         popup.show_at_cursor()
         self._popup = popup
         return popup

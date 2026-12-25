@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.7a — UPDATE 2026-12-21
+LUXAI LOCAL (JARVIS) 0.4.7b — UPDATE 2026-12-26
+
+0.4.7b — Jarvis keeps the original files when meeting recovery is uncertain and protects task history. Telegram menus have pages and distinguish commands with identical names. Fixes cover file creation and undo, Excel formulas and long identifiers, document searches and automatic triggers.
 
 0.4.7a — Confirm actions in your private bot chat. For example, ask the PC to sleep, then tap a button or type yes or no. You can also answer on the PC. Only the first response counts. Turn this off in Extensions → PC Control → Telegram menu. Scripts and permission to send screenshots to cloud AI still require approval on the PC.
 

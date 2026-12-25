@@ -1786,7 +1786,7 @@ def translate_widgets(root: QWidget, language=None):
     This preserves values, signals, microphone workers and unsaved settings.
     """
     language = normalize_language(language or _language)
-    for widget in [root] + root.findChildren(QWidget):
+    for widget in [root, *root.findChildren(QWidget)]:
         if widget.property("i18n_skip"):
             continue  # Filenames, phrase chips and other user-owned display text.
         if isinstance(widget, QAbstractButton):

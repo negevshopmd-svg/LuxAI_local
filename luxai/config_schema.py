@@ -48,7 +48,7 @@ def validate_config(data: dict) -> list[str]:
     for name in _TEXT_FIELDS:
         # audit 7 #12: a phrase list set to null passed and later crashed on .split(); its default applies
         null_list = data.get(name, "") is None and name in _PHRASE_LIST_FIELDS
-        if name in data and (null_list or data[name] is not None and not isinstance(data[name], str)):
+        if name in data and (null_list or (data[name] is not None and not isinstance(data[name], str))):
             data.pop(name)
             fixed.append(name)
     for name, (kind, lowest, highest) in _NUMBER_FIELDS.items():

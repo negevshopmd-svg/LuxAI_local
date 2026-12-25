@@ -183,6 +183,8 @@ class TaskMemory:
     """
 
     def __init__(self, path=None, *, max_tasks=50, max_events=32, max_procedures=50):
+        self.read_issues = 0
+        self.last_recovery = None
         self.path = Path(path) if path is not None else MEMORY_FILE
         for name, value in (("max_tasks", max_tasks), ("max_events", max_events), ("max_procedures", max_procedures)):
             if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 200:
@@ -192,6 +194,7 @@ class TaskMemory:
             self._lock = _LOCKS.setdefault(os.path.normcase(str(self.path.resolve())), threading.RLock())
 
     def _read(self):
+        self.read_issues = 0
         if not self.path.exists():
             return {"version": 1, "tasks": [], "procedures": []}
         try:
@@ -209,12 +212,14 @@ class TaskMemory:
             try:
                 task = self._clean_task(raw)
             except (TypeError, ValueError, KeyError, OverflowError):
+                self.read_issues += 1
                 continue
             clean["tasks"].append(task)
         for raw in data["procedures"][-self.max_procedures:]:
             try:
                 procedure = self._clean_procedure(raw)
             except (TypeError, ValueError, KeyError, OverflowError):
+                self.read_issues += 1
                 continue
             clean["procedures"].append(procedure)
         return clean
@@ -230,32 +235,30 @@ class TaskMemory:
             "events": [], "last_feedback": None,
         }
         task["normalized_goal"] = normalize_goal(task["goal"])
-        for entry in raw.get("events", [])[-self.max_events:]:
-            if not isinstance(entry, dict):
-                continue
-            sequence = max(0, int(entry.get("sequence", 0)))
-            when = _text(entry.get("time"), 40)
-            if entry.get("kind") == "tool_result":
-                try:
-                    item = _tool_result(entry.get("tool"), entry.get("ok"), entry.get("summary", ""),
-                                        entry.get("evidence"), entry.get("verified", False), sequence=sequence, when=when)
-                except ValueError:
-                    continue
-            elif entry.get("kind") == "state" and entry.get("state") in STATES:
-                item = {"kind": "state", "sequence": sequence, "time": when,
-                        "state": entry["state"], "summary": _text(entry.get("summary"))}
-            elif entry.get("kind") == "feedback":
-                item = {"kind": "feedback", "sequence": sequence, "time": when,
-                        "question": _text(entry.get("question"), MAX_GOAL), "answer": _text(entry.get("answer")),
-                        "scope_task_id": task["id"]}
-            else:
+        events = raw.get("events", [])
+        if not isinstance(events, list):
+            events = []
+            self.read_issues += 1
+        previous = 0
+        for entry in events[-self.max_events:]:
+            try:
+                if not isinstance(entry, dict):
+                    raise ValueError("Invalid event")
+                sequence = entry.get("sequence")
+                if type(sequence) is not int or sequence <= previous or sequence > 2**63 - 1:
+                    sequence = previous + 1
+                    self.read_issues += 1
+                item = self._clean_event(entry, sequence, task["id"])
+            except (TypeError, ValueError, KeyError, OverflowError):
+                self.read_issues += 1
                 continue
             task["events"].append(item)
+            previous = sequence
         if isinstance(raw.get("last_feedback"), dict):
             item = raw["last_feedback"]
             task["last_feedback"] = {"question": _text(item.get("question"), MAX_GOAL),
                                      "answer": _text(item.get("answer")), "scope_task_id": task["id"]}
-        task["next_sequence"] = max([0] + [item["sequence"] for item in task["events"]]) + 1
+        task["next_sequence"] = previous + 1
         if isinstance(raw.get("checkpoint"), dict):
             task["checkpoint"] = self._clean_checkpoint(task["id"], **{
                 key: raw["checkpoint"].get(key, default) for key, default in {
@@ -265,6 +268,21 @@ class TaskMemory:
                 }.items()
             })
         return task
+
+    @staticmethod
+    def _clean_event(entry, sequence, task_id):
+        when = _text(entry.get("time"), 40)
+        if entry.get("kind") == "tool_result":
+            return _tool_result(entry.get("tool"), entry.get("ok"), entry.get("summary", ""),
+                                entry.get("evidence"), entry.get("verified", False), sequence=sequence, when=when)
+        if entry.get("kind") == "state" and entry.get("state") in STATES:
+            return {"kind": "state", "sequence": sequence, "time": when,
+                    "state": entry["state"], "summary": _text(entry.get("summary"))}
+        if entry.get("kind") == "feedback":
+            return {"kind": "feedback", "sequence": sequence, "time": when,
+                    "question": _text(entry.get("question"), MAX_GOAL), "answer": _text(entry.get("answer")),
+                    "scope_task_id": task_id}
+        raise ValueError("Invalid event kind or state")
 
     def _clean_procedure(self, raw):
         if not isinstance(raw, dict) or raw.get("verified") is not True:
@@ -303,6 +321,12 @@ class TaskMemory:
                 stream.write(payload)
                 stream.flush()
                 os.fsync(stream.fileno())
+            if self.read_issues:
+                from luxai.atomic_io import copy_before_replacing
+                backup = copy_before_replacing(self.path)
+                if backup is None or backup.read_bytes() != self.path.read_bytes():
+                    raise OSError("Could not preserve original task history")
+                self.last_recovery = (self.read_issues, backup.name)
             os.replace(temporary, self.path)
         finally:
             Path(temporary).unlink(missing_ok=True)

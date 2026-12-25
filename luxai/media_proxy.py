@@ -217,7 +217,7 @@ class MediaGateway:
                 if len(head) > HEADER_LIMIT:
                     return
             lines = head.split(b"\r\n\r\n", 1)[0].decode("latin-1").split("\r\n")
-            method, target = (lines[0].split(" ") + ["", ""])[:2]
+            method, target = ([*lines[0].split(" "), "", ""])[:2]
             parts = target.split("/")
             session = self._sessions.get(parts[1]) if len(parts) >= 3 else None
             real = session.target(int(parts[2])) if session is not None and parts[2].isdigit() else None

@@ -264,6 +264,110 @@ def _apply_clarification(state, clarification, memory, task_id, finish):
     return None
 
 
+def _resume_state(task_id, goal, saved, old):
+    state = {
+        "task_id": task_id, "goal": goal, "steps": deepcopy(old.get("steps", [])),
+        "user_answers": deepcopy(old.get("user_answers", [])),
+        "pending_question": old.get("pending_question", ""),
+        "status": old.get("status", "running"), "actions": list(old.get("actions", [])),
+        "attempts": int(old.get("attempts", 0)), "elapsed_seconds": float(old.get("elapsed_seconds", 0)),
+        "summary": saved.get("summary", "") if saved else "",
+        "pending_tool": deepcopy(old.get("pending_tool")),
+        "plan": old.get("plan") or goal_parts(goal), "recovery": old.get("recovery") is True,
+    }
+    return state
+
+
+def _finish_task(state, memory, emit, elapsed, status, summary, question, reason):
+    task_id = state["task_id"]
+    state.update(status=status, summary=summary, pending_question=question, elapsed_seconds=elapsed())
+    evidence = [deepcopy(step["evidence"]) for step in state["steps"]
+                if step.get("ok") and step.get("verified") and step.get("evidence")]
+    try:
+        _persist(memory, state)
+        if memory is not None:
+            memory.set_state(task_id, "succeeded" if status == "completed" else status,
+                             summary=summary, verified=status == "completed")
+    except Exception:
+        status, reason = "unverified", "memory_error"
+        summary = "Task checkpoint could not be saved. Review the observed results before continuing."
+        state.update(status=status, summary=summary)
+        try:
+            _persist(memory, state)
+        except Exception:
+            pass
+    result = TaskResult(task_id, status, summary, deepcopy(state["steps"]), question, evidence, reason)
+    emit("finished", result=result.to_dict())
+    return result
+
+
+def _decision_context(state, facts, hints, live_results, failures, elapsed, opening, visual):
+    goal, task_id = state["goal"], state["task_id"]
+    return {
+        "task_id": task_id, "goal": goal,
+        "tools": deepcopy(TOOL_MANIFEST), "runtime_facts": deepcopy(facts),
+        "history": deepcopy(state["steps"]),
+        "tool_results": deepcopy(live_results if state["recovery"] else live_results or state["steps"]),
+        "plan": list(state["plan"]), "recovering": state["recovery"],
+        "replan_after_failure": bool(failures),
+        "user_answers": deepcopy(state["user_answers"]),
+        "pending_tool": deepcopy(state["pending_tool"]),
+        "memory": deepcopy(hints),
+        "remaining_steps": MAX_STEPS - state["attempts"],
+        "remaining_seconds": max(0.0, MAX_SECONDS - elapsed()),
+        "policy": {"native_open_first": opening, "explicit_visual_need": visual,
+                   "completion_requires_verified_evidence": True,
+                   "do_not_repeat_completed_actions": True,
+                   "screenshots_are_observations_not_completed_goals": True},
+    }
+
+
+def _next_decision(decide, context, cancelled, elapsed, emit, finish):
+    try:
+        try:
+            decision = _decision(decide(deepcopy(context)))
+        except (TimeoutError, ConnectionError, ValueError):
+            # Retry the decision only. A timeout is never permission to repeat an external action.
+            if cancelled and cancelled():
+                return finish("cancelled", "The task was cancelled.", reason="cancelled")
+            if elapsed() >= MAX_SECONDS:
+                return finish("unverified", "The task reached its time limit.", reason="deadline")
+            emit("replanning")
+            context["planner_retry"] = "Return one valid decision using the latest observations."
+            decision = _decision(decide(deepcopy(context)))
+    except Exception as exc:
+        return finish("unverified" if context["history"] else "failed",
+                      "The planner did not return a valid next step.", reason="invalid_decision:" + type(exc).__name__)
+    return decision
+
+
+def _record_step(state, memory, live_results, tool, fingerprint, error, result, elapsed, emit):
+    task_id = state["task_id"]
+    executed = not bool(error) and result.data.get("executed") is not False
+    if not executed and not error and fingerprint in state["actions"]:
+        # The trusted adapter explicitly confirms there were no effects
+        # (e.g. it asked for authorization before starting). A later answer
+        # may retry this proposal through the runtime's policy afresh.
+        state["actions"].remove(fingerprint)
+    record = {"step": max(state["attempts"], (state["steps"][-1]["step"] + 1) if state["steps"] else 1),
+              "tool": tool, "ok": result.ok,
+              "verified": result.verified, "summary": result.summary,
+              "evidence": deepcopy(result.evidence), "action_hash": fingerprint, "executed": executed,
+              "goal_satisfied": bool(executed and result.ok and result.verified and result.data.get("goal_satisfied") is True)}
+    state["steps"].append(record)
+    live_results.append({**deepcopy(record), "data": deepcopy(result.data)})
+    state["elapsed_seconds"] = elapsed()
+    try:
+        if memory is not None:
+            memory.record_tool_result(task_id, tool, result.ok, summary=result.summary,
+                                      evidence=result.evidence, verified=result.verified)
+        _persist(memory, state)
+    except Exception:
+        return False
+    emit("tool_result", result=deepcopy(live_results[-1]))
+    return True
+
+
 def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=None,
              task_id=None, clarification=None):
     """Run or resume a task without executing prior steps again.
@@ -295,16 +399,7 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
         if not task_id:
             task_id = memory.create_task(goal) if memory is not None else uuid.uuid4().hex
         old = saved.get("checkpoint", {}) if saved else {}
-        state = {
-            "task_id": task_id, "goal": goal, "steps": deepcopy(old.get("steps", [])),
-            "user_answers": deepcopy(old.get("user_answers", [])),
-            "pending_question": old.get("pending_question", ""),
-            "status": old.get("status", "running"), "actions": list(old.get("actions", [])),
-            "attempts": int(old.get("attempts", 0)), "elapsed_seconds": float(old.get("elapsed_seconds", 0)),
-            "summary": saved.get("summary", "") if saved else "",
-            "pending_tool": deepcopy(old.get("pending_tool")),
-            "plan": old.get("plan") or goal_parts(goal), "recovery": old.get("recovery") is True,
-        }
+        state = _resume_state(task_id, goal, saved, old)
         facts = _facts(execute)
         hints = memory.lookup(goal) if memory is not None and hasattr(memory, "lookup") else {}
     except Exception:
@@ -328,25 +423,7 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
         return previous_elapsed + max(0.0, time.monotonic() - started)
 
     def finish(status, summary, *, question="", reason=""):
-        state.update(status=status, summary=summary, pending_question=question, elapsed_seconds=elapsed())
-        evidence = [deepcopy(step["evidence"]) for step in state["steps"]
-                    if step.get("ok") and step.get("verified") and step.get("evidence")]
-        try:
-            _persist(memory, state)
-            if memory is not None:
-                memory.set_state(task_id, "succeeded" if status == "completed" else status,
-                                 summary=summary, verified=status == "completed")
-        except Exception:
-            status, reason = "unverified", "memory_error"
-            summary = "Task checkpoint could not be saved. Review the observed results before continuing."
-            state.update(status=status, summary=summary)
-            try:
-                _persist(memory, state)
-            except Exception:
-                pass
-        result = TaskResult(task_id, status, summary, deepcopy(state["steps"]), question, evidence, reason)
-        emit("finished", result=result.to_dict())
-        return result
+        return _finish_task(state, memory, emit, elapsed, status, summary, question, reason)
 
     if state["status"] in {"completed", "succeeded", "failed", "cancelled", "unverified"}:
         return TaskResult(task_id, "completed" if state["status"] == "succeeded" else state["status"],
@@ -378,39 +455,11 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
             return finish("cancelled", "The task was cancelled.", reason="cancelled")
         if elapsed() >= MAX_SECONDS:
             return finish("unverified" if state["steps"] else "failed", "The task reached its time limit.", reason="deadline")
-        context = {
-            "task_id": task_id, "goal": goal,
-            "tools": deepcopy(TOOL_MANIFEST), "runtime_facts": deepcopy(facts),
-            "history": deepcopy(state["steps"]),
-            "tool_results": deepcopy(live_results if state["recovery"] else live_results or state["steps"]),
-            "plan": list(state["plan"]), "recovering": state["recovery"],
-            "replan_after_failure": bool(failures),
-            "user_answers": deepcopy(state["user_answers"]),
-            "pending_tool": deepcopy(state["pending_tool"]),
-            "memory": deepcopy(hints),
-            "remaining_steps": MAX_STEPS - state["attempts"],
-            "remaining_seconds": max(0.0, MAX_SECONDS - elapsed()),
-            "policy": {"native_open_first": opening, "explicit_visual_need": visual,
-                       "completion_requires_verified_evidence": True,
-                       "do_not_repeat_completed_actions": True,
-                       "screenshots_are_observations_not_completed_goals": True},
-        }
+        context = _decision_context(state, facts, hints, live_results, failures, elapsed, opening, visual)
         state["attempts"] += 1
-        try:
-            try:
-                decision = _decision(decide(deepcopy(context)))
-            except (TimeoutError, ConnectionError, ValueError):
-                # Retry the decision only. A timeout is never permission to repeat an external action.
-                if cancelled and cancelled():
-                    return finish("cancelled", "The task was cancelled.", reason="cancelled")
-                if elapsed() >= MAX_SECONDS:
-                    return finish("unverified", "The task reached its time limit.", reason="deadline")
-                emit("replanning")
-                context["planner_retry"] = "Return one valid decision using the latest observations."
-                decision = _decision(decide(deepcopy(context)))
-        except Exception as exc:
-            return finish("unverified" if state["steps"] else "failed",
-                          "The planner did not return a valid next step.", reason="invalid_decision:" + type(exc).__name__)
+        decision = _next_decision(decide, context, cancelled, elapsed, emit, finish)
+        if isinstance(decision, TaskResult):
+            return decision
         if cancelled and cancelled():
             return finish("cancelled", "The task was cancelled.", reason="cancelled")
         if elapsed() >= MAX_SECONDS:
@@ -451,28 +500,8 @@ def run_task(goal, decide, execute, *, memory=None, cancelled=None, progress=Non
             except Exception as exc:
                 result = ToolResult(False, False, "The tool failed (" + type(exc).__name__ + ").")
 
-        executed = not bool(error) and result.data.get("executed") is not False
-        if not executed and not error and fingerprint in state["actions"]:
-            # The trusted adapter explicitly confirms there were no effects
-            # (e.g. it asked for authorization before starting). A later answer
-            # may retry this proposal through the runtime's policy afresh.
-            state["actions"].remove(fingerprint)
-        record = {"step": max(state["attempts"], (state["steps"][-1]["step"] + 1) if state["steps"] else 1),
-                  "tool": tool, "ok": result.ok,
-                  "verified": result.verified, "summary": result.summary,
-                  "evidence": deepcopy(result.evidence), "action_hash": fingerprint, "executed": executed,
-                  "goal_satisfied": bool(executed and result.ok and result.verified and result.data.get("goal_satisfied") is True)}
-        state["steps"].append(record)
-        live_results.append({**deepcopy(record), "data": deepcopy(result.data)})
-        state["elapsed_seconds"] = elapsed()
-        try:
-            if memory is not None:
-                memory.record_tool_result(task_id, tool, result.ok, summary=result.summary,
-                                          evidence=result.evidence, verified=result.verified)
-            _persist(memory, state)
-        except Exception:
+        if not _record_step(state, memory, live_results, tool, fingerprint, error, result, elapsed, emit):
             return finish("unverified", "A tool ran but its checkpoint could not be saved.", reason="memory_error")
-        emit("tool_result", result=deepcopy(live_results[-1]))
         if result.question:
             state["pending_tool"] = deepcopy(result.data.get("pending_tool") or {
                 "tool": tool, "arguments": arguments, "question_key": "",

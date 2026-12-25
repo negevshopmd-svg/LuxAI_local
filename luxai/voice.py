@@ -195,7 +195,7 @@ class VoiceListener:
     def _sample_rate(self) -> int:
         """Try 16 kHz, then the native format required by headset drivers."""
         info = self._device_info or sd.query_devices(self.microphone_device, "input")
-        rates = [16000, int(round(float(info["default_samplerate"]))), 48000, 44100]
+        rates = [16000, round(float(info["default_samplerate"])), 48000, 44100]
         errors = []
         for rate in dict.fromkeys(rates):
             if rate <= 0:
@@ -324,49 +324,9 @@ class VoiceListener:
         except Exception:
             return False
 
-    def listen(self):
-        output_rate = 16000
-        windows_input = getattr(self, "_windows_input", None)
-        input_rate = 16000 if windows_input is not None else self._sample_rate()
-        input_samples = max(1, int(round(input_rate * 0.03)))
-        frame_samples = 480
-        silence_frames_needed = round(self.speech_pause / 0.03)
-        fast = getattr(self, "fast_voice", True)
-        early_frames = max(1, round(self.early_pause / 0.03))
-        from concurrent.futures import ThreadPoolExecutor
-        guesser = ThreadPoolExecutor(max_workers=1, thread_name_prefix="JarvisEarlyGuess")
-        guess = None  # at most one queued guess, for the current phrase
+    def _capture_callback(self, capture, chunks):
+        """Stamp device frames before any recognition or playback work can delay them."""
         suspended = getattr(self, "suspend_capture", None)
-
-        def discard_guess():
-            nonlocal guess
-            if guess is not None:
-                guess["cancel"].set()
-                guess["future"].cancel()
-                guess = None
-
-        def speculate(sample):
-            cancelled = threading.Event()
-            future = guesser.submit(self._recognize, sample, lambda: (
-                cancelled.is_set() or self._stop_event.is_set() or playback_active.is_set()
-            ))
-            return {"future": future, "cancel": cancelled}
-
-        pre_roll_frames = 14
-        # Keep longer descriptions together, instead of interrupting after
-        # each small pause or forcing an arbitrary 24-second cutoff.
-        max_frames = 1400
-        min_speech_frames = 3
-        try:
-            import webrtcvad
-            vad = webrtcvad.Vad(1)
-        except (ImportError, ValueError):
-            vad = None
-
-        # Allow full multi-second pauses even with split wireless callbacks.
-        chunks = queue.Queue(maxsize=500)
-        capture = {"last_frame": time.monotonic(), "warning": "", "dropped": 0,
-                   "sequence": 0, "discard_through": 0, "invalidate_through": 0}
 
         def callback(indata, frames, time_info, status):
             if self._stop_event.is_set():
@@ -417,6 +377,131 @@ class VoiceListener:
                     chunks.put_nowait(item)
                 except queue.Full:
                     pass
+        return callback
+
+    def _captured_chunks(self, stream, chunks, capture):
+        while not self._stop_event.is_set():
+            if not getattr(stream, "active", True):
+                raise RuntimeError("The microphone stream stopped. Reconnect your headset and restart the microphone.")
+            try:
+                item = chunks.get(timeout=0.25)
+            except queue.Empty:
+                if time.monotonic() - capture["last_frame"] >= 3.0:
+                    self._emit("input_stalled", message="The microphone driver is no longer sending audio.")
+                    raise RuntimeError("No audio frames received for 3 seconds.")
+                continue
+            yield item
+
+    def _warm_up(self, capture, guesser, last_nonzero):
+        warned_drops = 0
+        opened = capture["last_frame"] = time.monotonic()
+        if self.model is None:
+            # Accept the first words during a cached model's cold start.
+            # Never play back commands queued through a long download.
+            if self._stop_event.is_set():
+                return None
+            # A first-time model download can outlast a mute or close.
+            # The stream exits before the executor joins its loader.
+            loading = guesser.submit(self._ensure_model)
+            while not loading.done():
+                if self._stop_event.wait(0.04):
+                    loading.cancel()
+                    return None
+            loading.result()
+            if time.monotonic() - opened > 6.0 or capture["dropped"]:
+                capture["discard_through"] = capture["sequence"]
+                warned_drops = capture["dropped"]
+            last_nonzero = time.monotonic()
+        return last_nonzero, warned_drops
+
+    def _early_result(self, guess, silence_frames, early_frames, fast, at_end, chunks):
+        """Accept only a stable guess once the capture queue has caught up."""
+        early_text = None
+        if (guess is not None and guess["future"].done()
+                and silence_frames > 0 and not guess.get("checked")):
+            try:
+                early_text = guess["future"].result()
+            except (OSError, RuntimeError, ValueError):
+                early_text = None
+            guess["checked"] = True
+            if self._accepts_early(early_text):
+                guess.update(complete=early_text, wait=max(early_frames, 18))
+            elif fast and early_text:
+                from .early_command import short_question
+                if short_question(early_text, getattr(self, "prefix", "Jarvis")):
+                    guess.update(complete=early_text, wait=30)
+            early_text = None
+        if (guess and guess.get("complete") and silence_frames >= guess["wait"]
+                and at_end and chunks.empty()):
+            early_text = guess["complete"]
+        return early_text
+
+    @staticmethod
+    def _phrase_finished(allowed, silence, pause, frames):
+        # Two frames after releasing push-to-talk or a full pause, bounded at 42 seconds.
+        return (not allowed and silence >= 2) or silence >= pause or frames >= 1400
+
+    def _final_result(self, audio, final_guess, sequence, capture, input_rate):
+        self._emit("transcribing")
+        try:
+            if final_guess is not None:
+                utterance = final_guess["future"].result()
+            else:
+                utterance = self._recognize(audio, self._stop_event.is_set)
+            if not utterance:
+                self._emit("ignored_hallucination", message="Whisper noise/repetition/outro hallucination ignored.")
+            elif not self._stop_event.is_set() and sequence > capture["invalidate_through"]:
+                yield utterance
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._emit("transcription_error", message=f"{type(exc).__name__}: {exc}")
+            logging.getLogger(__name__).warning("Local transcription failed (%s): %s", type(exc).__name__, exc)
+        if not self._stop_event.is_set():
+            self._emit("listening", device=self._device_info.get("name", ""),
+                       device_index=self.microphone_device, sample_rate=input_rate)
+
+    def listen(self):
+        output_rate = 16000
+        windows_input = getattr(self, "_windows_input", None)
+        input_rate = 16000 if windows_input is not None else self._sample_rate()
+        input_samples = max(1, round(input_rate * 0.03))
+        frame_samples = 480
+        silence_frames_needed = round(self.speech_pause / 0.03)
+        fast = getattr(self, "fast_voice", True)
+        early_frames = max(1, round(self.early_pause / 0.03))
+        from concurrent.futures import ThreadPoolExecutor
+        guesser = ThreadPoolExecutor(max_workers=1, thread_name_prefix="JarvisEarlyGuess")
+        guess = None  # at most one queued guess, for the current phrase
+
+        def discard_guess():
+            nonlocal guess
+            if guess is not None:
+                guess["cancel"].set()
+                guess["future"].cancel()
+                guess = None
+
+        def speculate(sample):
+            cancelled = threading.Event()
+            future = guesser.submit(self._recognize, sample, lambda: (
+                cancelled.is_set() or self._stop_event.is_set() or playback_active.is_set()
+            ))
+            return {"future": future, "cancel": cancelled}
+
+        pre_roll_frames = 14
+        # Keep longer descriptions together, instead of interrupting after
+        # each small pause or forcing an arbitrary 24-second cutoff.
+        min_speech_frames = 3
+        try:
+            import webrtcvad
+            vad = webrtcvad.Vad(1)
+        except (ImportError, ValueError):
+            vad = None
+
+        # Allow full multi-second pauses even with split wireless callbacks.
+        chunks = queue.Queue(maxsize=500)
+        capture = {"last_frame": time.monotonic(), "warning": "", "dropped": 0,
+                   "sequence": 0, "discard_through": 0, "invalidate_through": 0}
+
+        callback = self._capture_callback(capture, chunks)
 
         pre_roll = deque(maxlen=pre_roll_frames)
         noise_samples = deque(maxlen=80)
@@ -429,7 +514,6 @@ class VoiceListener:
         last_nonzero = time.monotonic()
         warned_silent = False
         last_playback_discard = 0
-        warned_drops = 0
         # Dedicated interrupt channel while TTS is audible. Other speech
         # during playback is never forwarded as a desktop instruction.
         barge = _BargeInDetector()
@@ -442,35 +526,12 @@ class VoiceListener:
                                     channels=1, dtype="float32", blocksize=input_samples,
                                     callback=callback)
         with guesser, source as stream:
-            opened = capture["last_frame"] = time.monotonic()
-            if self.model is None:
-                # Accept the first words during a cached model's cold start.
-                # Never play back commands queued through a long download.
-                if self._stop_event.is_set():
-                    return
-                # A first-time model download can outlast a mute or close.
-                # The stream exits before the executor joins its loader.
-                loading = guesser.submit(self._ensure_model)
-                while not loading.done():
-                    if self._stop_event.wait(0.04):
-                        loading.cancel()
-                        return
-                loading.result()
-                if time.monotonic() - opened > 6.0 or capture["dropped"]:
-                    capture["discard_through"] = capture["sequence"]
-                    warned_drops = capture["dropped"]
-                last_nonzero = time.monotonic()
+            ready_state = self._warm_up(capture, guesser, last_nonzero)
+            if ready_state is None:
+                return
+            last_nonzero, warned_drops = ready_state
             ready = False
-            while not self._stop_event.is_set():
-                if not getattr(stream, "active", True):
-                    raise RuntimeError("The microphone stream stopped. Reconnect your headset and restart the microphone.")
-                try:
-                    sequence, chunk, during_playback, allowed = chunks.get(timeout=0.25)
-                except queue.Empty:
-                    if time.monotonic() - capture["last_frame"] >= 3.0:
-                        self._emit("input_stalled", message="The microphone driver is no longer sending audio.")
-                        raise RuntimeError("No audio frames received for 3 seconds.")
-                    continue
+            for sequence, samples, during_playback, allowed in self._captured_chunks(stream, chunks, capture):
                 if not ready:
                     self._emit("listening", device=self._device_info.get("name", ""),
                                device_index=self.microphone_device, sample_rate=input_rate)
@@ -492,7 +553,7 @@ class VoiceListener:
                     # Only active during actual TTS playback, not model loading
                     # or speech synthesis. Typical headphones reduce echo.
                     if during_playback and barge_in_ready.is_set():
-                        frame = self._resample_chunk(chunk, input_rate, 480)
+                        frame = self._resample_chunk(samples, input_rate, 480)
                         audio = barge.feed(frame, self._playback_voiced(frame, noise_samples, vad, output_rate))
                         if audio is not None and not self._stop_event.is_set() and barge_in_ready.is_set():
                             stop_text = self._transcribe_interrupt(audio)
@@ -512,14 +573,14 @@ class VoiceListener:
                     pending = np.empty(0, dtype=np.float32)
                     active_frames = silence_frames = candidate_frames = 0
                     speech_started = False
-                if not len(chunk):
+                if not len(samples):
                     continue
-                if not np.all(np.isfinite(chunk)):
+                if not np.all(np.isfinite(samples)):
                     self._emit("input_warning", message="Invalid microphone samples were discarded.")
                     continue
                 # Variable-size callbacks occur with some wireless/audio
                 # drivers. Accumulate them instead of discarding every frame.
-                pending = np.concatenate((pending, chunk))
+                pending = np.concatenate((pending, samples))
                 while len(pending) >= input_samples and not self._stop_event.is_set():
                     chunk, pending = pending[:input_samples], pending[input_samples:]
                     chunk = self._resample_chunk(chunk, input_rate, frame_samples)
@@ -576,24 +637,8 @@ class VoiceListener:
                         sample = np.concatenate(parts).astype(np.float32, copy=False)
                         if len(sample) >= 6080:
                             guess = speculate(sample)
-                    early_text = None
-                    if (speech_started and guess is not None and guess["future"].done()
-                            and silence_frames > 0 and not guess.get("checked")):
-                        try:
-                            early_text = guess["future"].result()
-                        except (OSError, RuntimeError, ValueError):
-                            early_text = None
-                        guess["checked"] = True
-                        if self._accepts_early(early_text):
-                            guess.update(complete=early_text, wait=max(early_frames, 18))
-                        elif fast and early_text:
-                            from .early_command import short_question
-                            if short_question(early_text, getattr(self, "prefix", "Jarvis")):
-                                guess.update(complete=early_text, wait=30)
-                        early_text = None
-                    if (speech_started and guess and guess.get("complete") and silence_frames >= guess["wait"]
-                            and len(pending) < input_samples and chunks.empty()):
-                        early_text = guess["complete"]
+                    early_text = self._early_result(guess, silence_frames, early_frames, fast,
+                                                    len(pending) < input_samples, chunks)
                     if speech_started and early_text:
                         parts = []
                         pre_roll.clear()
@@ -606,8 +651,7 @@ class VoiceListener:
                             self._emit("listening", device=self._device_info.get("name", ""),
                                        device_index=self.microphone_device, sample_rate=input_rate)
                         continue
-                    released = not allowed and silence_frames >= 2
-                    if speech_started and (released or silence_frames >= silence_frames_needed or len(parts) >= max_frames):
+                    if speech_started and self._phrase_finished(allowed, silence_frames, silence_frames_needed, len(parts)):
                         audio = np.concatenate(parts).astype(np.float32, copy=False)
                         final_guess = guess  # recognised at the short pause, nothing said since: reuse it
                         guess = None
@@ -618,19 +662,4 @@ class VoiceListener:
                         active_frames = silence_frames = candidate_frames = 0
                         if self._stop_event.is_set() or not enough_speech:
                             continue
-                        self._emit("transcribing")
-                        try:
-                            if final_guess is not None:
-                                utterance = final_guess["future"].result()
-                            else:
-                                utterance = self._recognize(audio, self._stop_event.is_set)
-                            if not utterance:
-                                self._emit("ignored_hallucination", message="Whisper noise/repetition/outro hallucination ignored.")
-                            elif not self._stop_event.is_set() and sequence > capture["invalidate_through"]:
-                                yield utterance
-                        except (OSError, RuntimeError, ValueError) as exc:
-                            self._emit("transcription_error", message=f"{type(exc).__name__}: {exc}")
-                            logging.getLogger(__name__).warning("Local transcription failed (%s): %s", type(exc).__name__, exc)
-                        if not self._stop_event.is_set():
-                            self._emit("listening", device=self._device_info.get("name", ""),
-                                       device_index=self.microphone_device, sample_rate=input_rate)
+                        yield from self._final_result(audio, final_guess, sequence, capture, input_rate)

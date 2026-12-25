@@ -158,8 +158,7 @@ class OrbVisual(QWidget):
         self._ring_colors = tuple(QColor(mix_colors(self._background, self._accent, amount))
                                   for amount in amounts)
         if self._theme != "light":
-            self._ring_colors = self._ring_colors[:-1] + (
-                QColor(mix_colors(self._accent, "#ffffff", 0.10)),)
+            self._ring_colors = (*self._ring_colors[:-1], QColor(mix_colors(self._accent, "#ffffff", 0.1)))
         self.update()
 
     def showEvent(self, event):

@@ -15,10 +15,11 @@ def metadata(backup):
     return root.with_name(root.name + "_history") / (backup.stem + ".json")
 
 
-def record(backup, proposal):
+def record(backup, proposal, *, status="prepared"):
     """Pair a backup with the file and the two versions before committing the change."""
     item = proposal.attachment
-    payload = {"path": str(item.path.absolute()), "before": item.sha256,
+    payload = {"status": status, "encoding": item.encoding, "bom": item.bom.hex(),
+               "path": str(item.path.absolute()), "before": item.sha256,
                "after": hashlib.sha256(proposal.new_content).hexdigest()}
     destination = metadata(backup)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -26,14 +27,28 @@ def record(backup, proposal):
     atomic_write_text(destination, json.dumps(payload, ensure_ascii=False))
 
 
-def prepare_undo(backup):
-    """Check both versions for preview. apply_text_edit checks the current file again on commit."""
-    name = backup_name(backup)
+def _history(backup):
     sidecar = metadata(backup)
     files._check_path(sidecar)
     if sidecar.stat().st_size > 16384:
         raise ValueError("Invalid history")
     data = json.loads(sidecar.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("status", "applied") != "applied":
+        raise ValueError("Edit was not applied")
+    return data
+
+
+def can_undo(backup):
+    try:
+        return bool(_history(backup).get("path"))
+    except (ValueError, OSError, RecursionError):
+        return False
+
+
+def prepare_undo(backup):
+    """Check both versions for preview. apply_text_edit checks the current file again on commit."""
+    name = backup_name(backup)
+    data = _history(backup)
     if not isinstance(data, dict) or not isinstance(data.get("path"), str):
         raise ValueError("No original path")
     path = Path(data["path"])
@@ -55,7 +70,9 @@ def prepare_undo(backup):
         from luxai.attachment_documents import extract_docx
         original = extract_docx(content)[0]
     elif current.kind == "text":
-        original = content.removeprefix(current.bom).decode(current.encoding)
+        original, encoding, _, bom, _, _ = files._text_content(content)
+        if data.get("encoding", encoding) != encoding or data.get("bom", bom.hex()) != bom.hex():
+            raise ValueError("Backup encoding mismatch")
     else:
         raise ValueError("Unsupported file")
     return files.EditProposal(current, original, content, "")

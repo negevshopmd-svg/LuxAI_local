@@ -201,7 +201,7 @@ class RadialMenu(QWidget):
             painter.drawArc(outer.adjusted(2, 2, -2, -2), int((start - span * 0.18) * 16), int(-span * 0.64 * 16))
 
     def _paint_item(self, painter: QPainter, index: int):
-        identifier, label, icon_name = self.items[index][:3]
+        _identifier, label, icon_name = self.items[index][:3]
         point = self._item_center(index)
         hover = self._hover[index] if index < len(self._hover) else 0.0
         color = self._color(index)

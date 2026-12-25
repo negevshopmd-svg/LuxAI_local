@@ -187,7 +187,7 @@ class PCControlMixin(TelegramConfirmationMixin):
         if self._bot is not None:
             self._bot.send(method, params)
 
-    def _send_menu(self, chat_id, *, edit_message=None, folder=None, text_message=None):
+    def _send_menu(self, chat_id, *, edit_message=None, folder=None, text_message=None, page=0):
         from luxai import telegram_control as tg
         settings = self.settings("pc_control")
         mode = settings.get("ui_mode", "inline")
@@ -198,8 +198,11 @@ class PCControlMixin(TelegramConfirmationMixin):
             body = text_message or tg.t("menu", self.language)
         else:
             entries = dict(folders).get(folder, [])
-            markup = tg.folder_menu(folder, entries, self.language, mode, self._menu_state)
+            page, pages = tg.page_bounds(len(entries), page)
+            markup = tg.folder_menu(folder, entries, self.language, mode, self._menu_state, page=page)
             body = tg.t("folder", self.language, name=folder) + ("" if entries else "\n" + tg.t("empty", self.language))
+            if pages > 1:
+                body += f" · {page + 1}/{pages}"
         if edit_message and mode == "inline":
             self._bot_send("editMessageText", {"chat_id": chat_id, "message_id": edit_message, "text": body,
                                                "reply_markup": markup})
@@ -262,8 +265,10 @@ class PCControlMixin(TelegramConfirmationMixin):
             return  # no shared chats, forwarded messages or other senders
         if self._handle_pc_answer(chat, message, query):
             return
-        if query:
-            resolved = self._menu_state.resolve(query.get("data"))
+        text_value = str(message.get("text") or "").strip()
+        if query or text_value.startswith("〔"):
+            token = query.get("data") if query else text_value[1:].partition("〕")[0]
+            resolved = self._menu_state.resolve(token)
             message_id = (query.get("message") or {}).get("message_id")
             if resolved is None:
                 self._send_menu(chat)
@@ -271,6 +276,8 @@ class PCControlMixin(TelegramConfirmationMixin):
             kind, value = resolved
             if kind == "f":
                 self._send_menu(chat, edit_message=message_id, folder=value)
+            elif kind == "p":
+                self._send_menu(chat, edit_message=message_id, folder=value[0], page=value[1])
             elif kind in ("m", "r"):
                 self._send_menu(chat, edit_message=message_id)
             elif kind == "s":
@@ -278,7 +285,6 @@ class PCControlMixin(TelegramConfirmationMixin):
             elif kind == "c":
                 self._request_run(chat, value)
             return
-        text_value = str(message.get("text") or "").strip()
         if not text_value:
             return
         from luxai.telegram_screenshot import requested
@@ -295,7 +301,11 @@ class PCControlMixin(TelegramConfirmationMixin):
         if lowered in folder_names:
             self._send_menu(chat, folder=folder_names[lowered])
             return
-        entry = next((item for _, items in folders for item in items if item["title"].casefold() == lowered), None)
+        matches = [item for _, items in folders for item in items if item["title"].strip().casefold() == lowered]
+        if len(matches) > 1:
+            self._send_menu(chat, text_message=tg.t("ambiguous", language))
+            return
+        entry = matches[0] if matches else None
         if entry is None:
             registry = getattr(self.host, "command_registry", None)
             from luxai.short_names import expand_short_names

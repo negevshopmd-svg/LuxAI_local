@@ -32,7 +32,7 @@ def count_label(count: int, language: str) -> str:
     if language == "ro":
         if count == 1:
             return "1 comandă"
-        return f"{count} " + ("de comenzi" if count % 100 >= 20 or count % 100 == 0 and count else "comenzi")
+        return f"{count} " + ("de comenzi" if count % 100 >= 20 or (count % 100 == 0 and count) else "comenzi")
     tail = count % 100
     if 11 <= tail <= 14:
         word = "команд"
@@ -78,7 +78,7 @@ from luxai.ui_command_tree import CommandTreeWidget
 
 GROUP_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 _DEFAULT_FOLDERS = {
-    WINDOWS_GROUP: (WINDOWS_PRESET_GROUPS, tuple(name for name, _ in WINDOWS_PRESETS) + (WINDOWS_EXTRA_GROUP,)),
+    WINDOWS_GROUP: (WINDOWS_PRESET_GROUPS, (*tuple(name for name, _ in WINDOWS_PRESETS), WINDOWS_EXTRA_GROUP)),
     DISCORD_GROUP: (DISCORD_PRESET_GROUPS, tuple(DISCORD_FOLDERS)),
     OFFICE_GROUP: (OFFICE_PRESET_GROUPS, tuple(OFFICE_APPS.values())),
     CHROME_GROUP: (CHROME_PRESET_GROUPS, CHROME_FOLDERS),
@@ -138,6 +138,21 @@ class CommandsPage(QWidget):
         self._tree_mode = False
         self._view_states = {}
         self.setObjectName("CommandsPage")
+        self._setup_library_style()
+        root = self._build_library_views()
+        center = QWidget()
+        center_col = QVBoxLayout(center)
+        center_col.setContentsMargins(0, 0, 0, 0)
+        center_col.setSpacing(12)
+        self._build_library_tabs(center_col)
+        center_col.addWidget(self._build_command_card(), 1)
+        root.addWidget(center, 1)
+        self._build_library_sidebar(root)
+        self._connect_compatibility_actions()
+        self.refresh()
+        self._apply_library_theme()
+
+    def _setup_library_style(self):
         self.setStyleSheet("""
             QFrame#LibraryCard {background: #191c21; border: 1px solid #323943; border-radius: 15px;}
             QFrame#LibrarySidebar {background: #1b1e24; border: 1px solid #323943; border-radius: 15px;}
@@ -170,6 +185,7 @@ class CommandsPage(QWidget):
         """)
         self._library_base_style = self.styleSheet()
 
+    def _build_library_views(self):
         page_layout = QVBoxLayout(self)
         page_layout.setContentsMargins(0, 0, 0, 0)
         from PySide6.QtWidgets import QStackedWidget
@@ -183,11 +199,9 @@ class CommandsPage(QWidget):
         root = QHBoxLayout(self.library_view)
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(16)
+        return root
 
-        center = QWidget()
-        center_col = QVBoxLayout(center)
-        center_col.setContentsMargins(0, 0, 0, 0)
-        center_col.setSpacing(12)
+    def _build_library_tabs(self, center_col):
         tabs = QHBoxLayout()
         tabs.setSpacing(8)
         self.my_tab = QPushButton(tr("Мои команды", self.interface_language))
@@ -210,6 +224,7 @@ class CommandsPage(QWidget):
         tabs.addStretch()
         center_col.addLayout(tabs)
 
+    def _build_command_card(self):
         card = QFrame()
         card.setObjectName("LibraryCard")
         area = QVBoxLayout(card)
@@ -259,6 +274,10 @@ class CommandsPage(QWidget):
         self.tree.itemClicked.connect(self._item_clicked)
         self.tree.itemDoubleClicked.connect(self.open_selected)
         area.addWidget(self.tree, 1)
+        self._build_empty_state(area)
+        return card
+
+    def _build_empty_state(self, area):
         self.agent_empty = QWidget()
         self.agent_empty.setObjectName("AgentCommandsEmpty")
         empty = QVBoxLayout(self.agent_empty)
@@ -287,9 +306,8 @@ class CommandsPage(QWidget):
         empty.addStretch()
         self.agent_empty.hide()
         area.addWidget(self.agent_empty, 1)
-        center_col.addWidget(card, 1)
-        root.addWidget(center, 1)
 
+    def _build_library_sidebar(self, root):
         side = QFrame()
         side.setObjectName("LibrarySidebar")
         side.setFixedWidth(210)
@@ -340,6 +358,7 @@ class CommandsPage(QWidget):
         side_col.addWidget(self.save_info)
         root.addWidget(side)
 
+    def _connect_compatibility_actions(self):
         # Preserve compatibility for integrations, but put all per-command actions
         # in each command's hover/context menu rather than the right sidebar.
         self.edit = QPushButton(self)
@@ -352,9 +371,6 @@ class CommandsPage(QWidget):
         self.toggle.clicked.connect(self.toggle_selected)
         self.remove.clicked.connect(self.delete_selected)
         self.run_button.clicked.connect(self.execute_selected)
-
-        self.refresh()
-        self._apply_library_theme()
 
     def set_agent_mode(self, enabled):
         enabled = bool(enabled)
@@ -857,11 +873,11 @@ class CommandsPage(QWidget):
         for record in records:
             data = dict(record)
             if optional:
-                data["optional_words"] = list(dict.fromkeys(data.get("optional_words", []) + [value]))
+                data["optional_words"] = list(dict.fromkeys([*data.get("optional_words", []), value]))
             elif group:
                 data["phrases"] = [value + " " + phrase for phrase in data.get("phrases", [])]
             else:
-                data["phrases"] = list(dict.fromkeys(data.get("phrases", []) + [value]))
+                data["phrases"] = list(dict.fromkeys([*data.get("phrases", []), value]))
                 data["voice_enabled"] = True
             changed.append(data)
         try:

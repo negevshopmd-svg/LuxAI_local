@@ -1,5 +1,6 @@
 """Saved action sequencing, visual steps and direct macros."""
 
+from typing import ClassVar
 import threading
 
 from PySide6.QtCore import QTimer
@@ -170,7 +171,7 @@ class MacroMixin:
         self._schedule_macro_step(0, ctx)
 
     def _start_visual_click(self, step, ctx):
-        label, clicks = parse_click_target(step["target"])
+        label, _clicks = parse_click_target(step["target"])
         if not self.online_planner.enabled():
             ctx["messages"].append("Для визуального клика включите AI с поддержкой изображений.")
             self._finish_visual_macro()
@@ -325,7 +326,7 @@ class MacroMixin:
             daemon=True, name="JarvisWindowsShortcut",
         ).start()
 
-    _PAUSES = {"wait_minutes": (60000, "мин"), "wait_seconds": (1000, "сек"), "wait_ms": (1, "мс")}
+    _PAUSES: ClassVar[dict] = {"wait_minutes": (60000, "мин"), "wait_seconds": (1000, "сек"), "wait_ms": (1, "мс")}
 
     def _macro_flow_step(self, step, ctx):
         """Handle steps before the standard macro executor. True when dispatched."""

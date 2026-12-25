@@ -122,14 +122,14 @@ class FileCenter(QWidget):
 
     def _selection_changed(self, row):
         item = self.list.item(row) if row >= 0 else None
-        has_history = item is not None and file_history.metadata(Path(item.data(Qt.ItemDataRole.UserRole))).is_file()
+        has_history = item is not None and file_history.can_undo(Path(item.data(Qt.ItemDataRole.UserRole)))
         self.restore.setEnabled(item is not None)
         self.undo.setEnabled(has_history)
         self.status.clear()
         if item and not has_history:
-            self.status.setText(self._t("Старая копия. Восстановите в новый файл.",
-                                        "Older backup. Restore it to a new file.",
-                                        "Copie veche. Restaureaz-o într-un fișier nou."))
+            self.status.setText(self._t("Копию можно восстановить в новый файл.",
+                                        "You can restore this backup to a new file.",
+                                        "Poți restaura copia într-un fișier nou."))
 
     def review_undo(self):
         item = self.list.currentItem()

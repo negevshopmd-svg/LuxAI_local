@@ -243,7 +243,8 @@ def commit(edit: PreparedEdit, *, confirmed=False, cancelled=None) -> FileResult
         return FileResult("cancelled")
     try:
         if edit.proposal is None:
-            path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text, local_page=True)
+            path = files.create_user_item("create_file", edit.name, edit.location, content=edit.text,
+                                          local_page=True, cancelled=cancelled)
             return FileResult("starter" if edit.starter else "created", path.name, edit.location, _deck_size(edit.text))
         result = attachments.apply_text_edit(edit.proposal, confirmed=True, cancelled=cancelled)
         return FileResult("starter" if edit.starter else "saved", result.path.name, edit.location, _deck_size(edit.text))

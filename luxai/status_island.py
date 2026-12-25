@@ -108,7 +108,7 @@ def choose(activities, settings: dict, now: float | None = None) -> tuple[Activi
 
 def format_left(seconds: float) -> str:
     """4:05, 59:59, 1:02:03 — a countdown as on a phone."""
-    seconds = max(0, int(round(seconds)))
+    seconds = max(0, round(seconds))
     hours, rest = divmod(seconds, 3600)
     minutes, secs = divmod(rest, 60)
     return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
@@ -713,7 +713,7 @@ def discord_activity(call: dict | None, now_wall: float, language: str) -> Activ
         states.append(word("mic_muted", language))
     if call.get("deafened"):
         states.append(word("deafened", language))
-    sub = " · ".join([where] + states if where else states) or word("discord_sub", language)
+    sub = " · ".join([where, *states] if where else states) or word("discord_sub", language)
     volume = call.get("volume")
     return Activity("discord", word("discord", language), sub, key="discord",
                     progress=None, data={"elapsed": elapsed, "where": where, "mic_muted": call.get("mic_muted"),

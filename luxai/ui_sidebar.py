@@ -1,6 +1,7 @@
 """Navigation rail for Jarvis. The main window owns page selection."""
 from __future__ import annotations
 
+from typing import ClassVar
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, Qt, Signal
@@ -120,7 +121,7 @@ class NavigationSidebar(QFrame):
     page_selected = Signal(int)
     collapsed_changed = Signal(bool)
 
-    PAGES = [
+    PAGES: ClassVar[list] = [
         ("house", "Главная"),
         ("list-checks", "Команды"),
         ("blocks", "Дополнения"),
