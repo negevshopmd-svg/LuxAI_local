@@ -1,3 +1,8 @@
+## 0.4.7c — Finish the meeting journal before a fast restart (2026-12-26)
+
+- Allow the transcription worker to finish an in-flight checkpoint during shutdown. A fast restart no longer mistakes a temporary checkpoint for an unknown recording file. Keep the conservative recovery path if the disk remains unavailable.
+- Wake the worker on stop and drain the last short audio fragment even when finishing during a normal read. Add tests for both timing cases.
+
 ## 0.4.7b — Recovery, command menus and Office corrections (2026-12-26)
 
 - Keep the original meeting files when a track is missing or the transcript is damaged. Salvage valid lines, replay uncertain audio without duplicating speech, and flag material for review. Isolate malformed task events and back up partially readable history before changing it.

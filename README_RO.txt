@@ -1,5 +1,7 @@
-LUXAI LOCAL 0.4.7b — ACTUALIZARE 2026-12-26
+LUXAI LOCAL 0.4.7c — ACTUALIZARE 2026-12-26
 (Același ghid în rusă: README_RU.txt, în engleză: README_EN.txt.)
+
+0.4.7c — La o repornire rapidă, Jarvis așteaptă finalizarea scrierii jurnalului ședinței. La oprirea înregistrării verifică și ultimul fragment audio.
 
 0.4.7b — Jarvis păstrează originalele când recuperarea unei ședințe e incertă și protejează istoricul sarcinilor. Meniurile Telegram au pagini și disting comenzile cu nume identice. Am corectat salvarea și anularea editărilor, formulele și numerele lungi din Excel, căutarea în documente și regulile automate.
 

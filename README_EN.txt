@@ -1,4 +1,6 @@
-LUXAI LOCAL (JARVIS) 0.4.7b — UPDATE 2026-12-26
+LUXAI LOCAL (JARVIS) 0.4.7c — UPDATE 2026-12-26
+
+0.4.7c — Jarvis now gives the meeting journal time to finish writing during a fast restart. Stopping a recording also checks the last short audio fragment.
 
 0.4.7b — Jarvis keeps the original files when meeting recovery is uncertain and protects task history. Telegram menus have pages and distinguish commands with identical names. Fixes cover file creation and undo, Excel formulas and long identifiers, document searches and automatic triggers.
 

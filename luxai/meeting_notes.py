@@ -303,6 +303,7 @@ class Transcriber:
         self._retries = {source: 0 for source in sources}
         self._stop = threading.Event()
         self._final = threading.Event()
+        self._wake = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
 
@@ -314,15 +315,19 @@ class Transcriber:
     def _run(self):
         self._save_position()  # a new recording has a position file from the start (its absence = before 0.4.4s)
         while not self._stop.is_set():
-            worked = self.step(final=self._final.is_set())
-            if self._final.is_set() and not worked:
+            final = self._final.is_set()
+            worked = self.step(final=final)
+            if final and not worked:
                 break
             if not worked:
-                self._stop.wait(2.0)
+                # A stop between the first check and step() still needs one
+                # final read of the short tail. Don't sleep through that request.
+                self._wake.wait(2.0)
 
     def finish(self, timeout: float | None = None) -> bool:
         """Transcribe what is left (the end of the recording) and stop. True when everything was read."""
         self._final.set()
+        self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout)
             return not self._thread.is_alive()
@@ -332,6 +337,11 @@ class Transcriber:
 
     def cancel(self):
         self._stop.set()
+        self._wake.set()
+        # Allow the last atomic journal write to settle before reopening the
+        # session. Don't block shutdown indefinitely on a slow model or disk.
+        if self._thread is not None and self._thread is not threading.current_thread():
+            self._thread.join(timeout=0.75)
 
     def pending_seconds(self) -> float:
         return max((available_samples(self.folder / f"{s}.wav") - self.done[s]) / RATE for s in self.sources)

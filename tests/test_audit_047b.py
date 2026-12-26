@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import threading
 from types import SimpleNamespace
 from unittest import TestCase, mock
 
@@ -90,6 +92,50 @@ class RecoveryTests(Scratch):
     def test_05_invalid_utf8_tail_keeps_valid_prefix(self):
         self.replay(self.line(0, "First line.") + b'{"text":"\xd0')
         self.assertEqual(mn.load_lines(self.folder)[0].text, "First line.")
+
+    def test_immediate_restart_waits_for_active_checkpoint(self):
+        audio.make_track(self.folder, 4)
+        transcriber = mn.Transcriber(self.folder, ["mic"], None, "en")
+        started = threading.Event()
+        original = os.replace
+
+        def delay(source, target):
+            started.set()
+            if not transcriber._stop.wait(2):
+                raise TimeoutError
+            # The writer is still holding the temporary file at cancellation.
+            threading.Event().wait(0.05)
+            return original(source, target)
+
+        with mock.patch("luxai.atomic_io.os.replace", side_effect=delay):
+            transcriber.start()
+            try:
+                self.assertTrue(started.wait(2))
+            finally:
+                transcriber.cancel()
+        self.assertFalse(transcriber._thread.is_alive())
+        self.assertTrue((self.folder / mn.POSITION_FILE).exists())
+        self.assertFalse(meeting.recovered_session(self.folder, None, "en")["review"])
+
+    def test_finish_during_nonfinal_step_still_flushes_the_tail(self):
+        transcriber = mn.Transcriber(self.folder, ["mic"], None, "en")
+        calls = []
+        started = threading.Event()
+
+        def read(final=False):
+            calls.append(final)
+            started.set()
+            transcriber._final.wait(2)
+            return False
+
+        transcriber.step = read
+        transcriber.start()
+        try:
+            self.assertTrue(started.wait(2))
+            self.assertTrue(transcriber.finish(timeout=2))
+        finally:
+            transcriber.cancel()
+        self.assertEqual(calls, [False, True])
 
     def test_02_inconclusive_replay_does_not_mark_silence(self):
         self.model = audio._Model()
